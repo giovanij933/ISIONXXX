@@ -74,9 +74,12 @@ Check out saving the bedtime in one tap and opening the night screen (the day's 
 the wake screen opening by itself the morning after, counting the sleep from the bedtime (a changed wake time too; a
 bedtime after waking refused); the usual bedtime as a guess without a check-out; Clear and Undo; a check-out after
 midnight belonging to the night before; and TODAY's Settings: Sample data asking once, then every app loading its year
-(LEARN, holding progress, without asking again; check-ins kept), Clear all asking first (Cancel keeps everything) and
+(LEARN, holding progress, without asking again; an app still on its previous version reloading once; one that never
+answers named; check-ins kept), Clear all asking first (Cancel keeps everything) and
 Undo bringing every check-in and check-out back, and Back up JSON then Restore giving the same check-ins back (a file
-without any is refused).
+without any is refused). It also covers the hero at the weekend (ARCHITECTURE.md 2x): JOURNAL's ring as the week's
+review (Next up opening it, the review closing the ring, a weekday keeping the day's notes), Next up doing what the
+app's plan row does (REWIRE's Pick a swap, not Urge), and Your week's best day (5 of 5 before 4 of 4).
 
 Every page carries a Content Security Policy (ARCHITECTURE.md 2v) naming each of its inline scripts by SHA-256.
 After editing a page's own script, bring the fingerprints up to date with `node csp.js --fix <the app's checkout>`

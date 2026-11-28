@@ -189,6 +189,92 @@ async function main() {
     assert.ok((await p.$$('#today .ring')).length >= 5, 'TODAY draws a ring for each app');
   });
 
+  // an app's frame keeps the code it loaded, so after an update it can still be the version from before it answered
+  // TODAY: here JOURNAL's page as it is, with its answer taken out (and its policy, whose fingerprint that changes)
+  const journalOld = async () => {
+    const real = await fs.readFile(path.join(SITE, 'JOURNAL/index.html'), 'utf8');
+    const old = real.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace("e.data.isx==='sample'", "e.data.isx==='sample-old'");
+    assert.ok(!old.includes("isx==='sample'") && old !== real, "JOURNAL's answer to TODAY is where this test takes it out");
+    return old;
+  };
+  const sampleAll = async p => { await tap(p, '#today [data-tset]'); await tap(p, 'dialog.tsd [data-ts=sample]'); await p.click('dialog.ui-cf:not(.tsd) [data-cf=yes]'); };
+  const toast = p => p.evaluate(() => document.querySelector('.ui-toast')?.textContent || '');
+
+  await check('Settings › Sample data: an app still on its previous version (it doesn\'t answer) reloads once onto its new one and loads its year', async p => {
+    const old = await journalOld();
+    let loads = 0;
+    await p.route(/\/JOURNAL\/(index\.html)?$/, r => r.request().resourceType() === 'document' && loads++ === 0 ? r.fulfill({ status: 200, contentType: 'text/html', body: old }) : r.continue());
+    await open(p, '2026-11-26T15:00:00');
+    await p.evaluate(() => show('journal')); await p.waitForTimeout(1500); await p.evaluate(() => show('today'));   // opened before, as on a phone in use
+    await sampleAll(p);
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 30000 });
+    assert.equal(await toast(p), 'Sample data loaded in all six apps');
+    assert.equal(loads, 2, 'JOURNAL reloads once, not again');
+    assert.ok(await p.evaluate(() => JSON.parse(localStorage.getItem('isx.journal.v1')).trades.length) > 50, 'JOURNAL has its year of trades');
+  });
+
+  await check('Settings › Sample data: an app that never answers (still the old version after its reload) is named, to reopen', async p => {
+    const old = await journalOld();
+    let loads = 0;
+    await p.route(/\/JOURNAL\/(index\.html)?$/, r => r.request().resourceType() === 'document' && ++loads ? r.fulfill({ status: 200, contentType: 'text/html', body: old }) : r.continue());
+    await open(p, '2026-11-26T15:00:00');
+    await sampleAll(p);
+    await p.waitForFunction(() => document.getElementById('f-journal')?.dataset.ready && document.querySelectorAll('iframe').length >= 6, null, { timeout: 20000 });
+    await p.waitForTimeout(9000);   // the first ask, its 6 s, the one reload
+    assert.equal(loads, 2, 'JOURNAL reloads once');
+    await p.clock.fastForward('00:40');   // TODAY stops waiting after 40 s
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 5000 });
+    assert.equal(await toast(p), 'Sample data loaded, except in Journal: reopen the app and try again');
+    assert.equal(loads, 2, 'and not again');
+  });
+
+  // ---- the hero at the weekend (index.html heroHTML, planHTML, tJournal, weekHTML; ARCHITECTURE.md 2x) ----
+  // an app's page that stays blank, so its own loader never rewrites the records a test plants
+  const blank = (p, re) => p.route(re, r => r.request().resourceType() === 'document' ? r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>-</title>' }) : r.continue());
+
+  await check('weekend: JOURNAL\'s ring is the week\'s review; Next up opens it, and the review closes the ring', async p => {
+    await open(p, '2026-11-28T14:30:00');   // a Saturday
+    // JOURNAL's own year of sample, with this week not reviewed yet
+    await p.evaluate(() => show('journal'));
+    const jf = await (await p.waitForSelector('#f-journal[data-ready]')).contentFrame();
+    await jf.waitForFunction(() => typeof sample === 'function');
+    await jf.evaluate(() => { sample(); const R = { ...S.reviews }; delete R['2026-11-23']; S.reviews = R; save(); render() });
+    await p.evaluate(() => show('today')); await p.waitForTimeout(600); await p.evaluate(() => drawToday());
+    await p.waitForFunction(() => document.querySelector('#today .nx')?.dataset.act === 'week', null, { timeout: 15000 });
+    const hero = () => p.evaluate(() => ({ ring: document.querySelector('#today .ring[data-go=journal]')?.getAttribute('aria-label').split(',')[0],
+      nx: document.querySelector('#today .nx')?.innerText.replace(/\s+/g, ' ').trim(), row: document.querySelector('#today .pl-journal button')?.dataset.act }));
+    assert.deepEqual(await hero(), { ring: 'Journal: 0%', nx: 'Next up · Journal ▶ Start', row: 'week' }, 'a ring for the review, and Next up does what the plan row does');
+    await tap(p, '#today .nx');
+    await jf.waitForSelector('dialog[open] [data-a=wkdone]');
+    assert.match(await jf.textContent('dialog[open] h3'), /^Weekly review · Nov 23/);
+    await jf.click('dialog[open] [data-a=wkdone]');
+    await p.evaluate(() => show('today')); await p.waitForTimeout(600); await p.evaluate(() => drawToday());
+    assert.equal((await hero()).ring, 'Journal: done', 'the review closes it');
+    // a weekday keeps the day's notes as JOURNAL's ring
+    await at(p, '2026-11-30T14:30:00');
+    assert.match((await hero()).ring, /^Journal: (0|50)%$/);
+  });
+
+  await check('Next up does what the app\'s plan row does: REWIRE with a habit and no swap says Pick a swap, not Urge', async p => {
+    await p.addInitScript(() => localStorage.setItem('isx.rewire.v1', JSON.stringify({ bad: [{ id: 'b1', name: 'Doomscrolling', start: Date.parse('2026-11-01'), reps: [] }], good: [], log: [] })));
+    await open(p, '2026-11-26T15:00:00');
+    await p.waitForFunction(() => document.querySelector('#today .pl-rewire .pl-t')?.textContent === 'Pick a swap', null, { timeout: 15000 });
+    await p.evaluate(() => drawToday());
+    const r = await p.evaluate(() => ({ nx: document.querySelector('#today .nx').dataset.act, row: document.querySelector('#today .pl-rewire button').dataset.act }));
+    assert.deepEqual(r, { nx: 'swap', row: 'swap' });
+  });
+
+  await check('Your week: the best day is the highest share of rings closed, then the most closed (5 of 5 beats 4 of 4)', async p => {
+    await blank(p, /\/(MEDITATE|TRAINING)\/(index\.html)?$/);
+    const day = (d, h) => Date.parse(`2026-11-${d}T${h}:00:00`);
+    // MIND Monday to Friday; TRAINING Monday to Thursday, four workouts that hit its weekly goal, so Friday is a rest day
+    const mind = { log: [23, 24, 25, 26, 27].map(d => ({ id: 'm' + d, at: day(d, '07'), kind: 'M', mins: 10 })) };
+    const train = { goal: 4, log: [23, 24, 25, 26].map(d => ({ id: 't' + d, at: day(d, 18), ex: 'Squat', type: 'W', sets: 3, reps: 5, load: 100 })) };
+    await p.addInitScript(([a, b]) => { localStorage.setItem('isx.mind.v1', a); localStorage.setItem('isx.training.v1', b) }, [JSON.stringify(mind), JSON.stringify(train)]);
+    await open(p, '2026-11-28T15:00:00');
+    assert.equal(await p.textContent('#today .yw-s'), '9 of 10 rings closed · best day Thursday (2 of 2)', 'Monday to Thursday close both, Friday its one (TRAINING rests), Saturday not yet');
+  });
+
   await check('Settings › Back up JSON then Restore: the same check-ins come back; a file without any is refused', async p => {
     await open(p, '2026-11-26T15:00:00', { log: L3, outs: O2 });   // after 2 PM: the wake screen doesn't open by itself
     await tap(p, '#today [data-tset]');
