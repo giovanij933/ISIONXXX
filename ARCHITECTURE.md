@@ -562,6 +562,17 @@ job is the weekly review. With no such row (the plan updating, or not in yet) it
 (`QA`). Your week's best day is the highest share of rings closed, then the most closed (Monday's 5 of 5 beats
 Friday's 4 of 4 with a rest day), then the later day. `checkin.test.js` covers all three.
 
+**2y. REWIRE's danger hour says how it went.** REWIRE's plan (its Up next card and TODAY's row) is the danger hour and
+the swap to have ready. Its rows are windows of the day: before the hour "Ready: Walk 10 min instead of
+Doomscrolling", from the hour before to its end "Now: …" (Start opens the swap), and from the hour after it to
+midnight how it went. A row never says Ready or Now once the hour is handled: the swap done in it is "Beaten: Walk 10
+min instead of Doomscrolling"; once the hour is over, an urge beaten in it is "Beaten: urge surfed, no Doomscrolling"
+and no slip at all is "Got through it: no Doomscrolling" (both done, as REWIRE's clean streak counts time without a
+logged slip); a slip in it is "Slipped at 1:20 PM · next time: Walk 10 min", never done. Before, the done row kept
+"Ready: …", and an hour that went by with nothing logged said "Ready: …" until midnight. On TODAY, a plan row that's
+done while REWIRE's ring isn't (good habits left) says how many are left ("3 habits left") instead of "Not yet" beside
+"Done: Danger hour 1 PM". `checkin.test.js` walks the day: Ready, Now, through it, slipped, an urge beaten, the swap.
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the
