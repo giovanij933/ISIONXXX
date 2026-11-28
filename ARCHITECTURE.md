@@ -543,9 +543,14 @@ it replaces what's in them, on your other devices too when sync is on, and that 
 its own year of sample in its frame. The contract: TODAY sends `{isx:'sample'}` to each app's frame (opening it
 quietly if it isn't yet, and again every 6 s until the app answers, since an app's code can start a moment after its
 frame loads); the app loads its sample without asking again (TODAY has asked) and answers `{isx:'sampled'}`; TODAY
-redraws once all six have, or after 25 s with the ones that did, and says how many. Check-ins get no sample: LEARN's
-lessons quote figures for "the apps' data" that count on TODAY having none. `checkin.test.js` loads all six from an
-empty phone, with LEARN already holding progress (whose own button asks first).
+redraws once all six have, or after 40 s naming the ones that didn't ("reopen the app and try again"). An app that
+hasn't answered 6 s after the first ask is most likely a frame still running the version from before an update (a
+frame keeps the code it loaded, and the service worker serves the cached page first while it fetches the new one), so
+its frame reloads once, which brings the new version in, and is asked again. Every app answers within about 1.5 s
+here, so a working app is never reloaded. Check-ins get no sample: LEARN's lessons quote figures for "the apps' data"
+that count on TODAY having none. `checkin.test.js` loads all six from an empty phone, with LEARN already holding
+progress (whose own button asks first); with JOURNAL's frame first on a version that doesn't answer (it reloads once
+and loads); and with JOURNAL never answering (named in the toast after its one reload).
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL

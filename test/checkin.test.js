@@ -189,6 +189,45 @@ async function main() {
     assert.ok((await p.$$('#today .ring')).length >= 5, 'TODAY draws a ring for each app');
   });
 
+  // an app's frame keeps the code it loaded, so after an update it can still be the version from before it answered
+  // TODAY: here JOURNAL's page as it is, with its answer taken out (and its policy, whose fingerprint that changes)
+  const journalOld = async () => {
+    const real = await fs.readFile(path.join(SITE, 'JOURNAL/index.html'), 'utf8');
+    const old = real.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, '').replace("e.data.isx==='sample'", "e.data.isx==='sample-old'");
+    assert.ok(!old.includes("isx==='sample'") && old !== real, "JOURNAL's answer to TODAY is where this test takes it out");
+    return old;
+  };
+  const sampleAll = async p => { await tap(p, '#today [data-tset]'); await tap(p, 'dialog.tsd [data-ts=sample]'); await p.click('dialog.ui-cf:not(.tsd) [data-cf=yes]'); };
+  const toast = p => p.evaluate(() => document.querySelector('.ui-toast')?.textContent || '');
+
+  await check('Settings › Sample data: an app still on its previous version (it doesn\'t answer) reloads once onto its new one and loads its year', async p => {
+    const old = await journalOld();
+    let loads = 0;
+    await p.route(/\/JOURNAL\/(index\.html)?$/, r => r.request().resourceType() === 'document' && loads++ === 0 ? r.fulfill({ status: 200, contentType: 'text/html', body: old }) : r.continue());
+    await open(p, '2026-11-26T15:00:00');
+    await p.evaluate(() => show('journal')); await p.waitForTimeout(1500); await p.evaluate(() => show('today'));   // opened before, as on a phone in use
+    await sampleAll(p);
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 30000 });
+    assert.equal(await toast(p), 'Sample data loaded in all six apps');
+    assert.equal(loads, 2, 'JOURNAL reloads once, not again');
+    assert.ok(await p.evaluate(() => JSON.parse(localStorage.getItem('isx.journal.v1')).trades.length) > 50, 'JOURNAL has its year of trades');
+  });
+
+  await check('Settings › Sample data: an app that never answers (still the old version after its reload) is named, to reopen', async p => {
+    const old = await journalOld();
+    let loads = 0;
+    await p.route(/\/JOURNAL\/(index\.html)?$/, r => r.request().resourceType() === 'document' && ++loads ? r.fulfill({ status: 200, contentType: 'text/html', body: old }) : r.continue());
+    await open(p, '2026-11-26T15:00:00');
+    await sampleAll(p);
+    await p.waitForFunction(() => document.getElementById('f-journal')?.dataset.ready && document.querySelectorAll('iframe').length >= 6, null, { timeout: 20000 });
+    await p.waitForTimeout(9000);   // the first ask, its 6 s, the one reload
+    assert.equal(loads, 2, 'JOURNAL reloads once');
+    await p.clock.fastForward('00:40');   // TODAY stops waiting after 40 s
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 5000 });
+    assert.equal(await toast(p), 'Sample data loaded, except in Journal: reopen the app and try again');
+    assert.equal(loads, 2, 'and not again');
+  });
+
   await check('Settings › Back up JSON then Restore: the same check-ins come back; a file without any is refused', async p => {
     await open(p, '2026-11-26T15:00:00', { log: L3, outs: O2 });   // after 2 PM: the wake screen doesn't open by itself
     await tap(p, '#today [data-tset]');

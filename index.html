@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-sjnSzipCWbdT6S2JOyIo5AxxKE6ggRodeq5ndAKaYHo='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-ItjyAVflp7+3Zhaup2iraqV/MH8fwmHjjDdLQO0W0d4='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -959,16 +959,21 @@ function ciParse(txt){
 }
 /* Settings › Sample data (ARCHITECTURE.md 2w): each app loads its own year of sample in its frame (opened quietly if it
    isn't yet), without asking again, and answers 'sampled'. The ask goes again every 6 s until an app answers (its code
-   can start a moment after its frame loads), and TODAY redraws once all six have, or after 25 s with the ones that did */
+   can start a moment after its frame loads). An app that hasn't answered the first ask may be a frame still running the
+   version from before an update (a frame keeps the code it loaded): its frame reloads once, which brings the new
+   version in, and is asked again. TODAY redraws once all six have answered, or after 40 s naming the ones that didn't */
 function sampleAll(){
-  const ids=TABS.filter(t=>!t.pane).map(t=>t.id),done=new Set(),last={};let fin=false,tk=0;
+  const T=TABS.filter(t=>!t.pane),ids=T.map(t=>t.id),done=new Set(),last={},asked={},reloaded=new Set();let fin=false,tk=0;
   const end=()=>{if(fin)return;fin=true;clearInterval(tk);removeEventListener('message',on);drawToday();
-    UI.toast(done.size===ids.length?'Sample data loaded in all six apps':`Sample data loaded in ${done.size} of ${ids.length} apps: open the others to try again`)};
+    const miss=T.filter(t=>!done.has(t.id)).map(t=>t.label);
+    UI.toast(!miss.length?'Sample data loaded in all six apps':`Sample data loaded, except in ${miss.join(' and ')}: reopen the app and try again`)};
   const on=e=>{if(e.origin!==location.origin||e.data?.isx!=='sampled')return;const id=ids.find(i=>document.getElementById('f-'+i)?.contentWindow===e.source);
     if(id){done.add(id);if(done.size===ids.length)end()}};
-  const ask=()=>ids.forEach(id=>{if(done.has(id))return;preload(id);const f=document.getElementById('f-'+id);
-    if(f?.dataset.ready&&Date.now()-(last[id]||0)>6000){last[id]=Date.now();f.contentWindow.postMessage({isx:'sample'},location.origin)}});
-  addEventListener('message',on);UI.toast('Loading sample data…');ask();tk=setInterval(ask,1000);setTimeout(end,25000);
+  const ask=()=>ids.forEach(id=>{if(done.has(id))return;preload(id);const f=document.getElementById('f-'+id);if(!f?.dataset.ready)return;
+    const now=Date.now();
+    if(asked[id]&&!reloaded.has(id)&&now-asked[id]>6000){reloaded.add(id);delete f.dataset.ready;last[id]=0;try{f.contentWindow.location.reload()}catch(e){}return}
+    if(now-(last[id]||0)>6000){last[id]=now;asked[id]??=now;f.contentWindow.postMessage({isx:'sample'},location.origin)}});
+  addEventListener('message',on);UI.toast('Loading sample data…');ask();tk=setInterval(ask,1000);setTimeout(end,40000);
 }
 function tsetOpen(from){
   const d=document.createElement('dialog');d.className='ui-cf tsd';d.setAttribute('aria-labelledby','tsd-t');d.innerHTML=tsetHTML();
