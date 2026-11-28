@@ -552,6 +552,16 @@ that count on TODAY having none. `checkin.test.js` loads all six from an empty p
 progress (whose own button asks first); with JOURNAL's frame first on a version that doesn't answer (it reloads once
 and loads); and with JOURNAL never answering (named in the toast after its one reload).
 
+**2x. The weekend's ring, Next up and the best day.** JOURNAL's ring on TODAY is the day's journal on a trading day
+(the notes written; half way once trades are logged) and, at the weekend, the week's review: JOURNAL keeps a review by
+its week's Monday (`reviews[ws]`), Saturday and Sunday share it, and it is the same thing JOURNAL's weekend plan row
+asks for, so the ring and the row agree. The weekend now has six rings, not five. Next up does what that app's plan
+row does whenever the row is the one to do (`planNx`, kept by `planHTML`, which now runs before the hero): its action
+and its words, so the hero never offers Urge beside a row that says Pick a swap, or Today's notes on a Saturday whose
+job is the weekly review. With no such row (the plan updating, or not in yet) it keeps the app's usual first action
+(`QA`). Your week's best day is the highest share of rings closed, then the most closed (Monday's 5 of 5 beats
+Friday's 4 of 4 with a rest day), then the later day. `checkin.test.js` covers all three.
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-ItjyAVflp7+3Zhaup2iraqV/MH8fwmHjjDdLQO0W0d4='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-UV+ZAYPOnWW8YdtRNa9Gh4HTAumoLGs/W6zopeDql3Y='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -526,9 +526,10 @@ function tJournal(){
   const nd=new Date(now+'T12:00:00');nd.setDate(nd.getDate()-(nd.getDay()+6)%7);const ws=ymd(nd);
   const wk=Object.entries(D).filter(([d])=>d>=ws&&d<=now).reduce((a,[,v])=>a+v,0);
   // the daily goal is journaling, not trading: on a weekday it's done once the day's notes are written (half way once
-  // trades are logged). Weekends have no goal. P&L never decides it, so a red day that's reviewed still counts
-  const we=new Date(now+'T12:00:00').getDay()%6===0,noted=!!(s.notes||{})[now]?.trim();
-  return {id:'journal',label:'Journal',done:we?null:noted,meter:we?null:{v:noted?2:N.length?1:0,max:2,lb:"Today's journal",val:noted?'Notes written':N.length?'Trades logged · notes to write':'Not started'},big:N.length?money(pnl):'No trades',bigCls:N.length?(pnl>0?'pos':pnl<0?'neg':''):'',
+  // trades are logged). At the weekend it's the week's review (JOURNAL's weekend plan; reviews are kept by the week's
+  // Monday, and Saturday and Sunday share it). P&L never decides it, so a red day that's reviewed still counts
+  const we=new Date(now+'T12:00:00').getDay()%6===0,noted=!!(s.notes||{})[now]?.trim(),rv=!!(s.reviews||{})[ws];
+  return {id:'journal',label:'Journal',done:we?rv:noted,meter:we?{v:rv?1:0,max:1,lb:"This week's review",val:rv?'Week reviewed':'Not reviewed yet'}:{v:noted?2:N.length?1:0,max:2,lb:"Today's journal",val:noted?'Notes written':N.length?'Trades logged · notes to write':'Not started'},big:N.length?money(pnl):'No trades',bigCls:N.length?(pnl>0?'pos':pnl<0?'neg':''):'',
     sub:[N.length?`${plural(N.length,'trade')} · ${w} won`:'',`week <b class="${wk>0?'pos':wk<0?'neg':''}">${money(wk)}</b>`],
     dots:week7().map(d=>{const v=D[ymd(d)];return v==null?'':v>0?'pos':v<0?'neg':'on'})};
 }
@@ -1044,8 +1045,9 @@ function weekHTML(){
     const a=sum(THIS,k=>J[k]),b=sum(LAST,k=>J[k]),dn=THIS.filter(k=>J[k]!=null);
     if(dn.length)add('journal','Journal',k=>J[k]==null?null:J[k]>0?'pos':J[k]<0?'neg':'half',`<b class="${a>0?'pos':a<0?'neg':''}">${money(a)}</b>`,plural(dn.length,'day'),b?{v:a-b,t:`${a-b>=0?'↑':'↓'} ${money(Math.abs(a-b)).replace(/^\+/,'')}`}:null,`${money(a)} over ${plural(dn.length,'trading day')}`)}
   if(!rows.length)return '';
-  // the best day: the most rings closed (ties go to the later day)
-  let bi=-1;best.forEach(([c,t],i)=>{if(t&&(bi<0||c/t>=best[bi][0]/best[bi][1]))bi=i});
+  // the best day: the highest share of rings closed, then the most closed (Monday's 5 of 5 beats Friday's 4 of 4 with
+  // a rest day), then the later day
+  let bi=-1;best.forEach(([c,t],i)=>{if(!t)return;const r=c/t,R=bi<0?-1:best[bi][0]/best[bi][1];if(r>R||r===R&&c>=best[bi][0])bi=i});
   const wn=i=>new Date(day(i)+'T12:00:00').toLocaleDateString('en-US',{weekday:'long'}),lab=k=>new Date(k+'T12:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'});
   const big=rows.filter(r=>r.chg&&typeof r.chg.v==='number'&&r.id!=='journal').sort((a,b)=>Math.abs(b.chg.v)-Math.abs(a.chg.v))[0];
   const L=['M','T','W','T','F','S','S'];
@@ -1115,7 +1117,7 @@ const runText=z=>!z.saved?'Finished · not saved yet':z.paused?'Paused':!z.t0?''
 function runTick(){document.querySelectorAll('#today .pl-clk').forEach(el=>{try{el.textContent=runText(JSON.parse(el.dataset.run))}catch(e){}})}
 setInterval(()=>{if(!document.hidden)runTick()},1000);
 function planHTML(t,C,next){
-  const h=new Date().getHours(),R=[],N=[];
+  const h=new Date().getHours(),R=[],N=[];planNx=null;
   TABS.filter(a=>!a.pane).forEach(a=>{
     const p=UI.planOf(a.id),c=C.find(c=>c&&c.id===a.id);
     if(!p){if(!c)N.push(a);else{planAsk(a.id,'none');if(!document.getElementById('f-'+a.id)?.dataset.ready)R.push({a,c,wait:1,ok:c.done===true})}return}
@@ -1148,6 +1150,7 @@ function planHTML(t,C,next){
     // a session under way (or waiting to be saved): its clock, ticking (runTick), and RETURN, back into it
     const run=x?.run&&typeof x.run==='object'?x.run:null;
     if(run){ti=x.title||'';su='';act=x.act;const s=run.saved===false;em=s?'Not saved':'● Running';bl=s?'Open':'Return';if(!s)va='primary';ar=`Return to ${l}: ${ti}${s?', finished, not saved yet':', under way'}`}
+    if(r===first&&!run&&next?.id===a.id)planNx={id:a.id,act:act||'',bl};
     const art=x?.art?planArt(x.art):'';
     return `<li class="pl-r pl-${a.id}${r.ok?' done':''}${r.wait||r.old?' old':''}">${arts?`<span class="pl-art" aria-hidden="true">${art}</span>`:''}<div class="pl-x"><span class="pl-a"><i aria-hidden="true"></i>${l}${r.ok?'<em>✓ Done</em>':''}${em?`<em>${em}</em>`:''}</span>
       <b class="pl-t">${esc(ti)}</b>${run?`<span class="pl-s pl-clk" data-run="${esc(JSON.stringify({t0:+run.t0||0,mins:+run.mins||0,paused:!!run.paused,saved:run.saved!==false}))}"></span>`:su?`<span class="pl-s">${esc(su)}</span>`:''}</div>
@@ -1169,6 +1172,9 @@ const reduced=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 // quarters full beside 0/5 read as progress made today
 const ringOf=c=>c.done||c.rest?1:c.ring!=null?c.ring:c.meter&&c.meter.max>0?Math.max(0,Math.min(1,c.meter.v/c.meter.max)):0;
 const PREV={ring:{},done:{}};let firstDraw=true;
+// Next up's button: the plan row's for that app when its row is the one to do (planHTML keeps it in planNx), so the two
+// never offer different things (Urge beside Pick a swap); otherwise the app's usual first action
+let planNx=null;
 function heroHTML(wins,next,t){
   const won=wins.filter(c=>c.done).length,all=wins.length&&won===wins.length,h=new Date().getHours();
   const hello=h<5?'Still up':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
@@ -1178,7 +1184,7 @@ function heroHTML(wins,next,t){
     ${wins.length?`<ul class="rings" aria-label="Today's progress">${wins.map(c=>{const f=ringOf(c),from=PREV.ring[c.id]??0;
       return `<li><button type="button" class="ring${c.done?' done':''}${c.rest?' rest':''}" data-go="${c.id}" data-act="today" aria-label="${c.label}: ${c.done?'done':c.rest?'rest day':Math.round(f*100)+'%'}, open today in ${c.label}">
         <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="rt" cx="22" cy="22" r="18"/><circle class="rf" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="${(from*100).toFixed(1)} 100" data-to="${(f*100).toFixed(1)}"/>${c.done?'<path class="ck" d="M15.5 22.5l4.5 4.5 8.5-9"/>':''}</svg><span>${c.label}</span></button></li>`}).join('')}</ul>`:''}
-    ${next?`<button type="button" class="nx" data-go="${next.id}" data-act="${QA[next.id][0][0]}"><span>Next up · ${next.label}</span><b>${QA[next.id][0][1]}</b></button>`
+    ${next?(n=>`<button type="button" class="nx" data-go="${next.id}" data-act="${esc(n.act)}"><span>Next up · ${next.label}</span><b>${esc(n.bl)}</b></button>`)(planNx?.id===next.id?planNx:{act:QA[next.id][0][0],bl:QA[next.id][0][1]})
       :wins.length?`<p class="nx-none">${all?'Everything done today ✓':'Nothing else due today'}</p>`:''}
   </section>`;
 }
@@ -1206,9 +1212,10 @@ function drawToday(){
   dacZone();const t=ymd(new Date()),C=[tMind(t),tTrain(t),tFuel(t),tExtract(t),tJournal(),tRewire(t)];
   const wins=C.filter(c=>c&&c.done!=null);
   const next=wins.find(c=>!c.done&&!c.rest);
+  const plan=planHTML(t,C,next);   // first: it picks the row Next up follows (planNx)
   const d=new Date(),date=d.toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short'});
   const html=`<div class="ui-edge" aria-hidden="true"></div><div class="in"><header class="th top"><h1 class="brand"><a class="ui-brand-a" href="personal/" title="ISIONXXX homepage"><span class="ui-brand-mark" role="img" aria-label="ISIONXXX"></span><span class="ui-sr">TODAY</span></a></h1><div class="acts"><span class="dt"><i>${date.split(',')[0]}, </i>${date.split(', ').slice(1).join(', ')}</span><button type="button" class="tset" data-tset aria-haspopup="dialog" aria-label="Settings" title="Settings"><span class="ui-more-h"></span><span class="ui-more-v"></span></button></div></header>
-    ${stoHTML()}${heroHTML(wins,next,t)}${slpCard(t)}${planHTML(t,C,next)}
+    ${stoHTML()}${heroHTML(wins,next,t)}${slpCard(t)}${plan}
     ${weekHTML()}${insHTML()}</div>`;
   // only touch the page when something changed
   if(html!==lastToday){
