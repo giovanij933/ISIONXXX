@@ -126,6 +126,10 @@
     }
     if (eq(l, b)) return r;
     if (eq(r, b)) return l;
+    // no last synced copy to tell who changed it (a device joining, or a key it never synced): the gist wins, so the
+    // defaults an app writes before its first sync (an empty list of good habits, the usual goal) can't overwrite the
+    // data every other device has. Records still merge one by one above, so entries made here before joining stay
+    if (b === undefined) return r === undefined ? l : r;
     return l === undefined ? r : l;   // a real conflict on one value: this device wins
   }
 
