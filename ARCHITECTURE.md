@@ -538,6 +538,15 @@ fetches), so the policy can only stop a script.
   injected handler, link and script are refused there.
 - **Tests put axe in with `page.evaluate`**, not `addScriptTag`: an added inline script is refused like any other.
 
+**2w. Sample data for every app, from TODAY.** TODAY's Settings has Sample data: one ask (it names the six apps, says
+it replaces what's in them, on your other devices too when sync is on, and that check-ins stay), then each app loads
+its own year of sample in its frame. The contract: TODAY sends `{isx:'sample'}` to each app's frame (opening it
+quietly if it isn't yet, and again every 6 s until the app answers, since an app's code can start a moment after its
+frame loads); the app loads its sample without asking again (TODAY has asked) and answers `{isx:'sampled'}`; TODAY
+redraws once all six have, or after 25 s with the ones that did, and says how many. Check-ins get no sample: LEARN's
+lessons quote figures for "the apps' data" that count on TODAY having none. `checkin.test.js` loads all six from an
+empty phone, with LEARN already holding progress (whose own button asks first).
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the

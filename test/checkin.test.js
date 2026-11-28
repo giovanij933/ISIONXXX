@@ -166,6 +166,29 @@ async function main() {
     assert.deepEqual(s.outs.map(o => o.id), O2.map(o => o.id), 'and the check-outs');
   });
 
+  await check('Settings › Sample data: one ask, then every app loads its year; LEARN with progress asks nothing more; check-ins stay', async p => {
+    await open(p, '2026-11-26T15:00:00', { log: L3, outs: O2 });
+    // LEARN with progress in it asks before its own sample replaces it: from TODAY, which has asked already, it mustn't
+    await p.evaluate(() => localStorage.setItem('xl.progress.v1', JSON.stringify({ sql1: { att: 1, hint: 0, rev: 0, done: true, first: true, xp: 10, date: '2026-11-20' } })));
+    await tap(p, '#today [data-tset]');
+    await tap(p, 'dialog.tsd [data-ts=sample]');
+    assert.match(await p.textContent('dialog.ui-cf:not(.tsd)'), /Load sample data in every app\?.*in place of what's in them now.*check-ins stay/s);
+    await tap(p, 'dialog.ui-cf:not(.tsd) [data-cf=yes]');
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 45000 });
+    const r = await p.evaluate(() => {
+      const n = k => { try { const v = JSON.parse(localStorage.getItem(k)); return (Array.isArray(v) ? v : v.log || v.trades || []).length } catch (e) { return 0 } };
+      return { toast: document.querySelector('.ui-toast').textContent, mind: n('isx.mind.v1'), training: n('isx.training.v1'), journal: n('isx.journal.v1'), rewire: n('isx.rewire.v1'), nutrition: n('nj.meals.v1'), learn: n('xl.sessions.v1'),
+        asked: [...document.querySelectorAll('iframe')].some(f => { try { return !!f.contentDocument.querySelector('dialog.ui-cf[open]') } catch (e) { return false } }) };
+    });
+    assert.equal(r.toast, 'Sample data loaded in all six apps');
+    for (const k of ['mind', 'training', 'journal', 'rewire', 'nutrition', 'learn']) assert.ok(r[k] > 50, `${k} has its year of sample (${r[k]} rows)`);
+    assert.equal(r.asked, false, 'no app asks again in its frame');
+    const s = await store(p);
+    assert.deepEqual([s.log.length, s.outs.length], [3, 2], 'check-ins stay as they are');
+    await p.evaluate(() => drawToday());
+    assert.ok((await p.$$('#today .ring')).length >= 5, 'TODAY draws a ring for each app');
+  });
+
   await check('Settings › Back up JSON then Restore: the same check-ins come back; a file without any is refused', async p => {
     await open(p, '2026-11-26T15:00:00', { log: L3, outs: O2 });   // after 2 PM: the wake screen doesn't open by itself
     await tap(p, '#today [data-tset]');

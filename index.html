@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-5SthduqNBhzP3MAj17ZmAqnFe5YW5+6J7c1+DH3SNjA='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-sjnSzipCWbdT6S2JOyIo5AxxKE6ggRodeq5ndAKaYHo='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -935,6 +935,7 @@ function tsetHTML(){
   const s=ciStore(),n=s.log.length+s.outs.length,on=window.ISXSync?.state==='ok';
   return `<form method="dialog"><h3 class="ui-cf-t" id="tsd-t">Settings</h3><div class="ui-set">${UI.appearance()}
     <div><span><b>Sync</b><small>${on?'On · TODAY and every app sync across your devices':'Keep TODAY and every app the same on all your devices'}</small></span><span class="ui-set-btns"><button type="button" data-ts="sync">Sync…</button></span></div>
+    <div><span><b>Sample data</b><small>A year of example data in every app, to try them out. It replaces what's in them${on?', on your other devices too':''}.</small></span><span class="ui-set-btns"><button type="button" data-ts="sample">Load…</button></span></div>
     <div><span><b>Check-ins</b><small>${ciCount(s)} on this device. Download a copy, or restore one.</small></span><span class="ui-set-btns"><button type="button" data-ts="bak"${n?'':' disabled'}>Back up JSON</button><button type="button" data-ts="imp">Restore</button></span></div>
     <div><span><b>Delete check-ins</b><small>Every check-in and check-out${on?', on your other devices too':''}.</small></span><span class="ui-set-btns"><button type="button" class="ui-danger" data-ts="clear"${n?'':' disabled'}>Clear all</button></span></div>
   </div><input type="file" accept=".json,application/json" hidden data-ts-file>
@@ -956,6 +957,19 @@ function ciParse(txt){
   if(Array.isArray(j))j={log:j,outs:[]};if(!j||typeof j!=='object')return null;
   const c=UI.checkins(j);return c.log.length||c.outs.length?c:null;
 }
+/* Settings › Sample data (ARCHITECTURE.md 2w): each app loads its own year of sample in its frame (opened quietly if it
+   isn't yet), without asking again, and answers 'sampled'. The ask goes again every 6 s until an app answers (its code
+   can start a moment after its frame loads), and TODAY redraws once all six have, or after 25 s with the ones that did */
+function sampleAll(){
+  const ids=TABS.filter(t=>!t.pane).map(t=>t.id),done=new Set(),last={};let fin=false,tk=0;
+  const end=()=>{if(fin)return;fin=true;clearInterval(tk);removeEventListener('message',on);drawToday();
+    UI.toast(done.size===ids.length?'Sample data loaded in all six apps':`Sample data loaded in ${done.size} of ${ids.length} apps: open the others to try again`)};
+  const on=e=>{if(e.origin!==location.origin||e.data?.isx!=='sampled')return;const id=ids.find(i=>document.getElementById('f-'+i)?.contentWindow===e.source);
+    if(id){done.add(id);if(done.size===ids.length)end()}};
+  const ask=()=>ids.forEach(id=>{if(done.has(id))return;preload(id);const f=document.getElementById('f-'+id);
+    if(f?.dataset.ready&&Date.now()-(last[id]||0)>6000){last[id]=Date.now();f.contentWindow.postMessage({isx:'sample'},location.origin)}});
+  addEventListener('message',on);UI.toast('Loading sample data…');ask();tk=setInterval(ask,1000);setTimeout(end,25000);
+}
 function tsetOpen(from){
   const d=document.createElement('dialog');d.className='ui-cf tsd';d.setAttribute('aria-labelledby','tsd-t');d.innerHTML=tsetHTML();
   const redraw=()=>{if(d.open){d.innerHTML=tsetHTML();wire()}drawToday()};
@@ -974,6 +988,9 @@ function tsetOpen(from){
     else if(k==='imp')d.querySelector('[data-ts-file]').click();
     else if(k==='bak'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(ciStore())],{type:'application/json'}));
       a.download=`checkins-backup-${ymd(new Date())}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
+    else if(k==='sample'){const on=window.ISXSync?.state==='ok';
+      UI.confirm({title:'Load sample data in every app?',body:`MIND, TRAINING, NUTRITION, LEARN, JOURNAL and REWIRE each get a year of example data, in place of what's in them now${on?', here and on your other devices':''}. Your sleep check-ins stay as they are.`,ok:'Load samples',danger:true})
+        .then(ok=>{if(ok){d.close();sampleAll()}})}
     else if(k==='clear'){const s=ciStore(),on=window.ISXSync?.state==='ok';
       UI.confirm({title:'Delete all check-ins?',body:`${ciCount(s)} are deleted${on?' here and on your other devices':''}. TRAINING's readiness and the insights lose your sleep and energy with them. Back up first if you might want them.`,ok:'Delete all',danger:true})
         .then(ok=>{if(!ok)return;const prev=ciStore();if(!ciPut({...prev,log:[],outs:[]}))return;d.close();drawToday();
