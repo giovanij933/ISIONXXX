@@ -539,7 +539,7 @@ fetches), so the policy can only stop a script.
 - **Tests put axe in with `page.evaluate`**, not `addScriptTag`: an added inline script is refused like any other.
 
 **2w. Sample data for every app, from TODAY.** TODAY's Settings has Sample data: one ask (it names the six apps, says
-it replaces what's in them, on your other devices too when sync is on, and that check-ins stay), then each app loads
+it replaces what's there, on your other devices too when sync is on, TODAY's sleep included), then each app loads
 its own year of sample in its frame. The contract: TODAY sends `{isx:'sample'}` to each app's frame (opening it
 quietly if it isn't yet, and again every 6 s until the app answers, since an app's code can start a moment after its
 frame loads); the app loads its sample without asking again (TODAY has asked) and answers `{isx:'sampled'}`; TODAY
@@ -547,10 +547,18 @@ redraws once all six have, or after 40 s naming the ones that didn't ("reopen th
 hasn't answered 6 s after the first ask is most likely a frame still running the version from before an update (a
 frame keeps the code it loaded, and the service worker serves the cached page first while it fetches the new one), so
 its frame reloads once, which brings the new version in, and is asked again. Every app answers within about 1.5 s
-here, so a working app is never reloaded. Check-ins get no sample: LEARN's lessons quote figures for "the apps' data"
-that count on TODAY having none. `checkin.test.js` loads all six from an empty phone, with LEARN already holding
+here, so a working app is never reloaded. Once the apps have answered, TODAY makes its own (`ciSample`): a year of
+check-ins and check-outs in place of the ones there, from a fixed seed (the same every time, only the dates move):
+bed about 10:50 PM on a work night and near midnight at the weekend, up about 6:35 on a weekday and later at the
+weekend; quality follows the hours, energy follows both and that day's trading in JOURNAL's sample (so the insights
+and LEARN's dual-axis lesson see green days on high-energy mornings); how a day went follows the night before it; the
+scale skipped some mornings, the weight drifting down in TRAINING's unit; most nights checked out, most of those
+rated. Today's check-in is there once its wake time has passed. LEARN's lessons quote figures for "the apps' data"
+that now include these check-ins (rounded: the samples run a year back from today, so they move a little from one
+day to the next). `checkin.test.js` loads all six from an empty phone, with LEARN already holding
 progress (whose own button asks first); with JOURNAL's frame first on a version that doesn't answer (it reloads once
-and loads); and with JOURNAL never answering (named in the toast after its one reload).
+and loads); and with JOURNAL never answering (named in the toast after its one reload). With all six, TODAY's
+year of sleep replaces the check-ins it had, every record reads back whole, and the Sleep card and insights use it.
 
 **2x. The weekend's ring, Next up and the best day.** JOURNAL's ring on TODAY is the day's journal on a trading day
 (the notes written; half way once trades are logged) and, at the weekend, the week's review: JOURNAL keeps a review by

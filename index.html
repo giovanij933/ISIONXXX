@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-YiCdAF6cxoIljiLWl3IeBV3kpMenya5fTy91f8QBWqw='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-w1wHkC0BoydAVtnWR4Nyi1/4p/HZuMZbpMlVD/kGOsU='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -937,7 +937,7 @@ function tsetHTML(){
   const s=ciStore(),n=s.log.length+s.outs.length,on=window.ISXSync?.state==='ok';
   return `<form method="dialog"><h3 class="ui-cf-t" id="tsd-t">Settings</h3><div class="ui-set">${UI.appearance()}
     <div><span><b>Sync</b><small>${on?'On · TODAY and every app sync across your devices':'Keep TODAY and every app the same on all your devices'}</small></span><span class="ui-set-btns"><button type="button" data-ts="sync">Sync…</button></span></div>
-    <div><span><b>Sample data</b><small>A year of example data in every app, to try them out. It replaces what's in them${on?', on your other devices too':''}.</small></span><span class="ui-set-btns"><button type="button" data-ts="sample">Load…</button></span></div>
+    <div><span><b>Sample data</b><small>A year of example data in every app and your sleep, to try them out. It replaces what's there${on?', on your other devices too':''}.</small></span><span class="ui-set-btns"><button type="button" data-ts="sample">Load…</button></span></div>
     <div><span><b>Check-ins</b><small>${ciCount(s)} on this device. Download a copy, or restore one.</small></span><span class="ui-set-btns"><button type="button" data-ts="bak"${n?'':' disabled'}>Back up JSON</button><button type="button" data-ts="imp">Restore</button></span></div>
     <div><span><b>Delete check-ins</b><small>Every check-in and check-out${on?', on your other devices too':''}.</small></span><span class="ui-set-btns"><button type="button" class="ui-danger" data-ts="clear"${n?'':' disabled'}>Clear all</button></span></div>
   </div><input type="file" accept=".json,application/json" hidden data-ts-file>
@@ -964,9 +964,39 @@ function ciParse(txt){
    can start a moment after its frame loads). An app that hasn't answered the first ask may be a frame still running the
    version from before an update (a frame keeps the code it loaded): its frame reloads once, which brings the new
    version in, and is asked again. TODAY redraws once all six have answered, or after 40 s naming the ones that didn't */
+/* TODAY's own sample (Settings › Sample data, with the apps'): a year of mornings and nights in isx.checkin.v1, in place
+   of the check-ins here. Fixed seed: the same sample every time, only the dates move (LEARN's lessons quote figures
+   from it, as they do from the apps' samples). Bed about 10:50 PM on a work night and near midnight on Friday and
+   Saturday, now and then much later; up about 6:35 on a weekday, later at the weekend. Sleep quality follows the
+   hours, energy follows both (a little lower on Mondays, higher on a day that trades green in JOURNAL's sample, lower
+   on a red one: TODAY makes its sample once the apps have theirs), how the day went follows the night before it. The scale is
+   skipped some mornings (more at the weekend) and the weight drifts down over the year, in TRAINING's unit. Most
+   nights have a check-out (the bedtime), most of those with how the day went. Today's check-in is there once its wake
+   time has passed, so a morning before that still asks. Every day makes the same draws whatever is kept. */
+function ciSample(){
+  let s=20260601;const rnd=()=>((s=Math.imul(s^s>>>15,2246822507)^Math.imul(s^s>>>13,3266489909),(s^=s>>>16)>>>0)/4294967296);
+  const gs=()=>Math.sqrt(-2*Math.log(1-rnd()))*Math.cos(2*Math.PI*rnd()),cl=(v,a,b)=>Math.round(Math.max(a,Math.min(b,v)));
+  const now=new Date(),kg=wUnit()==='kg',log=[],outs=[];let w=kg?85.5:188,ph=7.2;
+  // JOURNAL's days (its rule: a trade after the evening open belongs to the next day), net of fees
+  const js=read('isx.journal.v1'),roll=js?.roll??18,P={};
+  arr(js?.trades).forEach(x=>{const d=new Date(x.close);if(roll&&d.getHours()>=roll)d.setDate(d.getDate()+1);const k=ymd(d);P[k]=(P[k]||0)+(x.exit-x.entry)*(x.side==='Short'?-1:1)*x.qty*x.mult-(+x.fee||0)-(+x.comm||0)});
+  for(let k=365;k>=0;k--){
+    const y=now.getFullYear(),m=now.getMonth(),dd=now.getDate()-k,d=new Date(y,m,dd),day=ymd(d),wd=d.getDay(),we=wd===0||wd===6;
+    const bm=(we?23*60+50:22*60+50)+gs()*30+(rnd()<.06?90:0),wm=we?7*60+55+gs()*35:6*60+35+gs()*10;
+    const bed=new Date(y,m,dd-1,0,Math.round(bm)).getTime(),wake=new Date(y,m,dd,0,Math.round(wm)).getTime(),h=(wake-bed)/36e5;
+    const skip=rnd()<(we?.14:.06),noW=rnd()<(we?.4:.15),noOut=rnd()<.15,rated=rnd()<.75,dr=gs(),qn=gs(),en=gs(),late=3+Math.floor(rnd()*18);
+    w+=(kg?-.015:-.033)+gs()*(kg?.18:.4);
+    // last night's check-out: its bedtime, and how that day went (the sleep before it shows)
+    if(!noOut)outs.push({id:'co-'+ciNight(bed),night:ciNight(bed),at:bed,day:rated?cl(3.3+(ph-7)*.6+dr*.8,1,5):null});
+    const q=cl(3+(h-7)*1.1+qn*.7,1,5),at=wake+late*6e4;ph=h;
+    if(skip||at>Date.now())continue;
+    log.push({id:'ci-'+day,day,at,sleep:r1(h),q,energy:cl(1.6+.45*q+(h-7)*.5+en*.6-(wd===1?.3:0)+(P[day]>0?.55:P[day]<0?-.55:0),1,5),w:noW?null:Math.round(w*10)/10,u:kg?'kg':'lb',bed,wake});
+  }
+  return ciPut({log,outs});
+}
 function sampleAll(){
   const T=TABS.filter(t=>!t.pane),ids=T.map(t=>t.id),done=new Set(),last={},asked={},reloaded=new Set();let fin=false,tk=0;
-  const end=()=>{if(fin)return;fin=true;clearInterval(tk);removeEventListener('message',on);drawToday();
+  const end=()=>{if(fin)return;fin=true;clearInterval(tk);removeEventListener('message',on);ciSample();drawToday();
     const miss=T.filter(t=>!done.has(t.id)).map(t=>t.label);
     UI.toast(!miss.length?'Sample data loaded in all six apps':`Sample data loaded, except in ${miss.join(' and ')}: reopen the app and try again`)};
   const on=e=>{if(e.origin!==location.origin||e.data?.isx!=='sampled')return;const id=ids.find(i=>document.getElementById('f-'+i)?.contentWindow===e.source);
@@ -996,7 +1026,7 @@ function tsetOpen(from){
     else if(k==='bak'){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(ciStore())],{type:'application/json'}));
       a.download=`checkins-backup-${ymd(new Date())}.json`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000)}
     else if(k==='sample'){const on=window.ISXSync?.state==='ok';
-      UI.confirm({title:'Load sample data in every app?',body:`MIND, TRAINING, NUTRITION, LEARN, JOURNAL and REWIRE each get a year of example data, in place of what's in them now${on?', here and on your other devices':''}. Your sleep check-ins stay as they are.`,ok:'Load samples',danger:true})
+      UI.confirm({title:'Load sample data in every app?',body:`MIND, TRAINING, NUTRITION, LEARN, JOURNAL and REWIRE each get a year of example data, and TODAY a year of sleep check-ins and check-outs, in place of what's there now${on?', here and on your other devices':''}.`,ok:'Load samples',danger:true})
         .then(ok=>{if(ok){d.close();sampleAll()}})}
     else if(k==='clear'){const s=ciStore(),on=window.ISXSync?.state==='ok';
       UI.confirm({title:'Delete all check-ins?',body:`${ciCount(s)} are deleted${on?' here and on your other devices':''}. TRAINING's readiness and the insights lose your sleep and energy with them. Back up first if you might want them.`,ok:'Delete all',danger:true})
