@@ -81,6 +81,11 @@ without any is refused). It also covers the hero at the weekend (ARCHITECTURE.md
 review (Next up opening it, the review closing the ring, a weekday keeping the day's notes), Next up doing what the
 app's plan row does (REWIRE's Pick a swap, not Urge), and Your week's best day (5 of 5 before 4 of 4); and REWIRE's danger hour through the day (ARCHITECTURE.md 2y):
 Ready, Now, then how it went (through it, an urge beaten, the swap, a slip) and TODAY's "habits left".
+And the sleep history (2z): Today, Week, Month and Year from the Sleep card, each range's bars, rows and figures.
+
+Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
+Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its
+empty start used to wipe them everywhere) and keeps what it logged before joining.
 
 Every page carries a Content Security Policy (ARCHITECTURE.md 2v) naming each of its inline scripts by SHA-256.
 After editing a page's own script, bring the fingerprints up to date with `node csp.js --fix <the app's checkout>`
