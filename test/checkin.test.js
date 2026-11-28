@@ -166,13 +166,13 @@ async function main() {
     assert.deepEqual(s.outs.map(o => o.id), O2.map(o => o.id), 'and the check-outs');
   });
 
-  await check('Settings › Sample data: one ask, then every app loads its year; LEARN with progress asks nothing more; check-ins stay', async p => {
+  await check('Settings › Sample data: one ask, then every app loads its year; LEARN with progress asks nothing more; TODAY gets a year of sleep', async p => {
     await open(p, '2026-11-26T15:00:00', { log: L3, outs: O2 });
     // LEARN with progress in it asks before its own sample replaces it: from TODAY, which has asked already, it mustn't
     await p.evaluate(() => localStorage.setItem('xl.progress.v1', JSON.stringify({ sql1: { att: 1, hint: 0, rev: 0, done: true, first: true, xp: 10, date: '2026-11-20' } })));
     await tap(p, '#today [data-tset]');
     await tap(p, 'dialog.tsd [data-ts=sample]');
-    assert.match(await p.textContent('dialog.ui-cf:not(.tsd)'), /Load sample data in every app\?.*in place of what's in them now.*check-ins stay/s);
+    assert.match(await p.textContent('dialog.ui-cf:not(.tsd)'), /Load sample data in every app\?.*TODAY a year of sleep check-ins and check-outs, in place of what's there now/s);
     await tap(p, 'dialog.ui-cf:not(.tsd) [data-cf=yes]');
     await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 45000 });
     const r = await p.evaluate(() => {
@@ -183,10 +183,20 @@ async function main() {
     assert.equal(r.toast, 'Sample data loaded in all six apps');
     for (const k of ['mind', 'training', 'journal', 'rewire', 'nutrition', 'learn']) assert.ok(r[k] > 50, `${k} has its year of sample (${r[k]} rows)`);
     assert.equal(r.asked, false, 'no app asks again in its frame');
-    const s = await store(p);
-    assert.deepEqual([s.log.length, s.outs.length], [3, 2], 'check-ins stay as they are');
+    // TODAY's own: a year of mornings and nights in place of the three planted ones, every record whole (UI.checkins
+    // keeps them all), today's check-in there (its 6:35 AM wake is past) and last night's check-out
+    const s = await store(p), c = await p.evaluate(() => UI.checkins());
+    assert.ok(s.log.length > 300 && s.outs.length > 250, `a year of check-ins and check-outs (${s.log.length}, ${s.outs.length})`);
+    assert.equal(c.log.length, s.log.length, 'every check-in reads back');
+    assert.equal(c.outs.length, s.outs.length, 'every check-out reads back');
+    assert.ok(c.log.every(e => e.bed && e.wake && e.q && e.energy && e.u), 'each with its times, quality, energy and unit');
+    assert.ok(!s.log.some(e => e.at === ms('2026-11-23T07:00:00')), 'the planted check-ins are replaced');
+    assert.ok(c.log.some(e => e.day === '2026-11-26') && c.outs.some(o => o.night === '2026-11-25'), 'today\'s check-in and last night\'s check-out');
     await p.evaluate(() => drawToday());
     assert.ok((await p.$$('#today .ring')).length >= 5, 'TODAY draws a ring for each app');
+    assert.match(await card(p), /Checked in/, 'the Sleep card shows last night');
+    const ins = await p.$$eval('#today .ins .in1', e => e.map(x => x.textContent).join(' | '));
+    assert.match(ins, /after 7\+ h of sleep|energy/i, 'the insights read the sleep: ' + ins);
   });
 
   // an app's frame keeps the code it loaded, so after an update it can still be the version from before it answered
