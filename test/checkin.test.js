@@ -316,6 +316,42 @@ async function main() {
     assert.match(t, /^Rewire \d+ habits? left Done: Danger hour 1 PM Beaten: Walk 10 min instead of Doomscrolling/, t);
   });
 
+  await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
+    // 40 mornings to Nov 26, every fifth skipped: 7.5 h on even days, 6.5 h on odd, bed 11 PM (or 12 AM), quality 4, energy 3
+    const L = [];
+    for (let k = 0; k < 40; k++) {
+      if (k % 5 === 4) continue;
+      const d = new Date(2026, 10, 26 - k), day = `2026-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, h = k % 2 ? 6.5 : 7.5;
+      const wake = new Date(2026, 10, 26 - k, 6, 30).getTime(), bed = wake - h * 36e5;
+      L.push({ id: 'ci-' + day, day, at: wake, sleep: h, q: 4, energy: 3, w: 180 - k * .1, u: 'lb', bed, wake });
+    }
+    await open(p, '2026-11-26T15:00:00', { log: L, outs: [] });
+    assert.match(await p.textContent('#today [data-ci=hist]'), /History ›/);
+    await tap(p, '#today [data-ci=hist]');
+    const body = () => p.evaluate(() => document.querySelector('dialog.slh .slh-body').innerText.replace(/\s+/g, ' '));
+    const pick = async v => { await p.click(`dialog.slh [role=radio][data-value='"${v}"']`); await p.waitForTimeout(250) };
+    // Week (the default): the last 7 nights, Nov 20 to 26: 6 logged (Nov 22 skipped), 3 at 7 h+
+    let b = await body();
+    assert.match(b, /Average night 7 h 6 of 7 nights logged 7 h or more 3 of 6/, b);
+    assert.match(b, /Bedtime ~11:\d\d PM/); assert.match(b, /Sleep quality Good \(4\)/); assert.match(b, /Weight 180 lb \+0\.6 since Nov 20/);
+    assert.equal(await p.$$eval('dialog.slh .slh-bars .slh-b', e => e.length), 7, 'a bar for each night of the week');
+    assert.equal(await p.$$eval('dialog.slh .slh-l li', e => e.length), 6, 'a row for each night logged');
+    await pick('month'); b = await body();
+    assert.match(b, /24 of 30 nights logged/); assert.equal(await p.$$eval('dialog.slh .slh-bars .slh-b', e => e.length), 30);
+    await pick('year'); b = await body();
+    assert.equal(await p.$$eval('dialog.slh .slh-bars .slh-b', e => e.length), 12, 'a bar for each month');
+    assert.match(b, /November 21 nights 6 h 59 m/, b);
+    await pick('day'); b = await body();
+    assert.match(b, /^7 h 30 m 11:00 PM → 6:30 AM · good sleep · steady energy/, b);
+    assert.match(b, /more than your 30-night average/);
+    // the range is remembered while TODAY is open; the arrow keys move it; Done gives focus back to the strip
+    await p.keyboard.press('ArrowRight'); await p.waitForTimeout(200);
+    assert.equal(await p.getAttribute('dialog.slh [role=radio][aria-checked=true]', 'data-value'), '"week"');
+    await tap(p, 'dialog.slh [value=ok]'); await p.waitForTimeout(450);
+    assert.equal(await p.$('dialog.slh'), null);
+    assert.equal(await p.evaluate(() => document.activeElement?.dataset.ci), 'hist', 'focus is back on the strip');
+  });
+
   await check('Settings › Back up JSON then Restore: the same check-ins come back; a file without any is refused', async p => {
     await open(p, '2026-11-26T15:00:00', { log: L3, outs: O2 });   // after 2 PM: the wake screen doesn't open by itself
     await tap(p, '#today [data-tset]');

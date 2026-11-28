@@ -58,7 +58,14 @@ Two readers look across apps, read-only:
   study). NUTRITION writes `nj.mealnut.v1` (each meal with its nutrients worked out) for LEARN, because bowl
   nutrition can't be worked out outside NUTRITION.
 
-Records with a string `id` merge one by one during sync; deletes travel as tombstones (`isx.sync.del.<key>`).
+Records with a string `id` merge one by one during sync; deletes travel as tombstones (`isx.sync.del.<key>`). Any
+other value merges three ways against the last synced copy (who changed it wins; both did: this device). With no last
+synced copy (a device joining, or a key it never synced) the gist's value wins: an app writes its empty state before
+its first sync, and that state used to beat the gist, so a device joining wiped REWIRE's good habits (and any
+setting it held a default for) on every device, which left habits naming swaps that no longer existed ("Pick a
+swap"). Records made on a device before it joined still merge in. `sync.test.js` syncs devices through a gist faked
+in the test: Sample data replacing your own habit everywhere, a device joining keeping the gist's good habits, and a
+device joining keeping what it logged before.
 
 **Messages.** These are same-origin `postMessage` messages; anything else is ignored.
 - shell → app: `{isx:'do', act}`. `act` is one of the app's quick actions (`go`, `add`, `quick`, …).
@@ -580,6 +587,17 @@ logged slip); a slip in it is "Slipped at 1:20 PM · next time: Walk 10 min", ne
 "Ready: …", and an hour that went by with nothing logged said "Ready: …" until midnight. On TODAY, a plan row that's
 done while REWIRE's ring isn't (good habits left) says how many are left ("3 habits left") instead of "Not yet" beside
 "Done: Danger hour 1 PM". `checkin.test.js` walks the day: Ready, Now, through it, slipped, an urge beaten, the swap.
+
+**2z. Sleep history.** The Sleep card's week strip (and its "History ›") opens one sheet with a Today / Week / Month /
+Year switch (`slpHist`, `shBody`). Today is last night, or the last check-in, against your 30-night average, with how
+the day before went from its check-out. Week and Month are the last 7 and 30 nights: a bar each on a 10 h scale (7 h
+or more in the accent, a dashed line at 7 h, an empty slot for a night without a check-in) and a row each, newest
+first (the first 7 shown, the rest under "All N nights"). Year is the last 12 months: a bar for each month's average
+night and a row each. Every range shows the average night and the nights logged, the nights at 7 h or more with the
+shortest and longest, the usual bedtime and wake time and how far they wander, sleep quality and energy (word and
+average) and, with weights, the latest and the change over the range. The switch is a radio group (arrow keys move
+it) and keeps its range while TODAY is open; Done gives focus back to the strip. Durations never break inside ("9 h
+36 m" stays on one line). `checkin.test.js` checks each range's bars, rows and figures, the keys and the focus.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
