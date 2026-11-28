@@ -79,7 +79,8 @@ answers named; check-ins kept), Clear all asking first (Cancel keeps everything)
 Undo bringing every check-in and check-out back, and Back up JSON then Restore giving the same check-ins back (a file
 without any is refused). It also covers the hero at the weekend (ARCHITECTURE.md 2x): JOURNAL's ring as the week's
 review (Next up opening it, the review closing the ring, a weekday keeping the day's notes), Next up doing what the
-app's plan row does (REWIRE's Pick a swap, not Urge), and Your week's best day (5 of 5 before 4 of 4).
+app's plan row does (REWIRE's Pick a swap, not Urge), and Your week's best day (5 of 5 before 4 of 4); and REWIRE's danger hour through the day (ARCHITECTURE.md 2y):
+Ready, Now, then how it went (through it, an urge beaten, the swap, a slip) and TODAY's "habits left".
 
 Every page carries a Content Security Policy (ARCHITECTURE.md 2v) naming each of its inline scripts by SHA-256.
 After editing a page's own script, bring the fingerprints up to date with `node csp.js --fix <the app's checkout>`
