@@ -648,6 +648,11 @@ contrast, load times) found these, fixed at the source:
 - *Type.* Text sits on whole-pixel steps, nothing under 10 px; chart labels land at 10 px or more on a phone. TODAY's
   column stops at 1,120 px on a wide screen.
 `checkin.test.js` checks the trade form and an empty app; `ui.test.html` checks `UI.gauge` and `UI.firstRun`.
+Seen on the phone after: the weekly review (`dialog.ui-wr`) sets its own side padding, since NUTRITION resets every
+element's (it ran edge to edge, kcal and Done cut off); NUTRITION's review puts protein under what went well only when
+the target was met on most logged days; its Up next with the targets met says so once, without a Why this? with
+nothing to explain; and a button near the top can name itself the header's twin (`data-twin`: NUTRITION's Up next Cook
+for the bowl it suggests), so the header's ▶ Cook steps aside for it.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL

@@ -1370,7 +1370,8 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
   /* the header's primary button and the hero's often do the same thing (MIND's ▶ Start and ▶ Start session, REWIRE's
      Urge): two filled buttons for one action on the first screen. While the hero's is on screen the header's steps
      aside (html.ui-hero-cta, ui.css); scrolled past it, the header's is back. Only when both carry the same action
-     (NUTRITION's header cooks, its hero logs a food: both stay). Every redraw re-checks which button to watch. */
+     (NUTRITION's header cooks, its hero logs a food: both stay), or a button near the top says it's the header's twin
+     (data-twin="cook": NUTRITION's Up next Cook, for the bowl it suggests). Every redraw re-checks which button to watch. */
   (function heroCta() {
     if (!('IntersectionObserver' in window) || !('MutationObserver' in window)) return;
     const root = document.documentElement, key = b => b ? (b.dataset.a || b.dataset.act || '') : '';
@@ -1378,7 +1379,8 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
     const check = () => {
       raf = 0;
       const h = document.querySelector('.ui-hero .ui-actions .ui-primary'), top = document.querySelector('header.top .acts > :is(.pri,.go)');
-      const pair = h && top && key(h) && key(h) === key(top) ? h : null;
+      const k = key(top), twin = k && document.querySelector(`#top [data-twin="${CSS.escape(k)}"]`);
+      const pair = top && k ? (h && key(h) === k ? h : twin) : null;
       if (pair === seen) return;
       seen = pair; if (io) io.disconnect(); io = null; root.classList.remove('ui-hero-cta');
       if (!pair) return;
