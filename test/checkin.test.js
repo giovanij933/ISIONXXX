@@ -451,7 +451,7 @@ async function main() {
     assert.deepEqual(await p.evaluate(() => [document.querySelector('#tf .tcost').open, document.querySelector('#tcs').textContent]), [true, '$ per point needed']);
   });
 
-  await check('NUTRITION\'s weekly review on a phone: its side margins, and protein short on most days under what to look at, not what went well', async p => {
+  await check('NUTRITION\'s weekly review on a phone: its side margins, and protein short on most days under what to look at, not what went well; one Cook on the first screen', async p => {
     await p.clock.install({ time: new Date('2026-11-29T13:38:00') });
     await p.goto(BASE.replace(/ISIONXXX\/$/, 'nutrition/')); await p.waitForFunction(() => typeof doAct === 'function');
     await p.evaluate(() => { doAct('demo') }); await p.waitForTimeout(1500);
@@ -461,13 +461,22 @@ async function main() {
       const sec = h => [...d.querySelectorAll('.ui-wr-s')].find(s => s.querySelector('h4')?.textContent === h)?.textContent || '';
       return { pad: parseFloat(cs.paddingLeft) >= 16 && parseFloat(cs.paddingRight) >= 16, out, good: /Protein/.test(sec('What went well')), look: /Short of protein on \d+ of \d+ logged days: \d+ g a day against 160 g/.test(sec('What to look at')) } });
     assert.deepEqual(r, { pad: true, out: 0, good: false, look: true });
-    // Up next with a bowl suggested: one Cook on the first screen (the header's steps aside for the card's); with the
-    // targets met: the row says it once, and no Why this? with nothing to explain
+    // one Cook on the first screen, with a bowl suggested and with the targets met: the Today card's ▶ Cook, with the
+    // header's stepping aside while it's on screen and Up next without one of its own (the card's cooks the bowl it
+    // suggests); scrolled past the card, the header's ▶ Cook is back. + Food is in the ··· menu. With the targets met
+    // the row says it once, and no Why this? with nothing to explain
+    const filled = () => p.evaluate(() => [...document.querySelectorAll('button')].filter(b => { const r = b.getBoundingClientRect(); return (b.matches('.go,.pri,.ui-primary') || /Cook/.test(b.textContent)) && r.width > 1 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(b).visibility !== 'hidden' && !b.closest('dialog:not([open]),.ui-more-pop') })
+      .map(b => (b.closest('header') ? 'header ' : '') + b.textContent.trim()));
+    const first = async () => { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(400); const top = await filled(); await p.evaluate(() => scrollTo(0, 1400)); await p.waitForTimeout(400); return { top, scrolled: await filled() } };
     await p.evaluate(() => { document.querySelector('dialog.ui-wr[open]')?.close(); settings.protein = 100; render() }); await p.waitForTimeout(400);
-    const cooks = () => p.evaluate(() => [...document.querySelectorAll('button')].filter(b => /Cook/.test(b.textContent) && getComputedStyle(b).visibility !== 'hidden' && b.getBoundingClientRect().width > 1 && b.getBoundingClientRect().top < innerHeight).length);
-    if (await p.evaluate(() => !!document.querySelector('#top [data-twin=cook]'))) assert.equal(await cooks(), 1, 'one Cook on the first screen');
+    assert.deepEqual(await first(), { top: ['▶ Cook'], scrolled: ['header ▶ Cook'] }, 'a suggestion: one Cook');
+    assert.ok(await p.evaluate(() => [...document.querySelectorAll('.ui-more-pop>button')].some(b => b.textContent.trim() === '+ Food')), '+ Food is in the ··· menu');
+    // the card's ▶ Cook cooks the bowl Up next suggests
+    const want = await p.evaluate(() => NX.items[0]?.kind === 'bowl' ? NX.items[0].protein : null);
+    if (want) { await p.click('.ui-hero .ui-primary'); await p.waitForTimeout(400); assert.equal(await p.evaluate(() => CK.protein), want, 'Cook cooks the suggested bowl'); await p.evaluate(() => closeModal()); await p.waitForTimeout(300) }
     await p.evaluate(() => { const t = { kc: 0, p: 0 }; meals.filter(m => dayOf(m) === today()).forEach(m => { const x = NM(m).t; t.kc += x.kcal || 0; t.p += x.p || 0 }); settings.kcal = Math.round(t.kc / 100) * 100; settings.protein = Math.max(10, Math.round(t.p) - 2); render() });
     await p.waitForTimeout(400);
+    assert.deepEqual(await first(), { top: ['▶ Cook'], scrolled: ['header ▶ Cook'] }, 'targets met: one Cook');
     const nx = await p.evaluate(() => { const c = document.querySelector('.card.ui-nx'); return { met: /Targets met/.test(c.textContent), twice: (c.textContent.match(/Targets met/g) || []).length, why: !!c.querySelector('[data-act=next]') } });
     assert.deepEqual(nx, { met: true, twice: 1, why: false });
   });
