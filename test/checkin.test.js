@@ -436,9 +436,11 @@ async function main() {
     assert.equal(f.focus, 'entry', 'the cursor starts in Entry');
     assert.ok(f.saveOnScreen, 'Save is on the screen without scrolling');
     assert.match(f.costs, /^\$[\d.,]+ a point · \$[\d.,]+ fees$/); assert.equal(f.open, false);
-    await p.keyboard.type('24800'); await p.fill('#tf [name=exit]', '24810'); await p.click('#tf button.pri'); await p.waitForTimeout(300);
-    const t = await p.evaluate(() => { const x = S.trades.at(-1); return { e: x.entry, x: x.exit, m: x.mult > 0, open: !!document.querySelector('dialog[open]') } });
-    assert.deepEqual(t, { e: 24800, x: 24810, m: true, open: false }, 'saved with the carried-over costs');
+    await p.fill('#tf [name=entry]', '24800'); await p.fill('#tf [name=exit]', '24810'); await p.click('#tf button.pri');
+    // the sheet closes once the trade is saved; if it doesn't, say what it says (its line above the buttons)
+    await p.waitForFunction(() => !document.querySelector('dialog[open]'), null, { timeout: 5000 }).catch(() => {});
+    const t = await p.evaluate(() => { const x = S.trades.at(-1); return { e: x.entry, x: x.exit, m: x.mult > 0, open: !!document.querySelector('dialog[open]'), said: document.querySelector('#pv')?.textContent || '' } });
+    assert.deepEqual({ e: t.e, x: t.x, m: t.m, open: t.open }, { e: 24800, x: 24810, m: true, open: false }, `saved with the carried-over costs: ${JSON.stringify(t)}`);
     // a market with no known $ per point: the costs line opens by itself and says what it needs
     await p.click('.ui-hero [data-a=add]'); await p.waitForTimeout(400); await p.fill('#tf [name=contract]', 'ZZZ9');
     assert.deepEqual(await p.evaluate(() => [document.querySelector('#tf .tcost').open, document.querySelector('#tcs').textContent]), [true, '$ per point needed']);
