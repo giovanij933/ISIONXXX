@@ -625,6 +625,30 @@ figures from the apps' data; `learn.test.js` loads every sample and works each o
 samples run a year back from the day, so a figure that depends on the day (a contract's name, a third place) is said
 as a pattern that holds on any day, and the rest are rounded.
 
+**2cc. The UI audit's fixes.** A review of all seven apps on a phone (screenshots with sample data and empty, forms,
+contrast, load times) found these, fixed at the source:
+- *Save in reach.* On a phone the button row at the end of a form (`.fa2`, NUTRITION's and LEARN's `.mact`) is pinned to
+  the sheet's bottom (`ui.css`): a trade's Save sat 1,160 px down an 874 px screen.
+- *The tab bar reads.* It's on the sheets' denser glass with 10 px labels; over a scrolling page the clear glass left
+  them at 2.3:1 (4.4:1 now, light), and a blue button behind showed through like a selection.
+- *One ring.* `UI.gauge` replaces the six apps' copies of the stat cards' ring. A segment of 0 draws nothing (with round
+  ends it was a dot that read as a value), and every ring says what it measures under its number (`o.cap`: this week,
+  week goal, of target…), since a card's big number and its ring often count different things. TRAINING's Volume ring
+  is this week as a share of last week's, with the change as text; LEARN's Accuracy and JOURNAL's Profit factor no
+  longer repeat the big number in the ring.
+- *One Start.* While the hero's primary button is on screen, the header's twin (the same action) steps aside
+  (`html.ui-hero-cta`, set from `ui.js`).
+- *Empty apps.* An app with nothing in it yet draws its welcome card and what helps to start, with the filters aside
+  (`UI.firstRun`): it was 5 to 7 screens of zeros.
+- *JOURNAL's New trade* opens with the cursor in Entry, in pairs that share a row, the carried-over costs folded into
+  one line ("$20.00 a point · $5.00 fees") that opens when it needs something; the form fits a phone's screen.
+- *Words and colours.* The line under the filters gives the dates (it repeated the filters); LEARN's study sessions
+  "opened" lessons (the tile counts "done"); first-try accuracy is green when high, plain otherwise; REWIRE's month and
+  year with a slip are plain, not red (97% of a year's urges beaten read red).
+- *Type.* Text sits on whole-pixel steps, nothing under 10 px; chart labels land at 10 px or more on a phone. TODAY's
+  column stops at 1,120 px on a wide screen.
+`checkin.test.js` checks the trade form and an empty app; `ui.test.html` checks `UI.gauge` and `UI.firstRun`.
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the

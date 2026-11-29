@@ -190,6 +190,18 @@ t('checkins: the same day twice keeps the one saved last; a broken or missing st
   localStorage.setItem(K,'[1,2]');const b=UI.checkins();
   if(was==null)localStorage.removeItem(K);else localStorage.setItem(K,was);
   return c.log.length===1&&c.log[0].sleep===8&&!a.log.length&&!a.outs.length&&a2==='{not json'&&!b.log.length&&!UI.checkins(null).log.length&&!UI.checkins('x').outs.length});
+// the stat cards' ring (UI.gauge): one function for six apps
+t('gauge: a segment of 0 draws nothing (no dot at 12 o\'clock), shares in order, capped at the whole ring',()=>{
+  const g=html(UI.gauge([[0,'r','stat:loss','Losses: 0'],[.4,'v','stat:win','Wins'],[0,'sd'],[.9,'sg']],'40%')),P=[...g.querySelectorAll('path:not(.s0)')];
+  return P.length===2&&P[0].getAttribute('stroke-dasharray')==='40.00 100'&&P[1].getAttribute('stroke-dasharray')==='60.00 100'&&P[1].getAttribute('stroke-dashoffset')==='-40.00'
+    &&P[0].style.stroke==='var(--success)'&&P[1].getAttribute('class')==='sg'&&g.querySelector('text').textContent==='40%'});
+t('gauge: a filter makes a segment a button that dims while another value is picked; the caption and tooltip are text',()=>{
+  const g=html(UI.gauge([[.5,'v','k:a','<b>a</b>'],[.5,'r','k:b']],'x',{off:f=>f==='k:b',attr:'data-act',cap:'<i>week</i>',tip:'all'})),P=[...g.querySelectorAll('path:not(.s0)')];
+  return P[0].dataset.act==='xf'&&P[0].dataset.v==='k:a'&&P[0].classList.contains('pick')&&!P[0].classList.contains('off')&&P[1].classList.contains('off')
+    &&P[0].querySelector('title').textContent==='<b>a</b>'&&!g.querySelector('b,i')&&g.querySelector('text.gc').textContent==='<i>week</i>'&&g.querySelector('svg>title').textContent==='all'});
+t('gauge: nothing to show is an empty track with its label',()=>{const g=html(UI.gauge([],'—')),h=html(UI.gauge(null,'—'));
+  return g.querySelectorAll('path').length===1&&g.querySelector('text').textContent==='—'&&h.querySelectorAll('path').length===1&&!g.querySelector('text.gc')});
+t('firstRun: an app with nothing in it yet puts its filters aside, and back',()=>{UI.firstRun(true);const a=document.documentElement.classList.contains('ui-first');UI.firstRun(false);return a&&!document.documentElement.classList.contains('ui-first')});
 window.UI_TEST={pass,fail};
 </script>
 </body>

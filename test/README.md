@@ -86,6 +86,8 @@ And REWIRE's Workout "+ Done" (2aa): TRAINING's workout like last time, logged o
 And REWIRE's log: values under their headings on a wide screen, the swap and the note in a phone's summary line.
 And NUTRITION's ring closing on protein, not the first meal; and the lifting insight weighing each exercise against
 its usual (a leg day against an arm day says nothing; the same squat heavier does) (2bb).
+And JOURNAL's New trade on a phone: the cursor in Entry, Save on the screen, the costs on one line that opens when $
+per point is unknown; and an empty app showing only its welcome card (2cc).
 
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
 Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its
