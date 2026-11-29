@@ -614,6 +614,17 @@ sat one column right of its heading. On a phone the summary line also says the s
 Study session") and the note, on its own line. A linked row (a session from MIND, LEARN or TRAINING) has an Open
 button, and a day-level link (a workout) names the day's exercises. `checkin.test.js` checks both layouts.
 
+**2bb. Rings, insights and lessons that say what's true.** NUTRITION's ring on TODAY closes on protein, within 5 g
+of the target, the way NUTRITION's own Next meal says "protein done ✓"; until then it fills with the day's protein.
+It used to close on the first meal, so "Done" sat next to "Closes the 12 g protein gap". The lifting insights (the
+day after you hit protein, after 7+ h of sleep) weigh each exercise against its own usual volume (`liftRel`): raw
+volume mostly says which workout it was, a leg day several times an arm day's, so they compared the plan's rotation
+("56% lower the day after you hit protein"). LEARN's plan row gives the whole lesson title (it was cut at 28
+characters, mid-phrase for 70 of the 96), and anything over 60 is cut at a word. LEARN's Tableau lessons quote
+figures from the apps' data; `learn.test.js` loads every sample and works each one out again from LEARN's tables. The
+samples run a year back from the day, so a figure that depends on the day (a contract's name, a third place) is said
+as a pattern that holds on any day, and the rest are rounded.
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the
