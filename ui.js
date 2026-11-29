@@ -1345,5 +1345,53 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
     });
   }
 
-  window.UI = { planner, replan, planOf, planSig, hero, filter, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, version: '1.15.0' };
+  /* ---------- UI.gauge(segs, label, o): the ring on the apps' stat cards ----------
+     The segments run in order round the ring: [share 0–1, colour, filter, tooltip]. The colour is one of g r a b n v
+     (accent, error, warning, info, secondary, success) or a class of the app's own (MIND's sg, sd, sr…). A segment
+     with a filter ('key:value') is a button (o.attr, default data-a, set to 'xf') and dims while another value is
+     picked (o.off(filter)). o.cap is a word or two under the number saying what the ring measures (this week, week
+     goal, of target): a card's big number and its ring often count different things. A segment of 0 draws nothing: with round ends it was a dot at 12 o'clock that read as a
+     value (Wins, Resist rate, Clean streak with nothing logged). o.tip is the whole ring's tooltip. Six apps each had
+     their own copy of this (four alike, two drifted); this is the one now. */
+  const GARC = 'M60 10a50 50 0 1 1 0 100a50 50 0 1 1 0-100', GCOL = { g: 'var(--accent)', r: 'var(--error)', a: 'var(--warning)', b: 'var(--info)', n: 'var(--secondary)', v: 'var(--success)' };
+  function gauge(segs, label, o = {}) {
+    let off = 0;
+    const arcs = (Array.isArray(segs) ? segs : []).map(sg => {
+      if (!sg) return '';
+      const [v0, c, f, t] = sg, v = Math.min(+v0 || 0, 1 - off);
+      if (!(v > 0)) return '';
+      const col = GCOL[c], cls = [col ? '' : c, f ? 'pick' + (o.off && o.off(f) ? ' off' : '') : ''].filter(Boolean).join(' ');
+      const a = `<path${cls ? ` class="${esc(cls)}"` : ''} d="${GARC}"${col ? ` style="stroke:${col}"` : ''} pathLength="100" stroke-dasharray="${(v * 100).toFixed(2)} 100" stroke-dashoffset="${(-off * 100).toFixed(2)}"${f ? ` ${o.attr || 'data-a'}="xf" data-v="${esc(f)}"` : ''}>${t ? `<title>${esc(t)}</title>` : ''}</path>`;
+      off += v; return a;
+    }).join('');
+    return `<svg class="gauge" viewBox="0 0 120 120">${o.tip ? `<title>${esc(o.tip)}</title>` : ''}<path class="s0" d="${GARC}" style="stroke:var(--track)"/>${arcs}<text x="60" y="${o.cap ? 63 : 68}" text-anchor="middle"${String(label).length > 6 ? ' class="sm"' : ''}>${label}</text>${o.cap ? `<text class="gc" x="60" y="84" text-anchor="middle">${esc(o.cap)}</text>` : ''}</svg>`;
+  }
+
+  /* the header's primary button and the hero's often do the same thing (MIND's ▶ Start and ▶ Start session, REWIRE's
+     Urge): two filled buttons for one action on the first screen. While the hero's is on screen the header's steps
+     aside (html.ui-hero-cta, ui.css); scrolled past it, the header's is back. Only when both carry the same action
+     (NUTRITION's header cooks, its hero logs a food: both stay). Every redraw re-checks which button to watch. */
+  (function heroCta() {
+    if (!('IntersectionObserver' in window) || !('MutationObserver' in window)) return;
+    const root = document.documentElement, key = b => b ? (b.dataset.a || b.dataset.act || '') : '';
+    let seen = null, io = null, raf = 0;
+    const check = () => {
+      raf = 0;
+      const h = document.querySelector('.ui-hero .ui-actions .ui-primary'), top = document.querySelector('header.top .acts > :is(.pri,.go)');
+      const pair = h && top && key(h) && key(h) === key(top) ? h : null;
+      if (pair === seen) return;
+      seen = pair; if (io) io.disconnect(); io = null; root.classList.remove('ui-hero-cta');
+      if (!pair) return;
+      io = new IntersectionObserver(([e]) => root.classList.toggle('ui-hero-cta', e.isIntersecting));
+      io.observe(pair);
+    };
+    new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(check); }).observe(root, { childList: true, subtree: true });
+  })();
+
+  /* UI.firstRun(on): an app with nothing in it yet. Its filters (.bar) step aside (html.ui-first, ui.css) and the app
+     draws only its welcome card and what helps to start: an empty app was 5 to 7 screens of 0, 0% and "—", with the
+     filters above the one card that says what to do. */
+  function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
+
+  window.UI = { firstRun, gauge, planner, replan, planOf, planSig, hero, filter, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, version: '1.15.0' };
 })();

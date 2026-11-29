@@ -420,6 +420,30 @@ async function main() {
     assert.deepEqual(await rf.evaluate(() => [...new Set(S.log.map(e => e.trig).filter(Boolean))].filter(x => !TRIG.includes(x))), [], 'every trigger is one REWIRE offers');
   });
 
+  await check('JOURNAL\'s New trade on a phone: the cursor in Entry, Save on the screen, costs folded into one line; an empty app shows only its welcome card', async p => {
+    const J = BASE.replace(/ISIONXXX\/$/, 'JOURNAL/');
+    await p.clock.install({ time: new Date('2026-11-27T13:10:00') });
+    await p.goto(J); await p.waitForFunction(() => typeof render === 'function');
+    // nothing logged: the welcome card alone, no filters over a page of zeros
+    const empty = await p.evaluate(() => ({ cards: [...document.querySelectorAll('#app .card')].map(c => c.querySelector('.h')?.textContent), bar: getComputedStyle(document.querySelector('.bar')).display }));
+    assert.deepEqual(empty, { cards: ['No trades logged'], bar: 'none' });
+    await p.evaluate(() => { sample(); render() });
+    assert.equal(await p.evaluate(() => getComputedStyle(document.querySelector('.bar')).display === 'none'), false, 'with trades the filters are back');
+    await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+    await p.click('.ui-hero [data-a=add]'); await p.waitForTimeout(500);
+    const f = await p.evaluate(() => { const s = [...document.querySelectorAll('#tf button')].find(b => b.textContent === 'Save').getBoundingClientRect();
+      return { focus: document.activeElement.name, saveOnScreen: s.bottom <= innerHeight && s.top >= 0, costs: document.querySelector('#tcs').textContent, open: document.querySelector('#tf .tcost').open } });
+    assert.equal(f.focus, 'entry', 'the cursor starts in Entry');
+    assert.ok(f.saveOnScreen, 'Save is on the screen without scrolling');
+    assert.match(f.costs, /^\$[\d.,]+ a point · \$[\d.,]+ fees$/); assert.equal(f.open, false);
+    await p.keyboard.type('24800'); await p.fill('#tf [name=exit]', '24810'); await p.click('#tf button.pri'); await p.waitForTimeout(300);
+    const t = await p.evaluate(() => { const x = S.trades.at(-1); return { e: x.entry, x: x.exit, m: x.mult > 0, open: !!document.querySelector('dialog[open]') } });
+    assert.deepEqual(t, { e: 24800, x: 24810, m: true, open: false }, 'saved with the carried-over costs');
+    // a market with no known $ per point: the costs line opens by itself and says what it needs
+    await p.click('.ui-hero [data-a=add]'); await p.waitForTimeout(400); await p.fill('#tf [name=contract]', 'ZZZ9');
+    assert.deepEqual(await p.evaluate(() => [document.querySelector('#tf .tcost').open, document.querySelector('#tcs').textContent]), [true, '$ per point needed']);
+  });
+
   await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
     // 40 mornings to Nov 26, every fifth skipped: 7.5 h on even days, 6.5 h on odd, bed 11 PM (or 12 AM), quality 4, energy 3
     const L = [];
