@@ -73,8 +73,8 @@ async function main() {
     await phone.waitForTimeout(8000);   // each app's save syncs 2.5 s later
     await openRewire(phone);
     const a = await rewire(phone);
-    assert.deepEqual(a.bad, ['Doomscrolling (3 swaps)'], 'the phone has the sample\'s habit alone');
-    assert.equal(a.good.length, 6, 'and its six good habits');
+    assert.deepEqual(a.bad, ['PMO (3 swaps)'], 'the phone has the sample\'s habit alone');
+    assert.equal(a.good.length, 3, 'and its three good habits');
     await openRewire(mac);
     const b = await rewire(mac);
     assert.deepEqual([b.bad, b.good, b.log], [a.bad, a.good, a.log], 'the other device ends the same, with the old habit gone');
@@ -85,7 +85,7 @@ async function main() {
     const phone = await device(); await phone.goto(BASE + 'rewire/'); await phone.waitForTimeout(1200);
     await phone.evaluate(() => { sample(); save() }); await phone.waitForTimeout(6000);
     const a = await rewire(phone);
-    assert.equal(a.good.length, 6);
+    assert.equal(a.good.length, 3);
     // a new device: REWIRE writes its empty state before its first sync, as it does on any first open
     const ipad = await device(); await openRewire(ipad); await ipad.waitForTimeout(2000);
     const c = await rewire(ipad);

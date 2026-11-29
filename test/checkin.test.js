@@ -266,7 +266,7 @@ async function main() {
   });
 
   await check('Next up does what the app\'s plan row does: REWIRE with a habit and no swap says Pick a swap, not Urge', async p => {
-    await p.addInitScript(() => localStorage.setItem('isx.rewire.v1', JSON.stringify({ bad: [{ id: 'b1', name: 'Doomscrolling', start: Date.parse('2026-11-01'), reps: [] }], good: [], log: [] })));
+    await p.addInitScript(() => localStorage.setItem('isx.rewire.v1', JSON.stringify({ bad: [{ id: 'b1', name: 'PMO', start: Date.parse('2026-11-01'), reps: [] }], good: [], log: [] })));
     await open(p, '2026-11-26T15:00:00');
     await p.waitForFunction(() => document.querySelector('#today .pl-rewire .pl-t')?.textContent === 'Pick a swap', null, { timeout: 15000 });
     await p.evaluate(() => drawToday());
@@ -287,7 +287,8 @@ async function main() {
 
   await check('REWIRE\'s danger hour through the day: Ready, Now, then how it went (beaten, got through, slipped); TODAY says what\'s left', async p => {
     await open(p, '2026-11-28T00:30:00');
-    // REWIRE's own sample (a fixed seed): its danger hour is 1 PM, the swap Walk 10 min, and nothing is logged after 12:30 AM
+    // REWIRE's own sample (a fixed seed): breaking PMO, its danger hour 10 PM ("Late night"), the swap a Mind session,
+    // and nothing logged after 12:30 AM
     await p.evaluate(() => show('rewire'));
     const rf = await (await p.waitForSelector('#f-rewire[data-ready]')).contentFrame();
     await rf.waitForFunction(() => typeof sample === 'function');
@@ -297,23 +298,23 @@ async function main() {
     const row = async t => { await p.clock.setSystemTime(new Date(`2026-11-28T${t}:00`));
       return rf.evaluate(() => { const h = new Date().getHours(), R = planRows(), w = x => typeof x.h0 === 'number';
         const x = R.find(r => w(r) && (r.h0 <= r.h1 ? h >= r.h0 && h < r.h1 : h >= r.h0 || h < r.h1)) || R.find(r => !w(r)); return `${x.title} | ${x.sub}${x.done ? ' ✓' : ''}` }) };
-    assert.equal(await row('11:30'), 'Danger hour 1 PM | Ready: Walk 10 min instead of Doomscrolling');
-    assert.equal(await row('12:30'), 'Danger hour 1 PM | Now: Walk 10 min instead of Doomscrolling');
-    assert.equal(await row('14:30'), 'Danger hour 1 PM | Got through it: no Doomscrolling ✓', 'the hour over, no slip: through it, not Ready all evening');
+    assert.equal(await row('18:00'), 'Danger hour 10 PM | Ready: Mind session instead of PMO');
+    assert.equal(await row('21:30'), 'Danger hour 10 PM | Now: Mind session instead of PMO');
+    assert.equal(await row('23:30'), 'Danger hour 10 PM | Got through it: no PMO ✓', 'the hour over, no slip: through it, not Ready to midnight');
     const log = e => rf.evaluate(e => { S.log = S.log.filter(x => x.id !== 'dh'); if (e) S.log.push({ id: 'dh', b: S.bad[0].id, ...e }); save() }, e);
-    await log({ t: 'slip', at: Date.parse('2026-11-28T13:20:00'), int: 6 });
-    assert.equal(await row('13:40'), 'Danger hour 1 PM | Slipped at 1:20 PM · next time: Walk 10 min');
-    assert.equal(await row('16:00'), 'Danger hour 1 PM | Slipped at 1:20 PM · next time: Walk 10 min', 'a slip is never done');
-    await log({ t: 'resist', at: Date.parse('2026-11-28T13:20:00'), int: 6, mins: 5 });
-    assert.equal(await row('13:40'), 'Danger hour 1 PM | Now: Walk 10 min instead of Doomscrolling', 'an urge beaten in the hour: done once it\'s over');
-    assert.equal(await row('14:30'), 'Danger hour 1 PM | Beaten: urge surfed, no Doomscrolling ✓');
-    await log({ t: 'done', g: 'Walk 10 min', at: Date.parse('2026-11-28T12:40:00') });
-    assert.equal(await row('12:50'), 'Danger hour 1 PM | Beaten: Walk 10 min instead of Doomscrolling ✓', 'the swap done: Beaten, not Now');
-    assert.equal(await row('20:00'), 'Danger hour 1 PM | Beaten: Walk 10 min instead of Doomscrolling ✓', 'and all evening, not Ready');
+    await log({ t: 'slip', at: Date.parse('2026-11-28T22:20:00'), int: 6 });
+    assert.equal(await row('22:40'), 'Danger hour 10 PM | Slipped at 10:20 PM · next time: Mind session');
+    assert.equal(await row('23:30'), 'Danger hour 10 PM | Slipped at 10:20 PM · next time: Mind session', 'a slip is never done');
+    await log({ t: 'resist', at: Date.parse('2026-11-28T22:20:00'), int: 6, mins: 5 });
+    assert.equal(await row('22:40'), 'Danger hour 10 PM | Now: Mind session instead of PMO', 'an urge beaten in the hour: done once it\'s over');
+    assert.equal(await row('23:30'), 'Danger hour 10 PM | Beaten: urge surfed, no PMO ✓');
+    await log({ t: 'done', g: 'Mind session', at: Date.parse('2026-11-28T21:40:00') });
+    assert.equal(await row('21:50'), 'Danger hour 10 PM | Beaten: Mind session instead of PMO ✓', 'the swap done: Beaten, not Now');
+    assert.equal(await row('23:30'), 'Danger hour 10 PM | Beaten: Mind session instead of PMO ✓', 'and to midnight, not Ready');
     // TODAY: the plan's tick is done, REWIRE's ring isn't (good habits left): it says how many, not "Not yet"
     await rf.evaluate(() => { render(); UI.replan() }); await p.waitForTimeout(800); await p.evaluate(() => drawToday());
     const t = await p.evaluate(() => document.querySelector('#today .pl-rewire').innerText.replace(/\s+/g, ' ').trim());
-    assert.match(t, /^Rewire \d+ habits? left Done: Danger hour 1 PM Beaten: Walk 10 min instead of Doomscrolling/, t);
+    assert.match(t, /^Rewire \d+ habits? left Done: Danger hour 10 PM Beaten: Mind session instead of PMO/, t);
   });
 
   await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
