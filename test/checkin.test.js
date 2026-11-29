@@ -444,6 +444,27 @@ async function main() {
     assert.deepEqual(await p.evaluate(() => [document.querySelector('#tf .tcost').open, document.querySelector('#tcs').textContent]), [true, '$ per point needed']);
   });
 
+  await check('NUTRITION\'s weekly review on a phone: its side margins, and protein short on most days under what to look at, not what went well', async p => {
+    await p.clock.install({ time: new Date('2026-11-29T13:38:00') });
+    await p.goto(BASE.replace(/ISIONXXX\/$/, 'nutrition/')); await p.waitForFunction(() => typeof doAct === 'function');
+    await p.evaluate(() => { doAct('demo') }); await p.waitForTimeout(1500);
+    await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); settings.protein = 160; doAct('week') }); await p.waitForTimeout(600);
+    const r = await p.evaluate(() => { const d = document.querySelector('dialog.ui-wr[open]'), b = d.getBoundingClientRect(), cs = getComputedStyle(d);
+      const out = [...d.querySelectorAll('.ui-wr-d>b,[data-wr=done]')].filter(e => e.getBoundingClientRect().right > b.right - 12).length;
+      const sec = h => [...d.querySelectorAll('.ui-wr-s')].find(s => s.querySelector('h4')?.textContent === h)?.textContent || '';
+      return { pad: parseFloat(cs.paddingLeft) >= 16 && parseFloat(cs.paddingRight) >= 16, out, good: /Protein/.test(sec('What went well')), look: /Short of protein on \d+ of \d+ logged days: \d+ g a day against 160 g/.test(sec('What to look at')) } });
+    assert.deepEqual(r, { pad: true, out: 0, good: false, look: true });
+    // Up next with a bowl suggested: one Cook on the first screen (the header's steps aside for the card's); with the
+    // targets met: the row says it once, and no Why this? with nothing to explain
+    await p.evaluate(() => { document.querySelector('dialog.ui-wr[open]')?.close(); settings.protein = 100; render() }); await p.waitForTimeout(400);
+    const cooks = () => p.evaluate(() => [...document.querySelectorAll('button')].filter(b => /Cook/.test(b.textContent) && getComputedStyle(b).visibility !== 'hidden' && b.getBoundingClientRect().width > 1 && b.getBoundingClientRect().top < innerHeight).length);
+    if (await p.evaluate(() => !!document.querySelector('#top [data-twin=cook]'))) assert.equal(await cooks(), 1, 'one Cook on the first screen');
+    await p.evaluate(() => { const t = { kc: 0, p: 0 }; meals.filter(m => dayOf(m) === today()).forEach(m => { const x = NM(m).t; t.kc += x.kcal || 0; t.p += x.p || 0 }); settings.kcal = Math.round(t.kc / 100) * 100; settings.protein = Math.max(10, Math.round(t.p) - 2); render() });
+    await p.waitForTimeout(400);
+    const nx = await p.evaluate(() => { const c = document.querySelector('.card.ui-nx'); return { met: /Targets met/.test(c.textContent), twice: (c.textContent.match(/Targets met/g) || []).length, why: !!c.querySelector('[data-act=next]') } });
+    assert.deepEqual(nx, { met: true, twice: 1, why: false });
+  });
+
   await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
     // 40 mornings to Nov 26, every fifth skipped: 7.5 h on even days, 6.5 h on odd, bed 11 PM (or 12 AM), quality 4, energy 3
     const L = [];

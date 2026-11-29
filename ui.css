@@ -721,6 +721,9 @@ html body .card.ui-nx{padding:14px 16px;display:block}
 html body dialog.ss:not(#isx-sd){background:radial-gradient(90% 42% at 50% 30%,var(--accent-soft),transparent 72%),var(--bg,var(--background));-webkit-backdrop-filter:none;backdrop-filter:none}
 /* the weekly review (UI.weekReview): the same sheet in every app, laid out like JOURNAL's */
 dialog.ui-wr{width:min(680px,calc(100vw - 24px));max-height:min(88vh,860px);overflow:auto;overscroll-behavior:contain;color:var(--text-primary)}
+/* its own side padding: NUTRITION resets every element's padding (* {padding:0}), and the review ran edge to edge there,
+   its kcal and Done cut off at the right */
+html body dialog.ui-wr{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
 .ui-wr-h{display:flex;align-items:center;gap:8px;margin:0 0 6px}.ui-wr-h .ui-btn{min-width:44px;padding-left:0;padding-right:0}
 .ui-wr-t{flex:1;margin:0;font-size:17px;font-weight:600;line-height:1.3}.ui-wr-t:focus{outline:0}
 .ui-wr-s{border-top:1px solid var(--border-soft,var(--border));padding:12px 0 4px}
