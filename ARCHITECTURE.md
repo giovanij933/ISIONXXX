@@ -586,7 +586,7 @@ no PMO" (both done, as REWIRE's clean streak counts time without a logged slip);
 10:20 PM · next time: Mind session", never done. Before, the done row kept "Ready: …", and an hour that went by with
 nothing logged said "Ready: …" until midnight. On TODAY, a plan row that's done while REWIRE's ring isn't (good
 habits left) says how many are left ("2 habits left") instead of "Not yet" beside "Done: Danger hour 10 PM".
-REWIRE's sample breaks PMO, with a Mind session, a Study session and a Workout as its swaps: the good habits linked to
+REWIRE's sample breaks PMO, with a Mind session, a Study session and a Training session as its swaps: the good habits linked to
 MIND, LEARN and TRAINING, so their samples tick them off. Its urges peak late at night (the danger hour, 10 PM,
 mostly "Late night", whose usual swap is the Mind session). `checkin.test.js` walks the day: Ready, Now, through it, slipped, an urge beaten, the swap.
 
@@ -601,14 +601,16 @@ average) and, with weights, the latest and the change over the range. The switch
 it) and keeps its range while TODAY is open; Done gives focus back to the strip. Durations never break inside ("9 h
 36 m" stays on one line). `checkin.test.js` checks each range's bars, rows and figures, the keys and the focus.
 
-**2aa. REWIRE's Workout logs in TRAINING.** A good habit linked to MIND or LEARN is logged from REWIRE straight into
-that app ("+ Done": minutes, mood). TRAINING's entries are exercises, so REWIRE's Workout "+ Done" opens TRAINING on
+**2aa. REWIRE's Training session logs in TRAINING.** A good habit linked to MIND or LEARN is logged from REWIRE straight into
+that app ("+ Done": minutes, mood). TRAINING's entries are exercises, so REWIRE's Training session "+ Done" opens TRAINING on
 today's workout like last time (act `asplanned`): today's day of the cycle (`nextDay`, the one Start would begin) as you
 did it on the last day that placed in it (`placeOf`), each exercise with its numbers. Log it saves those entries now,
-the way a finished session does, so TRAINING, REWIRE's Workout (it reads TRAINING's log) and TODAY's Train ring all
+the way a finished session does, so TRAINING, REWIRE's Training session (it reads TRAINING's log) and TODAY's Train ring all
 count it; Start instead begins the full session. Start's own plan rotates to the exercises done least recently, often
 new ones with no numbers yet, which is why the sheet repeats the last day of the kind. Trained today already, it says
-so and logs nothing; that day never done, it offers Start only. `checkin.test.js` taps it from REWIRE through to TODAY.
+so and logs nothing; that day never done, it offers Start only. `checkin.test.js` taps it from REWIRE through to TODAY. It was called "Workout" until it took the name of the
+other two; a habit saved as "Workout" and linked to TRAINING's workouts is renamed once on load (`renameAll`, `lv` 3)
+with its history: its ticks, the swaps logged with urges, the habits it replaces. The test seeds the old name.
 REWIRE's log: its rows carry a name cell for the phone's first line (`.lm.lh`); wider screens hide it, or every value
 sat one column right of its heading. On a phone the summary line also says the swap done with a beaten urge ("swap:
 Study session") and the note, on its own line. A linked row (a session from MIND, LEARN or TRAINING) has an Open

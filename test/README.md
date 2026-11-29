@@ -82,7 +82,7 @@ review (Next up opening it, the review closing the ring, a weekday keeping the d
 app's plan row does (REWIRE's Pick a swap, not Urge), and Your week's best day (5 of 5 before 4 of 4); and REWIRE's danger hour through the day (ARCHITECTURE.md 2y):
 Ready, Now, then how it went (through it, an urge beaten, the swap, a slip) and TODAY's "habits left".
 And the sleep history (2z): Today, Week, Month and Year from the Sleep card, each range's bars, rows and figures.
-And REWIRE's Workout "+ Done" (2aa): TRAINING's workout like last time, logged once, counted in REWIRE and TODAY.
+And REWIRE's Training session "+ Done" (2aa; saved as "Workout" before, it takes the new name with its history): TRAINING's workout like last time, logged once, counted in REWIRE and TODAY.
 And REWIRE's log: values under their headings on a wide screen, the swap and the note in a phone's summary line.
 And NUTRITION's ring closing on protein, not the first meal; and the lifting insight weighing each exercise against
 its usual (a leg day against an arm day says nothing; the same squat heavier does) (2bb).

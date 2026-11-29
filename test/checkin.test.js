@@ -363,10 +363,12 @@ async function main() {
     assert.match(t, /^Rewire \d+ habits? left Done: Danger hour 10 PM Beaten: Mind session instead of PMO/, t);
   });
 
-  await check('REWIRE\'s Workout "+ Done" logs today\'s TRAINING workout like the last one of its kind; REWIRE and TODAY count it, once', async p => {
-    // REWIRE with your own setup; TRAINING with its year of sample, today's entries taken out
+  await check('REWIRE\'s Training session "+ Done" logs today\'s TRAINING workout like the last one of its kind; REWIRE and TODAY count it, once', async p => {
+    // REWIRE with your own setup, saved when the TRAINING habit was still "Workout" (lv 2), a swap of it logged
+    // yesterday; TRAINING with its year of sample, today's entries taken out
     const rw = { bad: [{ id: 'b1', name: 'PMO', why: '', cost: '', unit: '$', goal: 90, start: Date.parse('2026-11-10T09:00:00'), reps: ['Mind session', 'Study session', 'Workout'] }],
-      good: [{ name: 'Mind session', target: 1, link: 'mind' }, { name: 'Study session', target: 1, link: 'study' }, { name: 'Workout', target: 1, link: 'workout' }], log: [], lv: 2 };
+      good: [{ name: 'Mind session', target: 1, link: 'mind' }, { name: 'Study session', target: 1, link: 'study' }, { name: 'Workout', target: 1, link: 'workout' }],
+      log: [{ id: 'l1', at: Date.parse('2026-11-27T08:10:00'), t: 'resist', b: 'b1', int: 3, trig: 'Phone in hand', mins: 3, g: 'Workout', note: '' }], lv: 2 };
     await p.addInitScript(r => { if (!localStorage.getItem('isx.rewire.v1')) localStorage.setItem('isx.rewire.v1', r) }, JSON.stringify(rw));
     await open(p, '2026-11-28T18:00:00');
     await p.evaluate(() => show('training'));
@@ -376,9 +378,12 @@ async function main() {
     const before = await tf.evaluate(() => S.log.length);
     await p.evaluate(() => show('rewire'));
     const rf = await (await p.waitForSelector('#f-rewire[data-ready]')).contentFrame();
-    await rf.waitForSelector('#top [data-a=done][data-v="Workout"]');
-    assert.equal((await rf.textContent('#top [data-a=done][data-v="Workout"]')).trim(), '+ Done');
-    await rf.click('#top [data-a=done][data-v="Workout"]');
+    // it's a Training session now, like the other two: the habit, the swap it is for PMO and yesterday's swap moved with it
+    const was = await rf.evaluate(() => { const s = JSON.parse(localStorage.getItem('isx.rewire.v1')); return { good: s.good.map(g => g.name), reps: s.bad[0].reps, g: s.log[0].g, lv: s.lv } });
+    assert.deepEqual(was, { good: ['Mind session', 'Study session', 'Training session'], reps: ['Mind session', 'Study session', 'Training session'], g: 'Training session', lv: 3 }, JSON.stringify(was));
+    await rf.waitForSelector('#top [data-a=done][data-v="Training session"]');
+    assert.equal((await rf.textContent('#top [data-a=done][data-v="Training session"]')).trim(), '+ Done');
+    await rf.click('#top [data-a=done][data-v="Training session"]');
     await tf.waitForSelector('dialog[open] #ap');
     assert.equal(await p.evaluate(() => location.hash), '#training', 'it opens TRAINING');
     const sheet = (await tf.textContent('dialog[open] #ap')).replace(/\s+/g, ' ');
@@ -390,7 +395,7 @@ async function main() {
     assert.ok(added.length >= 5 && added.some(e => e.ex === 'Bench Press'), `the workout is in TRAINING (${added.length} entries)`);
     assert.ok(await tf.evaluate(b => S.log.slice(b).every(e => new Date(e.at).toDateString() === new Date().toDateString() && e.at <= Date.now()), before), 'logged today, by now (the page\'s clock)');
     await p.evaluate(() => show('rewire')); await p.waitForTimeout(800);
-    assert.match(await rf.evaluate(() => document.querySelector('#top .nxh').innerText.replace(/\s+/g, ' ')), /Done today: Workout/, 'REWIRE ticks it');
+    assert.match(await rf.evaluate(() => document.querySelector('#top .nxh').innerText.replace(/\s+/g, ' ')), /Done today: Training session/, 'REWIRE ticks it');
     await p.evaluate(() => show('today')); await p.waitForTimeout(400); await p.evaluate(() => drawToday());
     assert.match(await p.getAttribute('#today .ring[data-go=training]', 'aria-label'), /^Train: done/, 'TODAY\'s Train ring closes');
     // a second time it says so and logs nothing
