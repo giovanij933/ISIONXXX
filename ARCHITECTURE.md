@@ -653,8 +653,11 @@ contrast, load times) found these, fixed at the source:
 Seen on the phone after: the weekly review (`dialog.ui-wr`) sets its own side padding, since NUTRITION resets every
 element's (it ran edge to edge, kcal and Done cut off); NUTRITION's review puts protein under what went well only when
 the target was met on most logged days; its Up next with the targets met says so once, without a Why this? with
-nothing to explain; and a button near the top can name itself the header's twin (`data-twin`: NUTRITION's Up next Cook
-for the bowl it suggests), so the header's ▶ Cook steps aside for it.
+nothing to explain. NUTRITION's Today card's button is ▶ Cook, the header's main one, so the header's steps aside
+while it's on screen and the first screen has one Cook (it was the header's ▶ Cook and the card's + Food, two filled
+buttons; + Food is an everyday button now, in the ··· menu on a phone). It cooks the bowl Up next suggests, else the
+day's plan bowl, so Up next has no Cook of its own. `ui.js` can still pair the header's button with one that names
+itself its twin (`data-twin`), which nothing uses now.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
