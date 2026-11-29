@@ -285,6 +285,52 @@ async function main() {
     assert.equal(await p.textContent('#today .yw-s'), '9 of 10 rings closed · best day Thursday (2 of 2)', 'Monday to Thursday close both, Friday its one (TRAINING rests), Saturday not yet');
   });
 
+  await check('NUTRITION\'s ring closes on protein (within 5 g of the target, as NUTRITION says "protein done"), not on the first meal', async p => {
+    await blank(p, /\/nutrition\/(index\.html)?$/);
+    const meals = JSON.stringify([{ id: 'a', time: '2026-11-28T08:00:00', kind: 'quick', name: 'Eggs', kcal: 400, p: 30 }, { id: 'b', time: '2026-11-28T12:30:00', kind: 'quick', name: 'Wrap', kcal: 500, p: 30 }]);
+    const day = pr => JSON.stringify({ sig: meals.length + ':0', kcal: 2000, protein: 100, days: { '2026-11-28': { kcal: 900, p: pr } } });
+    await p.addInitScript(([m, d]) => { localStorage.setItem('nj.meals.v1', m); localStorage.setItem('nj.daily.v1', d) }, [meals, day(60)]);
+    await open(p, '2026-11-28T13:00:00');
+    const ring = () => p.evaluate(() => document.querySelector('#today .ring[data-go=nutrition]').getAttribute('aria-label').split(',')[0]);
+    assert.equal(await ring(), 'Nutrition: 60%', 'two meals and 60 of 100 g protein: the ring is the protein, not done');
+    await p.evaluate(d => { localStorage.setItem('nj.daily.v1', d); drawToday() }, day(96));
+    assert.equal(await ring(), 'Nutrition: done', '96 of 100 g closes it');
+  });
+
+  await check('Insights: lifting the day after you hit protein compares each exercise with its usual, not a leg day with an arm day', async p => {
+    await blank(p, /\/(TRAINING|nutrition)\/(index\.html)?$/);
+    // every other day a workout; the day before it, NUTRITION's protein: a hit (120 g of 100) or a miss (60 g)
+    const ymd = d => d.toISOString().slice(0, 10), back = i => new Date(Date.UTC(2026, 10, 28) - i * 864e5);
+    const year = load => {
+      const log = [], meals = [];
+      for (let i = 2, k = 0; i <= 120; i += 2, k++) {
+        const w = ymd(back(i)), pre = ymd(back(i + 1)), hit = k % 2 === 0, set = (ex, s, r, l) => log.push({ id: ex + w, at: Date.parse(w + 'T18:00:00'), ex, type: 'W', sets: s, reps: r, load: l });
+        meals.push(['m' + pre, pre + 'T12:00:00', 'quick', 'Lunch', 900, hit ? 120 : 60, 80, 30, 8]);
+        load(set, hit);
+      }
+      return [JSON.stringify({ goal: 4, log }), JSON.stringify({ v: 1, meals })];
+    };
+    const lines = async ([t, m]) => {
+      await p.evaluate(([t, m]) => { localStorage.setItem('isx.training.v1', t); localStorage.setItem('nj.mealnut.v1', m); localStorage.setItem('nj.settings.v1', '{"protein":100}'); drawToday() }, [t, m]);
+      return p.evaluate(() => [...document.querySelectorAll('#today .ins .in1')].map(x => x.textContent.replace(/\s+/g, ' ').replace(/\s*›$/, '').trim()));
+    };
+    await open(p, '2026-11-28T15:00:00');
+    // a hit before every arm day and a miss before every leg day: raw volume said "83% lower the day after you hit
+    // protein"; each lift against its own usual, the days are the same
+    const rot = year((set, hit) => hit ? (set('Curl', 3, 10, 15), set('Pushdown', 3, 10, 20)) : (set('Squat', 5, 5, 140), set('Deadlift', 3, 5, 180)));
+    assert.deepEqual((await lines(rot)).filter(t => /lift/i.test(t)), [], 'no lifting line when only the workout differs');
+    // the same squat each time, heavier the day after a hit: that is worth saying
+    const real = year((set, hit) => set('Squat', 5, 5, hit ? 150 : 120));
+    const L = (await lines(real)).filter(t => /lift/i.test(t));
+    assert.deepEqual(L, ['You lift 25% more the day after you hit your protein target than the day after you miss it, each exercise against its usual.']);
+    // its days: each one against its usual, and how they're counted
+    await p.click('#today .ins .in1[data-ins]'); await p.waitForTimeout(300);
+    const sheet = await p.evaluate(() => document.querySelector('dialog.dd[open]').textContent.replace(/\s+/g, ' '));
+    assert.match(sheet, /Day after you hit protein\s*30 days · average \+11%/);
+    assert.match(sheet, /Day after you miss it\s*30 days · average −11%/);
+    assert.match(sheet, /a leg day and an arm day compare fairly/);
+  });
+
   await check('REWIRE\'s danger hour through the day: Ready, Now, then how it went (beaten, got through, slipped); TODAY says what\'s left', async p => {
     await open(p, '2026-11-28T00:30:00');
     // REWIRE's own sample (a fixed seed): breaking PMO, its danger hour 10 PM ("Late night"), the swap a Mind session,

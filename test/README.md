@@ -84,10 +84,19 @@ Ready, Now, then how it went (through it, an urge beaten, the swap, a slip) and 
 And the sleep history (2z): Today, Week, Month and Year from the Sleep card, each range's bars, rows and figures.
 And REWIRE's Workout "+ Done" (2aa): TRAINING's workout like last time, logged once, counted in REWIRE and TODAY.
 And REWIRE's log: values under their headings on a wide screen, the swap and the note in a phone's summary line.
+And NUTRITION's ring closing on protein, not the first meal; and the lifting insight weighing each exercise against
+its usual (a leg day against an arm day says nothing; the same squat heavier does) (2bb).
 
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
 Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its
 empty start used to wipe them everywhere) and keeps what it logged before joining.
+
+Every run also runs `learn.test.js`: LEARN's Tableau lessons quote figures from "the apps' data", the other apps'
+sample years as LEARN's tables show them. On a clock the test sets it loads every sample, works each figure out again
+from LEARN's own tables (the trades, the joins, the contracts' ratios, the green and red days, the snacks…) and checks
+it against the number the lesson's answer gives, within the lesson's rounding ("about"). A sample that changes, or a
+figure edited without working it out, fails here. The samples run a year back from the day, so a figure that names a
+contract or a third place is said as a pattern instead; `DATES=2026-12-28T18:00:00,2027-03-15T18:00:00` tries other days.
 
 Every page carries a Content Security Policy (ARCHITECTURE.md 2v) naming each of its inline scripts by SHA-256.
 After editing a page's own script, bring the fingerprints up to date with `node csp.js --fix <the app's checkout>`
@@ -143,6 +152,7 @@ BRANCH=main bash site.sh nutrition ../../nutrition   # site/ with every app; nut
 SITE=$PWD/site node ship.js nutrition ISIONXXX        # or no app names for all seven
 SITE=$PWD/site node personal.test.js                 # the personal homepage
 SITE=$PWD/site node checkin.test.js                  # TODAY's sleep (check-out and check-in)
+SITE=$PWD/site node learn.test.js                    # LEARN's figures from the apps' data
 SITE=$PWD/site node stored.test.js                   # saved data stays text in every app and TODAY
 node csp.js --fix ../../MEDITATE                     # after editing an app's own script: its policy's fingerprints
 ```

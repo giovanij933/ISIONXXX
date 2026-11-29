@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-7hUOb46tG4NeK387HmbSgO8l60kGrMPAvz6hFJqbonk='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-xtIDC3swVt81NLOrRCays9m3NPy4YNxQhWT5g8ORlQo='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -517,8 +517,11 @@ function tFuel(t){
   const sum=read('nj.daily.v1'),sig=raw.length+':'+(localStorage.getItem('nj.settings.v1')||'').length;
   fuelStale=!sum||sum.sig!==sig;
   const set=new Set(M.map(m=>dayAt(Date.parse(m.time)))),d=sum?.days?.[t],n=M.filter(m=>dayAt(Date.parse(m.time))===t).length;
-  const kT=sum?.kcal||2000,pT=sum?.protein||100;
-  return {id:'nutrition',label:'Nutrition',done:n>0,big:d?`${fi(d.kcal)} kcal`:n?'…':'Nothing yet',
+  const kT=sum?.kcal||2000,pT=sum?.protein||100,p=+d?.p||0;
+  // the ring closes on protein, as NUTRITION's own Next meal says "protein done ✓" (within 5 g of the target): a meal
+  // logged isn't the day done. Until then it fills with the day's protein
+  const hit=!!d&&pT-p<5;
+  return {id:'nutrition',label:'Nutrition',done:hit,ring:Math.max(0,Math.min(1,p/pT)),big:d?`${fi(d.kcal)} kcal`:n?'…':'Nothing yet',
     sub:[n?plural(n,'meal'):'No meals logged today',fuelStale?'<span class="amb">updating…</span>':''],
     meter:{v:d?.kcal||0,max:kT,lb:'Calories',val:`${fi(d?.kcal)} / ${fi(kT)}`},
     meter2:{v:d?.p||0,max:pT,lb:'Protein',val:`${fi(d?.p)} / ${fi(pT)} g`},
@@ -873,8 +876,22 @@ const INS_DAYS=365;
 const insD=(la,A,lb,B,k,ma,mb,note)=>({la,lb,A,B,k,ma,mb,note});
 const sgn=v=>(v>=0?'+':'')+r1(v);
 const INS_K={$:{f:money,c:v=>v>=0?'pos':'neg'},urges:{f:v=>v+' urge'+(v===1?'':'s')},'/10':{f:v=>r1(v)+' / 10'},'/5':{f:v=>v+' / 5'},
-  lift:{f:sgn},vol:{f:v=>FMT.n0.format(v)},min:{f:v=>Math.round(v)+' min'},
+  lift:{f:sgn},rel:{f:v=>(v>=1?'+':'−')+Math.round(Math.abs(v-1)*100)+'%'},min:{f:v=>Math.round(v)+' min'},
   slip:{yes:'Slipped'},train:{yes:'Trained'},med:{yes:'Meditated'}};
+/* lifting against its own usual: a day's weight work as the average, over its exercises, of each one's volume (sets ×
+   reps × load) against that exercise's usual day. Raw volume mostly says which workout it was (a leg day moves several
+   times an arm day's), so days split by protein or sleep mostly compared which workouts fell on each side ("56% lower
+   the day after you hit protein"), not how well you lifted. An exercise counts once it's been done on 3 days. 1 is a
+   usual day, 1.12 is 12% more than usual */
+function liftRel(L,keep=()=>true){
+  const ev={};L.forEach(e=>{if(e.type!=='W')return;const d=dayAt(e.at),k=String(e.ex||'').trim().toLowerCase();if(!k||!keep(d))return;
+    const o=ev[d]??={};o[k]=(o[k]||0)+(+e.sets||0)*(+e.reps||0)*(+e.load||0)});
+  const S={};Object.values(ev).forEach(o=>Object.entries(o).forEach(([k,v])=>{const x=S[k]??=[0,0];x[0]+=v;x[1]++}));
+  const rel={};Object.entries(ev).forEach(([d,o])=>{const r=Object.entries(o).filter(([k])=>S[k][1]>=3&&S[k][0]>0).map(([k,v])=>v/(S[k][0]/S[k][1]));
+    if(r.length)rel[d]=r.reduce((a,x)=>a+x,0)/r.length});
+  return rel;
+}
+const REL_NOTE='Each day is its lifts against their usual volume (+0% is a usual day), so a leg day and an arm day compare fairly.';
 function crossInsights(){
   const day=ms=>dayAt(ms),now=new Date(),today=ymd(now),from=ymd(new Date(now.getFullYear(),now.getMonth(),now.getDate()-INS_DAYS));
   const inWin=d=>d>=from&&d<today,out=[],pc=v=>Math.round(v*100)+'%';
@@ -882,8 +899,8 @@ function crossInsights(){
   // each app's days: meditated (and each session's mood lift), trained (and volume), traded (P&L), slipped, protein hit, studied
   const ml=arr(read('isx.mind.v1')?.log),md={},lift={};
   ml.forEach(e=>{const d=day(e.at);if(!inWin(d))return;md[d]=(md[d]||0)+(+e.mins||0);if(e.pre!=null&&e.post!=null)(lift[d]=lift[d]||[]).push(e.post-e.pre)});
-  const tr=arr(read('isx.training.v1')?.log),wd={},vol={};
-  tr.filter(e=>e.type!=='S').forEach(e=>{const d=day(e.at);if(!inWin(d))return;wd[d]=1;if(e.type==='W')vol[d]=(vol[d]||0)+(+e.sets||0)*(+e.reps||0)*(+e.load||0)});
+  const tr=arr(read('isx.training.v1')?.log),wd={},vol=liftRel(tr,inWin);
+  tr.filter(e=>e.type!=='S').forEach(e=>{const d=day(e.at);if(inWin(d))wd[d]=1});
   const js=read('isx.journal.v1'),roll=js?.roll??18,tday=ms=>{const d=new Date(ms);if(roll&&d.getHours()>=roll)d.setDate(d.getDate()+1);return ymd(d)};
   const pnl={};arr(js?.trades).forEach(x=>{const d=tday(x.close);if(!inWin(d))return;pnl[d]=(pnl[d]||0)+(x.exit-x.entry)*(x.side==='Short'?-1:1)*x.qty*x.mult-(+x.fee||0)-(+x.comm||0)});
   const rw=read('isx.rewire.v1'),slip={};arr(rw?.log).filter(e=>e.t==='slip').forEach(e=>{slip[day(e.at)]=1});
@@ -926,7 +943,7 @@ function crossInsights(){
   // lifting the day after you hit your protein target
   if(pT){const W=Object.keys(vol).filter(d=>prot[prevDay(d)]!=null),[a,b]=split(W,d=>prot[prevDay(d)]);
     if(a.length>=8&&b.length>=8){const x=mean(a.map(d=>vol[d])),y=mean(b.map(d=>vol[d]));
-      if(y&&Math.abs(x/y-1)>=.1)out.push({s:Math.abs(x/y-1),d:insD('Day after you hit protein',rows(a,d=>vol[d]),'Day after you miss it',rows(b,d=>vol[d]),'vol'),t:`Lifting volume is <b>${pc(Math.abs(x/y-1))} ${x>y?'higher':'lower'}</b> the day after you hit your protein target than the day after you miss it.`})}}
+      if(y&&Math.abs(x/y-1)>=.1)out.push({s:Math.abs(x/y-1),d:insD('Day after you hit protein',rows(a,d=>vol[d]),'Day after you miss it',rows(b,d=>vol[d]),'rel',null,null,REL_NOTE),t:`You lift <b>${pc(Math.abs(x/y-1))} ${x>y?'more':'less'}</b> the day after you hit your protein target than the day after you miss it, each exercise against its usual.`})}}
   // study on days you meditate
   if(Object.keys(md).length){const Sd=Object.keys(study),[a,b]=split(Sd,d=>md[d]);
     if(a.length>=8&&b.length>=8){const x=mean(a.map(d=>study[d])),y=mean(b.map(d=>study[d]));
@@ -937,8 +954,8 @@ function insights(){
   const C=ciLog(),X=crossInsights();
   if(C.length<INS_MIN)return{n:C.length,list:X.length?X.sort((x,y)=>y.s-x.s).slice(0,4):null,cross:X.length};
   const day=ms=>dayAt(ms);
-  const tr=arr(read('isx.training.v1')?.log),wd={},vol={};
-  tr.filter(e=>e.type!=='S').forEach(e=>{const d=day(e.at);wd[d]=1;if(e.type==='W')vol[d]=(vol[d]||0)+(+e.sets||0)*(+e.reps||0)*(+e.load||0)});
+  const tr=arr(read('isx.training.v1')?.log),wd={},vol=liftRel(tr);
+  tr.filter(e=>e.type!=='S').forEach(e=>{wd[day(e.at)]=1});
   const md={};arr(read('isx.mind.v1')?.log).forEach(e=>{const d=day(e.at);md[d]=(md[d]||0)+(+e.mins||0)});
   const js=read('isx.journal.v1'),roll=js?.roll??18,tday=ms=>{const d=new Date(ms);if(roll&&d.getHours()>=roll)d.setDate(d.getDate()+1);return ymd(d)};
   const pnl={};arr(js?.trades).forEach(x=>{const d=tday(x.close);pnl[d]=(pnl[d]||0)+(x.exit-x.entry)*(x.side==='Short'?-1:1)*x.qty*x.mult-(+x.fee||0)-(+x.comm||0)});
@@ -959,8 +976,8 @@ function insights(){
   if(tr.length){
     a=mean(good,e=>wd[e.day]?1:0);b=mean(short,e=>wd[e.day]?1:0);
     if(ok(a,b)&&Math.abs(a.v-b.v)>=.15)out.push({s:Math.abs(a.v-b.v),d:ins2(SL,good,short,e=>wd[e.day]?1:0,'train'),t:`You train on <b>${pc(a.v)}</b> of days after 7+ h of sleep vs <b>${pc(b.v)}</b> after less.`});
-    a=mean(good,e=>vol[e.day]||null);b=mean(short,e=>vol[e.day]||null);
-    if(ok(a,b)&&b.v&&Math.abs(a.v/b.v-1)>=.1)out.push({s:Math.abs(a.v/b.v-1),d:ins2(SL,good,short,e=>vol[e.day]||null,'vol'),t:`Lifting volume is <b>${pc(Math.abs(a.v/b.v-1))} ${a.v>b.v?'higher':'lower'}</b> on days after 7+ h of sleep.`});
+    a=mean(good,e=>vol[e.day]??null);b=mean(short,e=>vol[e.day]??null);
+    if(ok(a,b)&&b.v&&Math.abs(a.v/b.v-1)>=.1)out.push({s:Math.abs(a.v/b.v-1),d:{...ins2(SL,good,short,e=>vol[e.day]??null,'rel'),note:REL_NOTE},t:`You lift <b>${pc(Math.abs(a.v/b.v-1))} ${a.v>b.v?'more':'less'}</b> after 7+ h of sleep than after less, each exercise against its usual.`});
     a=mean(hi,e=>wd[e.day]?1:0);b=mean(lo,e=>wd[e.day]?1:0);
     if(ok(a,b)&&Math.abs(a.v-b.v)>=.15)out.push({s:Math.abs(a.v-b.v),d:ins2(EN,hi,lo,e=>wd[e.day]?1:0,'train'),t:`On high-energy mornings you train <b>${pc(a.v)}</b> of the time vs <b>${pc(b.v)}</b> on low-energy ones.`});
   }
