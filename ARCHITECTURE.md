@@ -601,6 +601,15 @@ average) and, with weights, the latest and the change over the range. The switch
 it) and keeps its range while TODAY is open; Done gives focus back to the strip. Durations never break inside ("9 h
 36 m" stays on one line). `checkin.test.js` checks each range's bars, rows and figures, the keys and the focus.
 
+**2aa. REWIRE's Workout logs in TRAINING.** A good habit linked to MIND or LEARN is logged from REWIRE straight into
+that app ("+ Done": minutes, mood). TRAINING's entries are exercises, so REWIRE's Workout "+ Done" opens TRAINING on
+today's workout like last time (act `asplanned`): today's day of the cycle (`nextDay`, the one Start would begin) as you
+did it on the last day that placed in it (`placeOf`), each exercise with its numbers. Log it saves those entries now,
+the way a finished session does, so TRAINING, REWIRE's Workout (it reads TRAINING's log) and TODAY's Train ring all
+count it; Start instead begins the full session. Start's own plan rotates to the exercises done least recently, often
+new ones with no numbers yet, which is why the sheet repeats the last day of the kind. Trained today already, it says
+so and logs nothing; that day never done, it offers Start only. `checkin.test.js` taps it from REWIRE through to TODAY.
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the
