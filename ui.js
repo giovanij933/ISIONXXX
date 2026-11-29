@@ -1387,5 +1387,10 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
     new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(check); }).observe(root, { childList: true, subtree: true });
   })();
 
-  window.UI = { gauge, planner, replan, planOf, planSig, hero, filter, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, version: '1.15.0' };
+  /* UI.firstRun(on): an app with nothing in it yet. Its filters (.bar) step aside (html.ui-first, ui.css) and the app
+     draws only its welcome card and what helps to start: an empty app was 5 to 7 screens of 0, 0% and "—", with the
+     filters above the one card that says what to do. */
+  function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
+
+  window.UI = { firstRun, gauge, planner, replan, planOf, planSig, hero, filter, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, version: '1.15.0' };
 })();

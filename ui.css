@@ -915,6 +915,8 @@ html body :is(#dlg,#mbox):not(.ss) .fa2>.ghost{flex:0 0 auto;font-weight:500;col
 html body :is(#dlg,#mbox):not(.ss) .fa2>span:has(>button){display:contents}
 html body :is(#dlg,#mbox):not(.ss) .fa2>span:not(:has(button)):not(:empty){flex:1 0 100%;order:-1;margin:0;text-align:center;font-size:13px}
 html body :is(#dlg,#mbox):not(.ss) .fa2>span:empty,html body #mbox:not(.ss) .mact>.sp{display:none}
+/* an app with nothing in it yet (UI.firstRun): no filters over a page of zeros */
+html.ui-first body .bar{display:none!important}
 /* chart labels on a phone: a 400-unit chart drawn 340 px wide put its 10-unit dates at 8.5 px, and NUTRITION's rotation
    radar its names at 7.7 px. A little larger in chart units, so they land at 10 px or more */
 @media (max-width:640px){html body svg.chart text{font-size:12px}html body svg.radar text{font-size:13px}}
