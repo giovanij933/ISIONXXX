@@ -1349,7 +1349,8 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      The segments run in order round the ring: [share 0–1, colour, filter, tooltip]. The colour is one of g r a b n v
      (accent, error, warning, info, secondary, success) or a class of the app's own (MIND's sg, sd, sr…). A segment
      with a filter ('key:value') is a button (o.attr, default data-a, set to 'xf') and dims while another value is
-     picked (o.off(filter)). A segment of 0 draws nothing: with round ends it was a dot at 12 o'clock that read as a
+     picked (o.off(filter)). o.cap is a word or two under the number saying what the ring measures (this week, week
+     goal, of target): a card's big number and its ring often count different things. A segment of 0 draws nothing: with round ends it was a dot at 12 o'clock that read as a
      value (Wins, Resist rate, Clean streak with nothing logged). o.tip is the whole ring's tooltip. Six apps each had
      their own copy of this (four alike, two drifted); this is the one now. */
   const GARC = 'M60 10a50 50 0 1 1 0 100a50 50 0 1 1 0-100', GCOL = { g: 'var(--accent)', r: 'var(--error)', a: 'var(--warning)', b: 'var(--info)', n: 'var(--secondary)', v: 'var(--success)' };
@@ -1363,7 +1364,7 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
       const a = `<path${cls ? ` class="${esc(cls)}"` : ''} d="${GARC}"${col ? ` style="stroke:${col}"` : ''} pathLength="100" stroke-dasharray="${(v * 100).toFixed(2)} 100" stroke-dashoffset="${(-off * 100).toFixed(2)}"${f ? ` ${o.attr || 'data-a'}="xf" data-v="${esc(f)}"` : ''}>${t ? `<title>${esc(t)}</title>` : ''}</path>`;
       off += v; return a;
     }).join('');
-    return `<svg class="gauge" viewBox="0 0 120 120">${o.tip ? `<title>${esc(o.tip)}</title>` : ''}<path class="s0" d="${GARC}" style="stroke:var(--track)"/>${arcs}<text x="60" y="68" text-anchor="middle"${String(label).length > 6 ? ' class="sm"' : ''}>${label}</text></svg>`;
+    return `<svg class="gauge" viewBox="0 0 120 120">${o.tip ? `<title>${esc(o.tip)}</title>` : ''}<path class="s0" d="${GARC}" style="stroke:var(--track)"/>${arcs}<text x="60" y="${o.cap ? 63 : 68}" text-anchor="middle"${String(label).length > 6 ? ' class="sm"' : ''}>${label}</text>${o.cap ? `<text class="gc" x="60" y="84" text-anchor="middle">${esc(o.cap)}</text>` : ''}</svg>`;
   }
 
   /* the header's primary button and the hero's often do the same thing (MIND's ▶ Start and ▶ Start session, REWIRE's

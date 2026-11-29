@@ -915,6 +915,8 @@ html body :is(#dlg,#mbox):not(.ss) .fa2>.ghost{flex:0 0 auto;font-weight:500;col
 html body :is(#dlg,#mbox):not(.ss) .fa2>span:has(>button){display:contents}
 html body :is(#dlg,#mbox):not(.ss) .fa2>span:not(:has(button)):not(:empty){flex:1 0 100%;order:-1;margin:0;text-align:center;font-size:13px}
 html body :is(#dlg,#mbox):not(.ss) .fa2>span:empty,html body #mbox:not(.ss) .mact>.sp{display:none}
+/* what a ring measures, under its number (UI.gauge o.cap): 12 chart units, about 10.4 px as the ring is drawn */
+html body .gauge text.gc{font:500 12px var(--ui-f);letter-spacing:0;fill:var(--text-secondary)}
 /* an app with nothing in it yet (UI.firstRun): no filters over a page of zeros */
 html.ui-first body .bar{display:none!important}
 /* chart labels on a phone: a 400-unit chart drawn 340 px wide put its 10-unit dates at 8.5 px, and NUTRITION's rotation
