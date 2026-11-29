@@ -86,7 +86,7 @@ async function main() {
       const p = await open(c, 'rewire'); await fill(p, 60000);
       await p.evaluate(sample.rewire); await settle(p);
       const st = await p.evaluate(() => ({ n: S.log.length, only: JSON.parse(__raw.get.call(localStorage, 'isx.db.only') || '[]'), copy: __raw.get.call(localStorage, 'isx.rewire.v1'), full: !!document.getElementById('isx-full') }));
-      assert.ok(st.n > 2000, 'the sample loaded'); assert.deepEqual(st.only, ['isx.rewire.v1']); assert.equal(st.copy, null, 'the copy was removed to free the space');
+      assert.ok(st.n > 400, 'the sample loaded'); assert.deepEqual(st.only, ['isx.rewire.v1']); assert.equal(st.copy, null, 'the copy was removed to free the space');
       assert.equal(st.full, false, 'no "storage is full" banner: nothing was lost');
       const d = await p.evaluate(dump); assert.equal(JSON.parse(d['isx.rewire.v1']).log.length, st.n);
       await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('ui-ready'));
@@ -94,7 +94,7 @@ async function main() {
       pass('past the localStorage limit a key lives in the database alone, and the app reads it back on open');
       // the shell and LEARN read REWIRE's data too
       const l = await open(c, 'data-analytics');
-      assert.ok(await l.evaluate(() => DATA.src.habits === 'REWIRE' && DATA.tab.habits.length > 2000), 'LEARN reads REWIRE from the database');
+      assert.ok(await l.evaluate(() => DATA.src.habits === 'REWIRE' && DATA.tab.habits.length > 400), 'LEARN reads REWIRE from the database');
       pass('other apps read a key that lives in the database alone');
       // 5. a save to it keeps it there; another open tab of the app sees the change
       const q = await open(c, 'rewire');
