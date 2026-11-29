@@ -354,6 +354,26 @@ async function main() {
     assert.equal(await tf.evaluate(() => S.log.length), before + added.length, 'nothing logged twice');
   });
 
+  await check('REWIRE\'s log: on a wide screen every value sits under its heading; on a phone a row says its swap and its note', async p => {
+    await open(p, '2026-11-28T18:00:00');
+    await p.evaluate(() => show('rewire'));
+    const rf = await (await p.waitForSelector('#f-rewire[data-ready]')).contentFrame();
+    await rf.waitForFunction(() => typeof sample === 'function');
+    // REWIRE's sample, and the newest entry an urge beaten with a swap and a note
+    await rf.evaluate(() => { sample(); S.log.push({ id: 'lg1', at: Date.now() - 6e4, t: 'resist', b: S.bad[0].id, int: 4, trig: 'Stress', mins: 5, g: 'Study session', note: 'Took a walk to the library instead.' }); save(); render() });
+    const logRow = () => rf.evaluate(() => { const c = [...document.querySelectorAll('.card')].find(c => c.querySelector('.h')?.textContent === 'Log'), t = c.querySelector('table');
+      const vis = x => getComputedStyle(x).display !== 'none', L = x => Math.round(x.getBoundingClientRect().left);
+      return { th: [...t.tHead.rows[0].cells].filter(vis).map(L), td: [...t.tBodies[0].rows[0].cells].filter(vis).map(L), lp: t.tBodies[0].rows[0].querySelector('.lp').innerText.replace(/\s+/g, ' ') } });
+    await p.setViewportSize({ width: 1280, height: 900 }); await rf.evaluate(() => render()); await p.waitForTimeout(300);
+    const w = await logRow();
+    assert.deepEqual(w.td, w.th, 'each cell starts where its heading does');
+    await p.setViewportSize({ width: 402, height: 874 }); await rf.evaluate(() => render()); await p.waitForTimeout(300);
+    const n = await logRow();
+    assert.match(n.lp, /urge 4\/10 · Stress · swap: Study session “Took a walk to the library instead\.”/, n.lp);
+    // the sample's triggers are REWIRE's own, so editing an urge keeps its trigger
+    assert.deepEqual(await rf.evaluate(() => [...new Set(S.log.map(e => e.trig).filter(Boolean))].filter(x => !TRIG.includes(x))), [], 'every trigger is one REWIRE offers');
+  });
+
   await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
     // 40 mornings to Nov 26, every fifth skipped: 7.5 h on even days, 6.5 h on odd, bed 11 PM (or 12 AM), quality 4, energy 3
     const L = [];

@@ -609,6 +609,10 @@ the way a finished session does, so TRAINING, REWIRE's Workout (it reads TRAININ
 count it; Start instead begins the full session. Start's own plan rotates to the exercises done least recently, often
 new ones with no numbers yet, which is why the sheet repeats the last day of the kind. Trained today already, it says
 so and logs nothing; that day never done, it offers Start only. `checkin.test.js` taps it from REWIRE through to TODAY.
+REWIRE's log: its rows carry a name cell for the phone's first line (`.lm.lh`); wider screens hide it, or every value
+sat one column right of its heading. On a phone the summary line also says the swap done with a beaten urge ("swap:
+Study session") and the note, on its own line. A linked row (a session from MIND, LEARN or TRAINING) has an Open
+button, and a day-level link (a workout) names the day's exercises. `checkin.test.js` checks both layouts.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
