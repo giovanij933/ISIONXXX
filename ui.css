@@ -213,7 +213,7 @@ html.ui-has-run .ui-toast{bottom:calc(var(--isx-tabs,24px) + 72px + env(safe-are
 dialog.ui-cf{color:var(--ui-tx);font-family:var(--ui-f);border:1px solid var(--ui-line2);padding:22px 20px 18px;width:min(400px,calc(100vw - 24px));max-width:calc(100vw - 24px)}
 .ui-cf form{margin:0}
 .ui-cf-t{margin:0 0 8px;font:600 14px/1.4 var(--ui-f);letter-spacing:.02em;color:var(--ui-tx)}
-.ui-cf-b{margin:0 0 18px;font-size:12.5px;line-height:1.55;color:var(--ui-dim)}
+.ui-cf-b{margin:0 0 18px;font-size:13px;line-height:1.55;color:var(--ui-dim)}
 .ui-cf-in{display:block;width:100%;box-sizing:border-box;margin:0 0 18px;padding:10px 12px;font:14px var(--ui-f);color:var(--ui-tx);background:var(--ui-panel);border:1px solid var(--ui-line2)}
 .ui-cf-a{display:flex;gap:10px;justify-content:flex-end}.ui-cf-a .ui-btn{min-width:104px}
 .ui-btn.ui-danger-fill{background:var(--error-fill);border-color:var(--error-fill);color:#fff}
@@ -242,7 +242,7 @@ dialog.ui-cf{color:var(--ui-tx);font-family:var(--ui-f);border:1px solid var(--u
 .ui-ring.ui-done .ui-rf{stroke:var(--success)}
 .ui-ck{fill:none;stroke:var(--success);stroke-width:2.5;stroke-linecap:round;stroke-linejoin:round;transform:rotate(90deg);transform-origin:22px 22px;stroke-dasharray:20;animation:ui-ck .5s .5s var(--ui-ease) both}
 @keyframes ui-ck{from{stroke-dashoffset:20}}
-.ui-ring-l{font-size:11px;color:var(--ui-dim)}.ui-ring b{font-size:11.5px;font-weight:500}
+.ui-ring-l{font-size:11px;color:var(--ui-dim)}.ui-ring b{font-size:12px;font-weight:500}
 .ui-ring.ui-pop svg{animation:ui-pop .6s cubic-bezier(.2,1.6,.4,1)}@keyframes ui-pop{40%{transform:rotate(-90deg) scale(1.2)}}
 .ui-hero .ui-actions{margin-top:12px}
 /* timeline */
@@ -250,7 +250,7 @@ dialog.ui-cf{color:var(--ui-tx);font-family:var(--ui-f);border:1px solid var(--u
 .ui-tl-h{margin:0;font:600 15px var(--ui-f);color:var(--text-primary)}
 .ui-tl{list-style:none;margin:8px 0 0;padding:0;position:relative}
 .ui-tl::before{content:'';position:absolute;left:72px;top:8px;bottom:8px;width:1px;background:var(--ui-line2)}
-.ui-tl li{display:grid;grid-template-columns:64px 17px 1fr;align-items:baseline;padding:6px 0;font-size:12.5px}
+.ui-tl li{display:grid;grid-template-columns:64px 17px 1fr;align-items:baseline;padding:6px 0;font-size:13px}
 .ui-tl time{color:var(--ui-dim);font-size:11px;text-align:right;padding-right:4px;white-space:nowrap}
 /* the dot sits on the first line, level with the time, also when the entry wraps onto a second line */
 .ui-tl i{width:9px;height:9px;border-radius:50%;background:var(--secondary);justify-self:center;align-self:baseline;top:1.5px;position:relative;z-index:1;box-shadow:0 0 0 3px var(--ui-panel)}
@@ -349,7 +349,7 @@ button.ui-danger{color:var(--error-text);border-color:var(--error-line)}button.u
 
 /* column filters: the header button and its menu */
 .ui-lf{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;gap:5px;cursor:pointer;font:inherit;color:inherit;letter-spacing:inherit;text-transform:inherit;min-height:24px;white-space:nowrap}
-.ui-lf i{font-style:normal;font-size:9px;color:var(--ui-line2);transition:color .15s}
+.ui-lf i{font-style:normal;font-size:10px;color:var(--ui-line2);transition:color .15s}
 .ui-lf:hover,.ui-lf:hover i,.ui-lf[aria-expanded=true] i{color:var(--accent-text)}
 .ui-lf.ui-on,.ui-lf.ui-on i{color:var(--accent-text)}
 .ui-lf:focus-visible{outline:1px solid var(--accent);outline-offset:2px}
@@ -784,7 +784,7 @@ html body .ui-stats{gap:10px;margin:18px 0 6px}
 html body .ui-stat{border:0;border-radius:18px;padding:12px 14px;gap:2px;box-shadow:none;background:color-mix(in srgb,var(--text-muted) 12%,transparent)}
 html body button.ui-stat:hover{background:color-mix(in srgb,var(--text-muted) 18%,transparent)}
 html body .ui-stat.ui-on{background:var(--accent-soft);box-shadow:inset 0 0 0 1px var(--accent-line)}
-html body .ui-stat .ui-stat-l{font-size:12.5px}
+html body .ui-stat .ui-stat-l{font-size:13px}
 html body .ui-stat b{font-size:clamp(19px,5.4vw,25px);font-weight:700;letter-spacing:-.025em}
 /* four tiles in a row (a tablet or wider): sized to the tile, so "122h 10m" isn't cut off */
 @container (min-width:481px){html body .ui-stat b{font-size:clamp(19px,3.6cqi,23px)}}
@@ -828,11 +828,11 @@ html body :is(dialog.ss,.box.ss) :is(.vl,.xl) button.on::before{border:0;backgro
 html body :is(dialog.ss,.box.ss) .vl.multi button::before{border-radius:6px}
 html body :is(dialog.ss,.box.ss) .vl.multi button.on::before{background:var(--accent);color:#fff;font-size:12px}
 html body dialog.ss .xl button.dn::before{border:0;background:var(--success)}
-html body :is(dialog.ss,.box.ss) :is(.vl,.xl) em{font-size:12.5px;color:var(--text-muted)}
+html body :is(dialog.ss,.box.ss) :is(.vl,.xl) em{font-size:13px;color:var(--text-muted)}
 html body :is(dialog.ss,.box.ss) :is(.vl,.xl) button.on em{color:var(--accent-text)}
 html body dialog.ss .plan>.prw{padding-top:11px;padding-bottom:11px}
-html body dialog.ss .prw b{font-size:14px;font-weight:600}html body dialog.ss .prw small{font-size:12.5px}
-html body dialog.ss .prw button{font-size:12.5px;letter-spacing:0;padding:7px 6px}
+html body dialog.ss .prw b{font-size:14px;font-weight:600}html body dialog.ss .prw small{font-size:13px}
+html body dialog.ss .prw button{font-size:13px;letter-spacing:0;padding:7px 6px}
 /* scales (1-10), chips and segmented bars: filled, no outlines */
 html body dialog.ss .rate{gap:8px}
 html body dialog.ss .rate button{min-height:48px;font-size:17px;font-weight:600;letter-spacing:0}
@@ -879,8 +879,8 @@ html body :is(#dlg,#mbox):not(.ss) :is(form>h3:first-child,.rvh>h3),html body :i
 html body :is(#dlg,#mbox):not(.ss) :is(form>h3:first-child),html body :is(#dlg,#mbox):not(.ss)>h3{margin-bottom:16px}
 html body dialog.ui-cf .ui-cf-t{font-size:20px;font-weight:700;letter-spacing:-.015em}
 html body #mbox:not(.ss)>:is(.ckh,.row)>h3{font-size:22px!important;font-weight:700;letter-spacing:-.02em;color:var(--text-primary)}   /* LEARN sets 15 px inline */
-html body :is(#dlg,#mbox):not(.ss) .rvh>h3{font-size:19px}
-html body #mbox:not(.ss) pre.gl{border:0;border-radius:14px;background:var(--sh-fill);padding:14px 16px;font-size:13.5px}
+html body :is(#dlg,#mbox):not(.ss) .rvh>h3{font-size:20px}
+html body #mbox:not(.ss) pre.gl{border:0;border-radius:14px;background:var(--sh-fill);padding:14px 16px;font-size:13px}
 /* captions over fields; a checkbox's own label reads as an option */
 html body :is(#dlg,#mbox):not(.ss) label{font-size:13px;font-weight:500;color:var(--text-secondary);gap:6px}
 html body :is(#dlg,#mbox):not(.ss) label:has(>input:is([type=checkbox],[type=radio])){font-size:14px;font-weight:400;color:var(--text-primary)}
@@ -898,7 +898,7 @@ html body :is(#dlg,#mbox):not(.ss) :is(input,select,textarea:not(.ed)):focus{bor
 html body .ui-set{background:color-mix(in srgb,var(--text-muted) 12%,transparent);border-radius:18px;padding:0 16px;margin:8px 0 8px}
 html body .ui-set>div{padding:14px 0;border-top-color:color-mix(in srgb,var(--text-muted) 18%,transparent)}
 html body .ui-set b{font-size:15px;letter-spacing:-.005em}
-html body .ui-set small{font-size:12.5px;color:var(--text-muted)}
+html body .ui-set small{font-size:13px;color:var(--text-muted)}
 html body .ui-set-btns>:is(button,.btn){font-size:14px;letter-spacing:0}
 /* reviews: sections led by their heads, not split by rules */
 html body :is(#dlg,#mbox).rvd .rv{border-top-color:transparent;padding-top:14px;font-size:15px;line-height:1.6}
@@ -915,3 +915,20 @@ html body :is(#dlg,#mbox):not(.ss) .fa2>.ghost{flex:0 0 auto;font-weight:500;col
 html body :is(#dlg,#mbox):not(.ss) .fa2>span:has(>button){display:contents}
 html body :is(#dlg,#mbox):not(.ss) .fa2>span:not(:has(button)):not(:empty){flex:1 0 100%;order:-1;margin:0;text-align:center;font-size:13px}
 html body :is(#dlg,#mbox):not(.ss) .fa2>span:empty,html body #mbox:not(.ss) .mact>.sp{display:none}
+/* chart labels on a phone: a 400-unit chart drawn 340 px wide put its 10-unit dates at 8.5 px, and NUTRITION's rotation
+   radar its names at 7.7 px. A little larger in chart units, so they land at 10 px or more */
+@media (max-width:640px){html body svg.chart text{font-size:12px}html body svg.radar text{font-size:13px}}
+/* one filled button for one action: while the hero's (▶ Start session) is on screen, the header's twin (▶ Start) steps
+   aside, and it's back once the hero scrolls away (ui.js, html.ui-hero-cta) */
+html body header.top .acts>:is(.pri,.go){transition:opacity .2s,max-width .25s var(--ui-ease),padding .25s var(--ui-ease),margin .25s var(--ui-ease);max-width:200px}
+html.ui-hero-cta body header.top .acts>:is(.pri,.go){opacity:0;max-width:0;padding-left:0;padding-right:0;margin-left:0;margin-right:0;border-width:0;overflow:hidden;pointer-events:none;visibility:hidden}
+@media(prefers-reduced-motion:reduce){html body header.top .acts>:is(.pri,.go){transition:none}}
+/* the row at the end of a form stays in reach: on a phone a form taller than the screen kept Save below the fold (a
+   trade's 1,160 px down an 874 px screen, a session's and a food's too), so it's pinned to the sheet's bottom, over the
+   sheet's own tint, with the home indicator's room under it */
+@media (max-width:640px){
+  html body :is(#dlg,#mbox):not(.ss) :is(.fa2,.mact):last-child{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom));z-index:3;
+    margin:18px -20px calc(-20px - env(safe-area-inset-bottom));padding:12px 20px calc(20px + env(safe-area-inset-bottom));
+    background:color-mix(in srgb,var(--float-solid) 94%,transparent);-webkit-backdrop-filter:var(--glass-sheet-filter);backdrop-filter:var(--glass-sheet-filter);
+    box-shadow:0 -1px 0 color-mix(in srgb,var(--text-muted) 16%,transparent)}
+}

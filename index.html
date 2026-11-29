@@ -46,12 +46,14 @@ nav button:active{transform:scale(.94)}
 nav{position:absolute;z-index:5;left:max(12px,env(safe-area-inset-left));right:max(12px,env(safe-area-inset-right));
   bottom:max(10px,calc(env(safe-area-inset-bottom) - 12px));height:64px;padding:6px;border-radius:32px;
   display:flex;gap:0;
-  background:var(--glass-sheen),var(--glass-clear);-webkit-backdrop-filter:var(--glass-clear-filter);backdrop-filter:var(--glass-clear-filter);
+  /* the sheets' denser glass, not the pills' clear one: over a scrolling page the labels read at 1.3:1 to 4.1:1 (a blue
+     button behind Journal and Rewire showed through as a glow, like a selection) */
+  background:var(--glass-sheen),var(--glass-sheet);-webkit-backdrop-filter:var(--glass-sheet-filter);backdrop-filter:var(--glass-sheet-filter);
   border:1px solid var(--glass-edge);box-shadow:var(--shadow-pop)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){nav{background:var(--float-solid)}}
 /* each tab is as wide as its label plus an equal share of the spare room, so the gaps between labels
    are the same whatever the names' lengths (equal-width tabs left short names floating in space) */
-nav button{all:unset;flex:1 1 auto;min-width:0;padding:0 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:26px;color:var(--text-secondary);font:600 9px var(--f);letter-spacing:.03em;position:relative;-webkit-tap-highlight-color:transparent;transition:background .2s,color .2s}
+nav button{all:unset;flex:1 1 auto;min-width:0;padding:0 2px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border-radius:26px;color:var(--text-secondary);font:600 10px var(--f);letter-spacing:.01em;position:relative;-webkit-tap-highlight-color:transparent;transition:background .2s,color .2s}
 nav button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2}
 nav button:hover{color:var(--tx)}
 /* scrolling down (or opening a dialog) slides the bar away; scrolling up brings it back */
@@ -66,7 +68,7 @@ nav button:focus-visible{outline:1px solid var(--accent);outline-offset:-4px}
 /* TODAY */
 #today{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding:0 16px calc(var(--isx-tabs,96px) + 20px);font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums}
 /* same frame as the apps: 1440 px wide at most (16 px sides), 10 px sides on phones */
-#today .in{max-width:1408px;margin:0 auto}
+#today .in{max-width:1120px;margin:0 auto}   /* a wide screen: lines the length of a reading column, not 1,400 px */
 @media(max-width:560px){#today{padding-left:10px;padding-right:10px}}
 #today .th{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:12px}
 #today .brand{font-weight:600;font-size:14px;letter-spacing:.06em}#today .dt{color:var(--dim);font-size:11px;letter-spacing:.06em;white-space:nowrap}
@@ -103,7 +105,7 @@ nav button:focus-visible{outline:1px solid var(--accent);outline-offset:-4px}
 .ins{background:var(--panel);border:1px solid var(--line);padding:20px 20px 18px;margin-bottom:14px;animation:tIn .35s cubic-bezier(.2,.8,.2,1) both}
 .ins .in1{margin:10px 0 0;font-size:14px;line-height:1.5;padding-left:14px;position:relative}.ins .in1::before{content:'';position:absolute;left:0;top:.6em;width:6px;height:6px;border-radius:50%;background:var(--accent)}
 .ins .in1 b{color:var(--text-primary);font-weight:600}.ins .in1 b.pos{color:var(--success-text)}.ins .in1 b.neg{color:var(--error-text)}
-.ins .ft{margin-top:10px;font-size:10.5px}
+.ins .ft{margin-top:10px;font-size:11px}
 /* your week (weekHTML): a row per app, a dot a day, its number and the change on last week */
 .ywk{background:var(--panel);border:1px solid var(--line);padding:20px 20px 18px;margin-bottom:14px;animation:tIn .35s cubic-bezier(.2,.8,.2,1) both}
 .yw-s{margin:6px 0 10px;font-size:13px}.yw-s b{font-weight:600}
@@ -119,22 +121,22 @@ button.yw-r:active{opacity:.6}button.yw-r:focus-visible{outline:2px solid var(--
 .yw-v{justify-self:end;text-align:right;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;display:flex;flex-direction:column;align-items:flex-end;gap:1px;min-width:0;white-space:nowrap}
 .yw-v b{font-weight:600}.yw-v b.pos{color:var(--success-text)}.yw-v b.neg{color:var(--error-text)}.yw-v small{font-size:11px;font-weight:400;color:var(--text-muted)}.yw-v small b{font-weight:500}
 .yw-n{margin:10px 0 0;font-size:13px}.yw-n b{font-weight:600}
-.ywk .ft{margin-top:10px;font-size:10.5px}
+.ywk .ft{margin-top:10px;font-size:11px}
 .ins button.in1{display:block;width:100%;box-sizing:border-box;text-align:left;background:none;border:0;color:inherit;font-family:inherit;padding:0 20px 0 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ins button.in1:active{opacity:.6}.ins button.in1:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 .ins .in-go{position:absolute;right:2px;top:50%;transform:translateY(-50%);font-size:18px;line-height:1;color:var(--text-muted)}
 dialog.dd{max-height:min(86vh,760px);overflow:auto;overscroll-behavior:contain}
 .dd .ui-cf-t{font-size:14px;line-height:1.45;letter-spacing:0}.dd .ui-cf-t b.pos{color:var(--success-text)}.dd .ui-cf-t b.neg{color:var(--error-text)}
 .dd-s{border-top:1px solid var(--line);padding:12px 0 4px}.dd-s h4{margin:0;font-size:13px;font-weight:600}
-.dd-k{margin:2px 0 8px;font-size:12.5px;color:var(--text-secondary)}.dd-k b{color:var(--text-primary);font-weight:600}
+.dd-k{margin:2px 0 8px;font-size:13px;color:var(--text-secondary)}.dd-k b{color:var(--text-primary);font-weight:600}
 .dd-st{display:block;width:100%;height:22px;margin:0 0 6px}.dd-ax{stroke:var(--line);stroke-width:1}.dd-dot{fill:var(--accent);opacity:.4}.dd-avg{stroke:var(--text-primary);stroke-width:2}
-.dd-l{list-style:none;margin:0;padding:0;font-size:12.5px;font-variant-numeric:tabular-nums}.dd-l li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}
+.dd-l{list-style:none;margin:0;padding:0;font-size:13px;font-variant-numeric:tabular-nums}.dd-l li{display:flex;justify-content:space-between;gap:12px;padding:5px 0;border-bottom:1px solid var(--line)}
 .dd-l li:last-child{border-bottom:0}.dd-l b{font-weight:600}.dd-l b.pos{color:var(--success-text)}.dd-l b.neg{color:var(--error-text)}
-.dd-m summary{cursor:pointer;font-size:12.5px;color:var(--accent-text);padding:6px 0}
+.dd-m summary{cursor:pointer;font-size:13px;color:var(--accent-text);padding:6px 0}
 .dd-ch{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 8px}.dd-ch span{font-size:12px;padding:3px 8px;border-radius:999px;background:var(--accent-soft);color:var(--accent-text);font-variant-numeric:tabular-nums}
 .dd-n{font-size:12px;color:var(--text-secondary);margin:8px 0 0}
-.dd-c{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:var(--warning-soft)}.dd-c h4{margin:0 0 4px;font-size:12.5px;font-weight:600;color:var(--warning-text)}
-.dd-c p{margin:4px 0 0;font-size:12.5px;line-height:1.5;color:var(--text-primary)}.dd .dd-ft{margin:12px 0 16px}
+.dd-c{margin:12px 0 0;padding:10px 12px;border-radius:14px;background:var(--warning-soft)}.dd-c h4{margin:0 0 4px;font-size:13px;font-weight:600;color:var(--warning-text)}
+.dd-c p{margin:4px 0 0;font-size:13px;line-height:1.5;color:var(--text-primary)}.dd .dd-ft{margin:12px 0 16px}
 .ins.sto{border-color:var(--border)}.ins.sto.bad{border-color:var(--red)}.ins.sto.bad .h{color:var(--error-text)}
 /* today's plan: one row per app (its label, the session, Start); two columns from tablet width, on the check-in's
    columns on wide screens so the second one lines up with it */
@@ -162,7 +164,7 @@ dialog.dd{max-height:min(86vh,760px);overflow:auto;overscroll-behavior:contain}
 .slpc-row{display:flex;align-items:center;gap:14px;width:100%;padding:8px 0;text-align:left;color:inherit}
 .slpc-row>div{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .slpc-row b{font-size:18px;font-weight:600;letter-spacing:-.01em;color:var(--text-primary)}
-.slpc-row small{font-size:13.5px;line-height:1.4;color:var(--text-secondary)}
+.slpc-row small{font-size:14px;line-height:1.4;color:var(--text-secondary)}
 .slpc-row .ui-btn{flex:none}
 .slpc-sum{all:unset;box-sizing:border-box;display:flex;align-items:center;gap:14px;width:100%;padding:8px 0;cursor:pointer;-webkit-tap-highlight-color:transparent;border-radius:14px}
 .slpc-sum:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
@@ -188,15 +190,15 @@ dialog.dd{max-height:min(86vh,760px);overflow:auto;overscroll-behavior:contain}
 .slh-b.ok i{background:linear-gradient(180deg,var(--info),var(--accent))}
 .slh-7{position:absolute;left:0;right:0;bottom:70%;border-top:1px dashed color-mix(in srgb,var(--text-muted) 60%,transparent);pointer-events:none}
 .slh-7 span{position:absolute;right:0;top:-7px;line-height:14px;font-size:10px;font-style:normal;color:var(--text-muted)}
-.slh-lab{display:grid;gap:4px;margin-top:5px;padding-right:26px;font-size:10.5px;color:var(--text-muted);text-align:center}.slh-30 .slh-lab{gap:2px}
+.slh-lab{display:grid;gap:4px;margin-top:5px;padding-right:26px;font-size:11px;color:var(--text-muted);text-align:center}.slh-30 .slh-lab{gap:2px}
 .slh-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
 .slh-t{padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--text-muted) 10%,transparent);min-width:0}
-.slh-t small{display:block;font-size:11.5px;color:var(--text-secondary)}.slh-t b{display:block;font-size:16px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
+.slh-t small{display:block;font-size:12px;color:var(--text-secondary)}.slh-t b{display:block;font-size:16px;font-weight:600;margin-top:2px;font-variant-numeric:tabular-nums}
 .slh-t span{display:block;font-size:11px;color:var(--text-muted);margin-top:2px}
 .slh-h{margin:4px 0 2px;font-size:13px;font-weight:600}.slh-l li{align-items:baseline}.slh-l .slh-tm{flex:1;text-align:right;color:var(--text-muted)}.slh-l b.ok{color:var(--accent-text)}
 .slh-n{display:flex;gap:16px;align-items:center;margin:4px 0 14px}.slh-n b{display:block;font-size:30px;font-weight:700;letter-spacing:-.02em}
-.slh-n small{display:block;font-size:12.5px;color:var(--text-secondary);margin-top:4px}.slh-n .slh-vs{color:var(--text-primary)}
-.slh-k{margin:0 0 6px;font-size:12.5px;color:var(--text-secondary)}.slh-none{color:var(--text-secondary);font-size:14px;margin:24px 0}
+.slh-n small{display:block;font-size:13px;color:var(--text-secondary);margin-top:4px}.slh-n .slh-vs{color:var(--text-primary)}
+.slh-k{margin:0 0 6px;font-size:13px;color:var(--text-secondary)}.slh-none{color:var(--text-secondary);font-size:14px;margin:24px 0}
 .slh-ring .slp-rt{stroke:color-mix(in srgb,var(--text-muted) 25%,transparent);stroke-width:11;fill:none}.slh-ring .slp-rf{stroke-width:11;fill:none;stroke-linecap:round}
 .slpc-out{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;margin-top:14px;min-height:50px;font-size:16px}
 .slpc-out svg{width:18px;height:18px}
@@ -311,7 +313,7 @@ html body #today .pl-a{font-size:12px}
 html body #today .hero .nx{border-radius:18px}
 .st.ok{color:var(--success-text);background:color-mix(in srgb,var(--success) 18%,transparent)}.st.bad{color:var(--error-text);background:color-mix(in srgb,var(--error) 16%,transparent)}
 /* seven labels on a small phone: NUTRITION is the longest */
-@media(max-width:400px){nav button{letter-spacing:.01em}}
+@media(max-width:400px){nav button{letter-spacing:0}}
 @media(min-width:900px){nav.away{transform:translate(-50%,calc(100% + 40px))}nav{left:50%;right:auto;transform:translateX(-50%);width:min(760px,calc(100% - 24px));height:56px}nav button{flex-direction:row;gap:8px;font-size:11px}}
 /* (placed last so it wins over the 700 px hero layout above) */
 @media(min-width:1001px){
