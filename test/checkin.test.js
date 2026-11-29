@@ -317,6 +317,43 @@ async function main() {
     assert.match(t, /^Rewire \d+ habits? left Done: Danger hour 10 PM Beaten: Mind session instead of PMO/, t);
   });
 
+  await check('REWIRE\'s Workout "+ Done" logs today\'s TRAINING workout like the last one of its kind; REWIRE and TODAY count it, once', async p => {
+    // REWIRE with your own setup; TRAINING with its year of sample, today's entries taken out
+    const rw = { bad: [{ id: 'b1', name: 'PMO', why: '', cost: '', unit: '$', goal: 90, start: Date.parse('2026-11-10T09:00:00'), reps: ['Mind session', 'Study session', 'Workout'] }],
+      good: [{ name: 'Mind session', target: 1, link: 'mind' }, { name: 'Study session', target: 1, link: 'study' }, { name: 'Workout', target: 1, link: 'workout' }], log: [], lv: 2 };
+    await p.addInitScript(r => { if (!localStorage.getItem('isx.rewire.v1')) localStorage.setItem('isx.rewire.v1', r) }, JSON.stringify(rw));
+    await open(p, '2026-11-28T18:00:00');
+    await p.evaluate(() => show('training'));
+    const tf = await (await p.waitForSelector('#f-training[data-ready]')).contentFrame();
+    await tf.waitForFunction(() => typeof sample === 'function');
+    await tf.evaluate(() => { sample(); const t0 = new Date().setHours(0, 0, 0, 0); S.log = S.log.filter(e => e.at < t0); save(); render() });
+    const before = await tf.evaluate(() => S.log.length);
+    await p.evaluate(() => show('rewire'));
+    const rf = await (await p.waitForSelector('#f-rewire[data-ready]')).contentFrame();
+    await rf.waitForSelector('#top [data-a=done][data-v="Workout"]');
+    assert.equal((await rf.textContent('#top [data-a=done][data-v="Workout"]')).trim(), '+ Done');
+    await rf.click('#top [data-a=done][data-v="Workout"]');
+    await tf.waitForSelector('dialog[open] #ap');
+    assert.equal(await p.evaluate(() => location.hash), '#training', 'it opens TRAINING');
+    const sheet = (await tf.textContent('dialog[open] #ap')).replace(/\s+/g, ' ');
+    assert.match(sheet, /^Push day · like /, sheet);
+    assert.match(sheet, /Bench Press\s*3×5 @ \d+ lb/);
+    await tf.click('dialog[open] button.pri');
+    await tf.waitForFunction(() => !document.querySelector('dialog[open]'));
+    const added = await tf.evaluate(b => S.log.slice(b), before);
+    assert.ok(added.length >= 5 && added.some(e => e.ex === 'Bench Press'), `the workout is in TRAINING (${added.length} entries)`);
+    assert.ok(await tf.evaluate(b => S.log.slice(b).every(e => new Date(e.at).toDateString() === new Date().toDateString() && e.at <= Date.now()), before), 'logged today, by now (the page\'s clock)');
+    await p.evaluate(() => show('rewire')); await p.waitForTimeout(800);
+    assert.match(await rf.evaluate(() => document.querySelector('#top .nxh').innerText.replace(/\s+/g, ' ')), /Done today: Workout/, 'REWIRE ticks it');
+    await p.evaluate(() => show('today')); await p.waitForTimeout(400); await p.evaluate(() => drawToday());
+    assert.match(await p.getAttribute('#today .ring[data-go=training]', 'aria-label'), /^Train: done/, 'TODAY\'s Train ring closes');
+    // a second time it says so and logs nothing
+    await p.evaluate(() => show('training')); await tf.evaluate(() => doAct('asplanned'));
+    await tf.waitForSelector('dialog[open] #ap');
+    assert.match(await tf.textContent('dialog[open] #ap'), /Already trained today/);
+    assert.equal(await tf.evaluate(() => S.log.length), before + added.length, 'nothing logged twice');
+  });
+
   await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
     // 40 mornings to Nov 26, every fifth skipped: 7.5 h on even days, 6.5 h on odd, bed 11 PM (or 12 AM), quality 4, energy 3
     const L = [];

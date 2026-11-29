@@ -82,6 +82,7 @@ review (Next up opening it, the review closing the ring, a weekday keeping the d
 app's plan row does (REWIRE's Pick a swap, not Urge), and Your week's best day (5 of 5 before 4 of 4); and REWIRE's danger hour through the day (ARCHITECTURE.md 2y):
 Ready, Now, then how it went (through it, an urge beaten, the swap, a slip) and TODAY's "habits left".
 And the sleep history (2z): Today, Week, Month and Year from the Sleep card, each range's bars, rows and figures.
+And REWIRE's Workout "+ Done" (2aa): TRAINING's workout like last time, logged once, counted in REWIRE and TODAY.
 
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
 Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its
