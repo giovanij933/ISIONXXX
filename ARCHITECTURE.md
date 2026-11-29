@@ -578,15 +578,17 @@ job is the weekly review. With no such row (the plan updating, or not in yet) it
 Friday's 4 of 4 with a rest day), then the later day. `checkin.test.js` covers all three.
 
 **2y. REWIRE's danger hour says how it went.** REWIRE's plan (its Up next card and TODAY's row) is the danger hour and
-the swap to have ready. Its rows are windows of the day: before the hour "Ready: Walk 10 min instead of
-Doomscrolling", from the hour before to its end "Now: …" (Start opens the swap), and from the hour after it to
-midnight how it went. A row never says Ready or Now once the hour is handled: the swap done in it is "Beaten: Walk 10
-min instead of Doomscrolling"; once the hour is over, an urge beaten in it is "Beaten: urge surfed, no Doomscrolling"
-and no slip at all is "Got through it: no Doomscrolling" (both done, as REWIRE's clean streak counts time without a
-logged slip); a slip in it is "Slipped at 1:20 PM · next time: Walk 10 min", never done. Before, the done row kept
-"Ready: …", and an hour that went by with nothing logged said "Ready: …" until midnight. On TODAY, a plan row that's
-done while REWIRE's ring isn't (good habits left) says how many are left ("3 habits left") instead of "Not yet" beside
-"Done: Danger hour 1 PM". `checkin.test.js` walks the day: Ready, Now, through it, slipped, an urge beaten, the swap.
+the swap to have ready. Its rows are windows of the day: before the hour "Ready: Mind session instead of PMO", from
+the hour before to its end "Now: …" (Start opens the swap), and from the hour after it to midnight how it went. A
+row never says Ready or Now once the hour is handled: the swap done in it is "Beaten: Mind session instead of PMO";
+once the hour is over, an urge beaten in it is "Beaten: urge surfed, no PMO" and no slip at all is "Got through it:
+no PMO" (both done, as REWIRE's clean streak counts time without a logged slip); a slip in it is "Slipped at
+10:20 PM · next time: Mind session", never done. Before, the done row kept "Ready: …", and an hour that went by with
+nothing logged said "Ready: …" until midnight. On TODAY, a plan row that's done while REWIRE's ring isn't (good
+habits left) says how many are left ("2 habits left") instead of "Not yet" beside "Done: Danger hour 10 PM".
+REWIRE's sample breaks PMO, with a Mind session, a Study session and a Workout as its swaps: the good habits linked to
+MIND, LEARN and TRAINING, so their samples tick them off. Its urges peak late at night (the danger hour, 10 PM,
+mostly "Late night", whose usual swap is the Mind session). `checkin.test.js` walks the day: Ready, Now, through it, slipped, an urge beaten, the swap.
 
 **2z. Sleep history.** The Sleep card's week strip (and its "History ›") opens one sheet with a Today / Week / Month /
 Year switch (`slpHist`, `shBody`). Today is last night, or the last check-in, against your 30-night average, with how
