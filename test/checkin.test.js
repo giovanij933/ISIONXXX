@@ -337,7 +337,7 @@ async function main() {
     assert.equal(await p.evaluate(() => location.hash), '#training', 'it opens TRAINING');
     const sheet = (await tf.textContent('dialog[open] #ap')).replace(/\s+/g, ' ');
     assert.match(sheet, /^Push day · like /, sheet);
-    assert.match(sheet, /Bench Press\s*3×5 @ \d+ lb/);
+    assert.match(sheet, /Bench Press\s*3×5 @ [\d.]+ (lb|kg)/);   // TRAINING's unit follows the browser's language
     await tf.click('dialog[open] button.pri');
     await tf.waitForFunction(() => !document.querySelector('dialog[open]'));
     const added = await tf.evaluate(b => S.log.slice(b), before);
