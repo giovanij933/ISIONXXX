@@ -240,7 +240,9 @@ async function main() {
       assert.ok(await tab.locator('.ui-toast').evaluate(t => !t.showPopover || t.matches(':popover-open')), 'the message shows above the sheet');
       await tab.goto(origin + '/nutrition/');
       await tab.evaluate(() => doAct('demo'));
-      await tab.locator('[data-act=quick] >> visible=true').first().click();
+      // + Food is in the header's ··· menu on a phone (the Today card's button is ▶ Cook)
+      await tab.locator('header.top .ui-more-btn >> visible=true').first().click();
+      await tab.locator('.ui-more-pop button', { hasText: '+ Food' }).first().click();
       await tab.locator('#q_name').fill('Oats');
       await swipe('#mbox');
       await tab.locator('dialog.ui-cf[open]').waitFor();
