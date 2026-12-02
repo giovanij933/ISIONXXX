@@ -481,6 +481,33 @@ async function main() {
     assert.deepEqual(nx, { met: true, twice: 1, why: false });
   });
 
+  await check('every app\'s first screen on a phone has one main button, with a year of sample data; REWIRE\'s rows have an Urge of their own only with two habits to break', async p => {
+    await open(p, '2026-12-02T15:00:00');
+    await sampleAll(p);
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 30000 });
+    // the filled buttons on the first screen: the header's main one steps aside while the Today card's is on screen
+    // (ui.js heroCta), and the everyday ones are plain or in the ··· menu
+    const main = () => p.evaluate(() => [...document.querySelectorAll('.go,.pri,.ui-primary')].filter(b => { const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
+      return r.width > 1 && r.bottom > 0 && r.top < innerHeight && cs.visibility !== 'hidden' && !b.closest('[hidden],dialog:not([open]),.ui-more-pop') }).map(b => b.textContent.trim()));
+    const app = async a => { await p.goto(BASE.replace(/ISIONXXX\/$/, a + '/')); await p.waitForSelector('.ui-hero .ui-primary'); await p.waitForTimeout(700) };
+    const got = {};
+    await p.goto(BASE + '#today'); await p.evaluate(() => drawToday()); await p.waitForTimeout(700); got.TODAY = await main();
+    for (const a of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics']) { await app(a); got[a] = await main() }
+    // TODAY's is Check in until you have (then its Next up tile, which isn't a filled button), so at most one there
+    assert.deepEqual(Object.keys(got).filter(k => got[k].length > 1 || (k !== 'TODAY' && got[k].length !== 1)), [], 'one main button in each app: ' + JSON.stringify(got));
+    // REWIRE breaking one habit: the card's Urge is the only one. With two, each row has a plain Urge that opens the
+    // form on its habit, and the card's is still the only filled button
+    const rows = () => p.evaluate(() => [...document.querySelectorAll('.nxh .trow [data-a=urge]')].map(b => ({ v: b.dataset.v, pri: b.matches('.go,.pri,.ui-primary') })));
+    await app('rewire');
+    assert.ok(await p.$('.nxh .trow'), 'REWIRE shows its habits under Up next');
+    assert.deepEqual(await rows(), [], 'one habit to break: no Urge in its row');
+    await p.evaluate(() => { S.bad.push({ ...S.bad[0], id: 'b2', name: 'Scrolling' }); save(); render() }); await p.waitForTimeout(700);
+    assert.deepEqual(await rows(), [{ v: await p.evaluate(() => S.bad[0].id), pri: false }, { v: 'b2', pri: false }], 'two: a plain Urge in each row');
+    assert.deepEqual(await main(), ['Urge'], 'two: still one main button');
+    await p.click('.nxh .trow [data-v=b2]'); await p.waitForTimeout(400);
+    assert.equal(await p.evaluate(() => document.querySelector('#ub .on')?.dataset.b), 'b2', "a row's Urge opens the form on its habit");
+  });
+
   await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
     // 40 mornings to Nov 26, every fifth skipped: 7.5 h on even days, 6.5 h on odd, bed 11 PM (or 12 AM), quality 4, energy 3
     const L = [];

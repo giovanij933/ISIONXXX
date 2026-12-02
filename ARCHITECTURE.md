@@ -657,7 +657,11 @@ nothing to explain. NUTRITION's Today card's button is ▶ Cook, the header's ma
 while it's on screen and the first screen has one Cook (it was the header's ▶ Cook and the card's + Food, two filled
 buttons; + Food is an everyday button now, in the ··· menu on a phone). It cooks the bowl Up next suggests, else the
 day's plan bowl, so Up next has no Cook of its own. `ui.js` can still pair the header's button with one that names
-itself its twin (`data-twin`), which nothing uses now.
+itself its twin (`data-twin`), which nothing uses now. REWIRE's had the same two: the card's Urge and one in the row of
+each habit to break under Up next, which with one habit started the same surf. The card's Urge asks which habit when
+there are several, so a row has an Urge of its own only with two or more, a plain button that opens the form on its
+habit. `checkin.test.js` loads every app's year of sample and finds one filled button on each first screen (TODAY's
+is Check in until you have, then none: its Next up tile does the job).
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
