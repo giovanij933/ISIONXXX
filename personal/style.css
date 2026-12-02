@@ -77,13 +77,14 @@ h1 em { color: var(--primary); font-style: normal; }
 .node-icon svg { width: 23px; height: 23px; }
 .orbit-node:hover, .orbit-node:focus-visible { color: var(--tx); }
 .orbit-node:hover .node-icon, .orbit-node:focus-visible .node-icon { border-color: currentColor; background: var(--accent-soft); }
+/* the apps run counterclockwise from TODAY at the top: MIND, TRAINING, NUTRITION, LEARN, JOURNAL, REWIRE */
 .n-today { left: 50%; top: 9%; }
-.n-mind { left: 82%; top: 25%; }
-.n-training { left: 90%; top: 59%; }
-.n-nutrition { left: 68%; top: 88%; }
-.n-learn { left: 32%; top: 88%; }
-.n-journal { left: 10%; top: 59%; }
-.n-rewire { left: 18%; top: 25%; }
+.n-mind { left: 18%; top: 25%; }
+.n-training { left: 10%; top: 59%; }
+.n-nutrition { left: 32%; top: 88%; }
+.n-learn { left: 68%; top: 88%; }
+.n-journal { left: 90%; top: 59%; }
+.n-rewire { left: 82%; top: 25%; }
 .today, .mind { color: var(--accent-text); }
 .training { color: var(--accent-text); }
 .nutrition { color: var(--accent-text); }
