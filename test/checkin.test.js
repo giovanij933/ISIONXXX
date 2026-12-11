@@ -508,6 +508,62 @@ async function main() {
     assert.equal(await p.evaluate(() => document.querySelector('#ub .on')?.dataset.b), 'b2', "a row's Urge opens the form on its habit");
   });
 
+  await check("JOURNAL's pictures: the sample's last two weeks charted; added from a file and removed; in the log and the picture sheet; Back up JSON, Clear all, Restore; a backup's SVG refused", async p => {
+    await p.clock.install({ time: new Date('2026-12-11T16:00:00') });
+    await p.goto(BASE.replace(/ISIONXXX\/$/, 'JOURNAL/')); await p.waitForFunction(() => typeof sample === 'function');
+    // the sample: one chart for each trade of its last ten trading days, none before; each kept as a JPEG and a thumbnail
+    await p.evaluate(() => sample()); await p.waitForFunction(() => S.trades.some(t => t.pics?.length), null, { timeout: 20000 }); await p.waitForTimeout(500);
+    const sm = await p.evaluate(async () => { const D = [...new Set(S.trades.map(t => tday(t.close)))].sort().slice(-10), R = await PIC.all();
+      return { recent: S.trades.filter(t => D.includes(tday(t.close))).every(t => t.pics?.length === 1), older: S.trades.filter(t => !D.includes(tday(t.close))).some(t => t.pics), n: S.trades.filter(t => t.pics).length,
+        stored: R.length, jpeg: R.every(r => r.full.type === 'image/jpeg' && r.thumb.type === 'image/jpeg' && r.thumb.size < r.full.size) } });
+    assert.deepEqual({ ...sm, n: sm.n > 15 }, { recent: true, older: false, n: true, stored: sm.n, jpeg: true }, JSON.stringify(sm));
+    // the log's newest row has its thumbnail; it opens the picture sheet with the trade above the picture
+    const thumb = () => p.evaluate(() => { const i = document.querySelector('table.ui-lg tbody tr button.tpb img'); return !!i && i.src.startsWith('blob:') && i.complete && i.naturalWidth > 0 });
+    await p.waitForFunction(() => document.querySelector('table.ui-lg tbody tr button.tpb img')?.complete); assert.ok(await thumb(), 'a thumbnail in the log');
+    await p.click('table.ui-lg tbody tr button.tpb'); await p.waitForFunction(() => document.querySelector('dialog.pvd .pvi img')?.complete);
+    const pv = await p.evaluate(() => { const t = S.trades.find(x => x.id === document.querySelector('[data-a=pedit]').dataset.v), i = document.querySelector('dialog.pvd .pvi img');
+      return { w: i.naturalWidth, pnl: document.querySelector('dialog.pvd .pvh').textContent.includes(usd(net(t), 1)) } });
+    assert.deepEqual(pv, { w: 1200, pnl: true });
+    await p.click('dialog.pvd .pvi img'); assert.ok(await p.$('dialog.pvd .pvi.zoom'), 'a tap on the picture zooms it');
+    // Edit trade from the sheet: its picture in the form; a PNG added from a file is kept as a JPEG; saved, the trade has two
+    await p.click('dialog.pvd [data-a=pedit]'); await p.waitForSelector('#tf #tpics .tpt img');
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR42mP8z8Dwn4GBgYGJAQoAAB6aAgFGHPrwAAAAAElFTkSuQmCC', 'base64');
+    await p.setInputFiles('#tpics input[type=file]', { name: 'shot.png', mimeType: 'image/png', buffer: png }); await p.waitForFunction(() => document.querySelectorAll('#tpics .tpt').length === 2);
+    const id = await p.evaluate(() => document.querySelector('[data-rm]') && S.trades.find(t => t.pics?.includes(document.querySelector('[data-rm]').dataset.rm)).id);
+    await p.click('#tf button.pri'); await p.waitForFunction(id => !document.querySelector('dialog[open]') && S.trades.find(t => t.id === id).pics.length === 2, id);
+    const two = await p.evaluate(async id => { const t = S.trades.find(x => x.id === id), r = await PIC.get(t.pics[1]); return { type: r.full.type, n: (await PIC.all()).length } }, id);
+    assert.deepEqual(two, { type: 'image/jpeg', n: sm.n + 1 });
+    // removed in the form and saved: gone from the trade and from the device
+    await p.evaluate(id => tradeForm(S.trades.find(t => t.id === id)), id); await p.waitForSelector('#tpics .tpt:nth-child(2)');
+    await p.click('#tpics .tpt:nth-child(2) [data-rm]'); await p.click('#tf button.pri'); await p.waitForFunction(id => S.trades.find(t => t.id === id).pics.length === 1, id); await p.waitForTimeout(300);
+    assert.equal(await p.evaluate(async () => (await PIC.all()).length), sm.n, 'the removed picture is deleted');
+    // Back up JSON carries the pictures; Clear all deletes them with the trades; Restore brings both back
+    await p.evaluate(() => settingsForm());
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('dialog [data-a=bak]')]);
+    const backup = await fs.readFile(await dl.path(), 'utf8'), bj = JSON.parse(backup);
+    assert.equal(Object.keys(bj.pics).length, sm.n, 'the backup has every picture'); assert.match(Object.values(bj.pics)[0].full, /^data:image\/jpeg;base64,/);
+    await p.click('dialog [data-a=clear]'); await tap(p, 'dialog.ui-cf [data-cf=yes]'); await p.waitForTimeout(300);
+    assert.deepEqual(await p.evaluate(async () => [S.trades.length, (await PIC.all()).length]), [0, 0], 'Clear all: no trades, no pictures');
+    await p.setInputFiles('#file', { name: 'journal-backup.json', mimeType: 'application/json', buffer: Buffer.from(backup) });
+    await p.waitForSelector('dialog.ui-cf[open]'); assert.match(await p.textContent('dialog.ui-cf[open]'), new RegExp(`trades and ${sm.n} pictures`));
+    await tap(p, 'dialog.ui-cf [data-cf=yes]'); await p.waitForFunction(() => S.trades.length > 0); await p.waitForTimeout(400);
+    assert.deepEqual(await p.evaluate(async () => [S.trades.filter(t => t.pics).length, (await PIC.all()).length]), [sm.n, sm.n], 'restored with its pictures');
+    await p.waitForFunction(() => document.querySelector('table.ui-lg tbody tr button.tpb img')?.complete); assert.ok(await thumb(), 'the thumbnail is back');
+    // a backup whose picture is an SVG (it could carry a script) or not a picture at all: those are left out, the trades
+    // come back, and the sheet says the picture isn't on this device
+    const [a, b] = Object.keys(bj.pics), bad = { ...bj, pics: { ...bj.pics, [a]: { full: 'data:image/svg+xml;base64,' + Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"><script>parent.x=1</script></svg>').toString('base64'), thumb: bj.pics[a].thumb }, [b]: { full: 'javascript:alert(1)', thumb: 'x' } } };
+    await p.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bad)) });
+    await p.waitForSelector('dialog.ui-cf[open]'); await tap(p, 'dialog.ui-cf [data-cf=yes]'); await p.waitForTimeout(500);
+    assert.deepEqual(await p.evaluate(async ([a, b]) => { const K = (await PIC.all()).map(r => r.id); return [K.length, K.includes(a), K.includes(b), S.trades.filter(t => t.pics).length] }, [a, b]), [sm.n - 2, false, false, sm.n]);
+    await p.evaluate(a => { dlg.close(); picView(S.trades.find(t => t.pics?.includes(a)).id) }, a); await p.waitForSelector('dialog.pvd .pvi p');
+    assert.match(await p.textContent('dialog.pvd .pvi'), /on the device it was added on/);
+    // on the next open, a picture no trade lists is deleted once it's a day old; a newer one (a trade still being
+    // saved elsewhere) stays, and so do the trades' own
+    await p.evaluate(async () => { const b = new Blob(['x'], { type: 'image/jpeg' }); await PIC.put([{ id: 'old1', at: Date.now() - 2 * 864e5, full: b, thumb: b }, { id: 'new1', at: Date.now(), full: b, thumb: b }]) });
+    await p.reload(); await p.waitForFunction(() => typeof PIC === 'object'); await p.clock.fastForward(5000); await p.waitForTimeout(400);
+    assert.deepEqual(await p.evaluate(async () => { const K = (await PIC.all()).map(r => r.id); return [K.includes('old1'), K.includes('new1'), K.length] }), [false, true, sm.n - 2 + 1]);
+  });
+
   await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
     // 40 mornings to Nov 26, every fifth skipped: 7.5 h on even days, 6.5 h on odd, bed 11 PM (or 12 AM), quality 4, energy 3
     const L = [];

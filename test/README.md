@@ -88,6 +88,9 @@ And NUTRITION's ring closing on protein, not the first meal; and the lifting ins
 its usual (a leg day against an arm day says nothing; the same squat heavier does) (2bb).
 And JOURNAL's New trade on a phone: the cursor in Entry, Save on the screen, the costs on one line that opens when $
 per point is unknown; and an empty app showing only its welcome card (2cc).
+And JOURNAL's pictures (2dd): the sample's last ten trading days with a chart each, the log's thumbnail and the
+picture sheet, one added from a file (kept as a JPEG) and one removed (gone from the device), Back up JSON then Clear
+all then Restore bringing them back, and a backup's SVG or non-picture refused.
 And one filled button on each app's first screen with a year of sample data, REWIRE's habit rows with an Urge of
 their own only with two habits to break, a plain one that opens the form on its habit (2cc).
 
