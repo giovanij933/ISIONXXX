@@ -45,7 +45,7 @@ change. A copy that drifts is a bug.
 | TRAINING | `isx.training.v1` |
 | NUTRITION | `nj.meals.v1` `nj.settings.v1` (`nj.daily.v1` and `nj.mealnut.v1` local only) |
 | LEARN | `xl.progress.v1` `xl.events.v1` `xl.sessions.v1` `xl.drafts.v1` `xl.settings.v1` `xl.videos.v1` |
-| JOURNAL | `isx.journal.v1` |
+| JOURNAL | `isx.journal.v1` (a trade's pictures in their own IndexedDB database, `isx.journal.pics`, local only: 2dd) |
 | REWIRE | `isx.rewire.v1` |
 | Shell | `isx.checkin.v1` (also read by the apps: `log`, the check-ins; `outs`, the check-outs, is TODAY's own; read only through `UI.checkins()`, 2q) |
 
@@ -662,6 +662,24 @@ each habit to break under Up next, which with one habit started the same surf. T
 there are several, so a row has an Urge of its own only with two or more, a plain button that opens the form on its
 habit. `checkin.test.js` loads every app's year of sample and finds one filled button on each first screen (TODAY's
 is Check in until you have, then none: its Next up tile does the job).
+
+**2dd. JOURNAL's trades can have pictures.** A trade can carry up to six pictures, a chart screenshot most often: from
+the trade form's "+ Add picture" (a phone offers its photos and camera), a pasted screenshot or a dropped file. Each
+is kept at most 1920 px on its longer side as a JPEG, with a 240 px thumbnail. They aren't kept with the trades, which
+localStorage, sync and TODAY read whole (a picture is 100-400 KB, a year of trades a few hundred): they're in their
+own IndexedDB database on the device (`isx.journal.pics`, store `p`, `{id, at, full, thumb}` as Blobs), and a trade
+lists its pictures' ids (`t.pics`). The log's row shows the first one's thumbnail (with how many, if more); it opens
+the picture sheet (`dialog.pvd`): the trade above the picture, ‹ › and ← → through several, a tap to see it at twice
+the width, and Edit trade. Where the side's word wouldn't fit beside a picture (a phone under 390 px, or under 401 px
+when the row has a note's * too) it's the arrow alone, rather than cut to "Lo…". Sync carries the trades, not the pictures, so on another device the sheet says the picture is on the
+device it was added on. Back up JSON carries them (`pics`: id → `{full, thumb}` as data: URLs) and Restore puts them
+back; Restore takes only JPEG, PNG or WebP data: URLs under 8 MB for a picture a restored trade lists (an SVG can carry
+a script, 2u). Clear all deletes them; a picture no trade lists any more is deleted on the next open, once it's a day
+old (a deleted trade's, after its Undo). The sample's last ten trading days have a chart of each trade (one-minute
+bars, a 20-bar EMA, the entry and exit tagged, in the palette's colours for the appearance in use, 2c), drawn on
+seeds of their own after the trades, so the trades and
+LEARN's figures from them don't move. They come a moment after the trades: from TODAY, JOURNAL answers as soon as
+the trades are in, so a slow phone never looks like an app that didn't answer (2w).
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
