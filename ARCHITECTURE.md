@@ -681,6 +681,22 @@ seeds of their own after the trades, so the trades and
 LEARN's figures from them don't move. They come a moment after the trades: from TODAY, JOURNAL answers as soon as
 the trades are in, so a slow phone never looks like an app that didn't answer (2w).
 
+**2ee. JOURNAL's trades can be tagged: a setup, and mistakes.** A note says what happened, but notes can't be added
+up. So a trade can carry one setup (`t.setup`, e.g. Opening range breakout) and up to eight mistakes (`t.mistakes`,
+e.g. Chased the entry, Moved the stop). The form offers the ones I've used, most used first, then five usual setups
+and seven usual mistakes; a new one is typed (a mistake with Enter, as a ticked chip). Two cards add them up from
+the trades in view: **By setup** (each setup's net, win rate and profit factor, the best one large, "No setup" last)
+and **Mistakes** (the net of the trades each mistake is on, the costliest first, then the trades with no mistake
+against those with one). A mistake's figure is the net of its trades, not what it cost against a better trade:
+Took profit early shows the winners it cut short as a gain. Each row is a cross-filter like By instrument's
+(`setup:`, `mis:`), and the log has a Setup column (on a phone, the setup ends the row's second line). Export CSV
+writes `setup` and `mistakes` (joined with "; "), and Import reads them (also `strategy` or `playbook`; mistakes
+split on ; or |). Like every field, they're made what the app writes when read (2u): text, spaces run together, 40
+characters at most, a mistake once; anything else is dropped, and both are always shown as text. The sample's trades
+are tagged after they're made, on a seed of their own, so the trades and LEARN's figures don't move: a setup on most
+trades (as the note says where it names one), Reversals the setup that loses, and the mistakes the year's shape
+says (the spring's rule breaks and trades past the third of the day, profits taken early from fear).
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the

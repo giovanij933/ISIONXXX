@@ -564,6 +564,58 @@ async function main() {
     assert.deepEqual(await p.evaluate(async () => { const K = (await PIC.all()).map(r => r.id); return [K.includes('old1'), K.includes('new1'), K.length] }), [false, true, sm.n - 2 + 1]);
   });
 
+  await check("JOURNAL's tags: the sample's setups and mistakes; By setup and Mistakes, each row a filter; tagged in the form; in the CSV out and in; a restored file's tags kept as text", async p => {
+    await p.clock.install({ time: new Date('2026-12-11T16:00:00') });
+    await p.goto(BASE.replace(/ISIONXXX\/$/, 'JOURNAL/')); await p.waitForFunction(() => typeof sample === 'function');
+    // the sample: a setup on most trades, mistakes on some; Reversals lose; the cards add them up from the trades
+    await p.evaluate(() => sample()); await p.waitForSelector('section.g2'); await p.waitForTimeout(300);
+    const sm = await p.evaluate(() => { const T = view(), by = {}; T.forEach(t => by[t.setup || ''] = (by[t.setup || ''] || 0) + t.pnl);
+      const rows = [...document.querySelectorAll('section.g2 .card:first-child [data-v^="setup:"]')].map(r => r.dataset.v.slice(6)), mrows = [...document.querySelectorAll('[data-v^="mis:"]')];
+      const mnet = mrows.map(r => T.filter(t => t.mistakes?.includes(r.dataset.v.slice(4))).reduce((a, t) => a + t.pnl, 0));
+      return { tagged: T.filter(t => t.setup).length / T.length, withM: T.filter(t => t.mistakes?.length).length, rows, best: document.querySelector('section.g2 .card:first-child .big').textContent,
+        top: Object.entries(by).filter(([k]) => k).sort((a, b) => b[1] - a[1])[0][0], reversal: by.Reversal < 0, costly: mnet.every((v, i) => !i || v >= mnet[i - 1]), mn: mrows.length } });
+    assert.ok(sm.tagged > .85 && sm.withM > 40 && sm.mn >= 4, JSON.stringify(sm));
+    assert.deepEqual([sm.rows.at(-1), sm.rows.length, sm.best, sm.reversal, sm.costly], ['', 6, sm.top, true, true], JSON.stringify(sm));
+    // a setup's row filters every card and the log to it, with its chip; again, and it's off
+    await p.click('section.g2 [data-v="setup:Reversal"]'); await p.waitForSelector('#xf [data-v=setup]');
+    assert.deepEqual(await p.evaluate(() => [view().every(t => t.setup === 'Reversal'), view().length > 20, document.querySelector('[data-v="setup:Reversal"]').getAttribute('aria-pressed')]), [true, true, 'true']);
+    await p.click('section.g2 [data-v="setup:Reversal"]'); assert.equal(await p.$('#xf [data-v=setup]'), null, 'a second click takes it off');
+    await p.click('section.g2 [data-v="mis:Moved the stop"]'); assert.ok(await p.evaluate(() => view().length > 3 && view().every(t => t.mistakes.includes('Moved the stop'))), 'a mistake filters too');
+    await p.click('#xf [data-a=xall], #xf [data-v=mis]');
+    // the form: a setup typed, two mistakes ticked and one more added with Enter (which doesn't save the trade)
+    await p.evaluate(() => tradeForm()); await p.waitForSelector('#tf [name=setup]');
+    await p.fill('#tf [name=entry]', '24800'); await p.fill('#tf [name=exit]', '24790'); await p.fill('#tf [name=setup]', '  Opening   drive ');
+    await p.click('#tf label.tmc:has(input[value="Chased the entry"])'); await p.click('#tf label.tmc:has(input[value="Oversized"])');
+    await p.fill('#tf [name=mx]', 'Traded the news'); await p.press('#tf [name=mx]', 'Enter');
+    assert.ok(await p.$('dialog[open] #tf input[name=mis][value="Traded the news"]:checked'), 'Enter adds a ticked chip, the form stays open');
+    await p.click('#tf button.pri'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+    const nt = await p.evaluate(() => S.trades.at(-1)); assert.deepEqual([nt.setup, nt.mistakes], ['Opening drive', ['Chased the entry', 'Oversized', 'Traded the news']]);
+    // edited back to none: the fields go, not saved empty
+    await p.evaluate(id => tradeForm(S.trades.find(t => t.id === id)), nt.id); await p.waitForSelector('#tf [name=setup]');
+    assert.equal(await p.inputValue('#tf [name=setup]'), 'Opening drive');
+    await p.fill('#tf [name=setup]', ''); for (const m of nt.mistakes) await p.click(`#tf label.tmc:has(input[value="${m}"])`);
+    await p.click('#tf button.pri'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
+    assert.deepEqual(await p.evaluate(id => { const t = S.trades.find(x => x.id === id); return ['setup' in t, 'mistakes' in t] }, nt.id), [false, false]);
+    // Export CSV has them; a CSV with setup and mistakes columns brings them in
+    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a=csv]')]);
+    const csv = await fs.readFile(await dl.path(), 'utf8'), head = csv.split('\n')[0].split(',');
+    assert.deepEqual(head.slice(-2), ['setup', 'mistakes']); assert.match(csv, /,Reversal,/); assert.match(csv, /Took profit early/);
+    const imp = 'closed,account,contract,side,qty,entry,exit,setup,mistakes\n2026-12-10 10:30:00,SIM-1,ESZ6,Long,1,6700,6705,Pullback,Chased the entry; Oversized\n';
+    await p.setInputFiles('#file', { name: 'trades.csv', mimeType: 'text/csv', buffer: Buffer.from(imp) }); await p.waitForFunction(() => S.trades.some(t => t.account === 'SIM-1'));
+    assert.deepEqual(await p.evaluate(() => { const t = S.trades.find(x => x.account === 'SIM-1'); return [t.setup, t.mistakes] }), ['Pullback', ['Chased the entry', 'Oversized']]);
+    // a restored (or synced) file can hold anything in them: text kept as text, 40 characters at most, a mistake once,
+    // eight at most; whatever isn't text is dropped. Shown, nothing in them becomes markup
+    const bak = await p.evaluate(() => JSON.parse(JSON.stringify(S))), x = bak.trades.at(-1);
+    x.setup = '<img src=x onerror="window.pwn=1">' + 'y'.repeat(60); x.mistakes = ['<b>bold</b>', '<b>bold</b>', 7, null, { a: 1 }, ...'abcdefghij'.split('')];
+    bak.trades.at(-2).setup = 42; bak.trades.at(-2).mistakes = 'Moved the stop';
+    await p.setInputFiles('#file', { name: 'journal-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bak)) });
+    await p.waitForSelector('dialog.ui-cf[open]'); await tap(p, 'dialog.ui-cf [data-cf=yes]'); await p.waitForTimeout(500);
+    const rs = await p.evaluate(id => { const t = S.trades.find(x => x.id === id), u = S.trades.at(-2); render();
+      return { setup: t.setup, mis: t.mistakes, u: [u.setup, u.mistakes, /"(setup|mistakes)"/.test(JSON.stringify(JSON.parse(localStorage.getItem(KEY)).trades.at(-2)))], pwn: !!window.pwn, img: !!document.querySelector('section.g2 img, table.ui-lg td:not(.la) img, section.g2 b b') } }, x.id);
+    assert.deepEqual(rs, { setup: ('<img src=x onerror="window.pwn=1">' + 'y'.repeat(60)).slice(0, 40), mis: ['<b>bold</b>', 'a', 'b', 'c', 'd', 'e', 'f', 'g'], u: [undefined, undefined, false], pwn: false, img: false });
+    assert.ok(await p.evaluate(() => [...document.querySelectorAll('section.g2 [data-v^="setup:"]')].some(r => r.textContent.includes('<img src=x'))), 'shown as text');
+  });
+
   await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
     // 40 mornings to Nov 26, every fifth skipped: 7.5 h on even days, 6.5 h on odd, bed 11 PM (or 12 AM), quality 4, energy 3
     const L = [];
