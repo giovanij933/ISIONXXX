@@ -91,6 +91,9 @@ per point is unknown; and an empty app showing only its welcome card (2cc).
 And JOURNAL's pictures (2dd): the sample's last ten trading days with a chart each, the log's thumbnail and the
 picture sheet, one added from a file (kept as a JPEG) and one removed (gone from the device), Back up JSON then Clear
 all then Restore bringing them back, and a backup's SVG or non-picture refused.
+And JOURNAL's tags (2ee): the sample's setups and mistakes, By setup and Mistakes adding them up with each row a
+filter, a setup and mistakes saved from the form (and taken off again), Export CSV writing them and Import reading
+them, and a restored file's tags kept as text, 40 characters and eight mistakes at most.
 And one filled button on each app's first screen with a year of sample data, REWIRE's habit rows with an Urge of
 their own only with two habits to break, a plain one that opens the form on its habit (2cc).
 
