@@ -11,6 +11,7 @@
    Components: card, meter, week, status, segmented, rating, choiceList, stepper, button, emptyState, skeleton,
    plus UI.toast(message) for announcements, and UI.confirm / UI.ask / UI.undo in place of the browser's confirm() and
    prompt(). See ui.html for every component, its props and its states.
+   UI.haptic(kind) is a tick under the finger; choices, main buttons, deletes and a sheet's swipe already tick on their own.
    UI.appearance() is the Settings row for Auto / Light / Dark; UI.theme() reads the choice, UI.theme(v) sets it.
    UI.checkins() is the one reader of TODAY's check-ins (isx.checkin.v1): every record rebuilt with its own types.
    UI.gl(canvas, setup) draws a 3D moment with Three.js where the device can, and gives null where it can't; on it,
@@ -147,6 +148,49 @@
   // a toast shows above an open sheet too: a <dialog> sits in the page's top layer, above any z-index, so the toast is a
   // popover, shown (again) last to be on top of it; it leaves the top layer once it has faded
   const pop = el => { if (!el.showPopover) return; try { if (el.matches(':popover-open')) el.hidePopover(); el.showPopover() } catch (e) {} };
+  /* ---------- haptic: a tick under the finger (ARCHITECTURE.md 2ff) ----------
+     UI.haptic(kind)   'select' a choice changed · 'tap' a main button · 'warn' something deleted (with Undo) ·
+     'success' something finished. An iPhone's Safari has no vibration API, but its switch control (<input type=checkbox
+     switch>) ticks when it flips (iOS 18 and later), so a hidden one in <head> is flipped; on Android, navigator.vibrate.
+     A desktop, or a phone with System Haptics off, feels nothing. Called from the tap's own handler (the click below),
+     since a browser may only allow it in answer to a touch. At most one every 60 ms. */
+  const IOS = !('vibrate' in navigator) && (/iP(hone|od|ad)/.test(navigator.userAgent) || /Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);   // an iPad says Macintosh
+  let hapT = 0, hapIn = false;
+  function tick() {
+    hapIn = true;
+    try { const l = document.createElement('label'), i = document.createElement('input'); i.type = 'checkbox'; i.setAttribute('switch', ''); l.hidden = true; l.setAttribute('aria-hidden', 'true'); l.append(i); document.head.append(l); l.click(); l.remove() } catch (e) {}
+    hapIn = false;
+  }
+  function haptic(kind = 'select') {
+    const now = Date.now(); if (now - hapT < 60) return;
+    const n = { select: 1, tap: 1, warn: 2, success: 2 }[kind] || 1;
+    // a page no one has touched yet can't vibrate (Chrome refuses it, and says so in the console); only a tick that
+    // happens starts the 60 ms
+    if ('vibrate' in navigator) { if (navigator.userActivation && !navigator.userActivation.hasBeenActive) return; hapT = now; try { navigator.vibrate({ select: 8, tap: 12, warn: [20, 70, 20], success: [10, 60, 14] }[kind] || 8) } catch (e) {} return }
+    if (!IOS) return;
+    hapT = now; tick(); if (n > 1) setTimeout(tick, 110);
+  }
+  // a row's small "i" (i.q) explains the row in its title, which a phone never shows: a tap on it says it in a toast,
+  // instead of acting on the row it sits in (a filter, mostly)
+  document.addEventListener('click', e => {
+    const q = e.target.closest?.('i.q[title]'); if (!q) return;
+    e.preventDefault(); e.stopPropagation(); toast(q.title);
+  }, true);
+  // a log row opens its entry: a tap anywhere on it (not on a control of its own) is a tap on its chevron (.ui-open)
+  document.addEventListener('click', e => {
+    const tr = e.target.closest?.('table.ui-lg>tbody>tr'); if (!tr || e.target.closest('button,a,input,select,textarea,label,summary,[role=button],[contenteditable]')) return;
+    const o = tr.querySelector('.ui-open'); if (o && !getSelection().toString()) o.click();
+  });
+  // which taps tick: a choice (segmented controls, ratings, chips, tabs, switches, checkboxes, radio rows, a pressed
+  // filter row) and the main buttons. Everyday buttons and links don't: haptics mean something only when they're rare
+  const PICK = '.ui-seg button,.ui-seg [role=radio],[role=radio],[role=tab],[role=switch],[aria-pressed],.chips>button,.chip,.pick,input[type=checkbox],input[type=radio]';
+  const MAIN = '.pri,.go,.ui-primary,.ui-danger-fill';
+  document.addEventListener('click', e => {
+    if (hapIn || !e.isTrusted) return;   // the apps' own .click() calls (a keyboard's Enter) aren't a finger
+    const t = e.target.closest?.('button,a,input,[role=button],[role=radio],[role=tab],[role=switch],[aria-pressed],.pick'); if (!t || t.disabled || t.closest('head')) return;
+    if (t.matches(MAIN)) haptic('tap'); else if (t.matches(PICK)) haptic('select');
+  }, true);
+
   function toast(msg, { tone } = {}) {
     if (!toastEl) { toastEl = document.createElement('div'); toastEl.className = 'ui-toast'; toastEl.setAttribute('role', 'status'); toastEl.setAttribute('aria-live', 'polite'); toastEl.setAttribute('popover', 'manual'); document.body.appendChild(toastEl) }
     toastEl.textContent = msg; pop(toastEl); toastEl.className = 'ui-toast ui-on' + (tone ? ' ui-' + tone : '');
@@ -193,6 +237,7 @@
   let undoEl, undoT, undoFn;
   function undoHide() { clearTimeout(undoT); undoFn = null; if (undoEl) undoEl.classList.remove('ui-on') }
   function undo(msg, fn, { ms = 6000 } = {}) {
+    haptic('warn');
     if (!undoEl) {
       undoEl = document.createElement('div'); undoEl.className = 'ui-toast ui-undo'; undoEl.setAttribute('role', 'status');
       undoEl.innerHTML = '<span></span><button type="button" class="ui-undo-b">Undo</button>'; document.body.appendChild(undoEl);
@@ -314,15 +359,38 @@
     const step = now => { const k = Math.min(1, Math.max(0, (now - t0) / D)), e = 1 - Math.pow(1 - k, 3); node.textContent = to.replace(re, fmt(start + (end - start) * e)); if (k < 1 && node.isConnected) requestAnimationFrame(step); else { node.textContent = to; node.classList.remove('ui-counting') } };
     requestAnimationFrame(step);
   }
+  /* charts stretch their viewBox to fit the card (preserveAspectRatio="none"), so a corner radius in chart units came
+     out squashed or lost: each bar's rx / ry are set for the size the chart is drawn at, so its corners are round,
+     up to 5 px (half the bar's width at most). Again when the window's width changes. (ARCHITECTURE.md 2ff) */
+  function roundBars(c) {
+    const vb = c.viewBox && c.viewBox.baseVal, bars = c.querySelectorAll('rect:not(.hit):not([fill=none])'); if (!vb || !vb.width || !bars.length) return;
+    const r = c.getBoundingClientRect(); if (!r.width || !r.height) return;
+    const sx = r.width / vb.width, sy = r.height / vb.height;
+    bars.forEach(b => {
+      const w = b.width.baseVal.value * sx, h = b.height.baseVal.value * sy, R = Math.max(0, Math.min(5, w / 2, h / 2));
+      const rx = (R / sx).toFixed(2), ry = (R / sy).toFixed(2);
+      b.setAttribute('rx', rx); b.setAttribute('ry', ry); b.style.rx = rx + 'px'; b.style.ry = ry + 'px';
+    });
+  }
+  let roundT = 0, roundW = innerWidth;
+  addEventListener('resize', () => { if (innerWidth === roundW) return; roundW = innerWidth; clearTimeout(roundT); roundT = setTimeout(() => document.querySelectorAll('svg.chart').forEach(roundBars), 150) });
+  // the fills under line charts fade to nothing, strongest at the line: one set of gradients for the page, coloured
+  // from the palette (ui.css), which the apps' area shapes use (.cg / .cr / .ca .ar)
+  function gradients() {
+    if (document.getElementById('ui-grads') || !document.body) return;
+    const g = (id, cls, flip) => `<linearGradient id="${id}" x1="0" y1="${flip ? 1 : 0}" x2="0" y2="${flip ? 0 : 1}"><stop offset="0" class="${cls}"/><stop offset="1" class="${cls} ui-g0"/></linearGradient>`;
+    document.body.insertAdjacentHTML('beforeend', `<svg id="ui-grads" class="ui-grads" width="0" height="0" aria-hidden="true" focusable="false"><defs>${g('ui-g-ok', 'ui-gs-ok')}${g('ui-g-bad', 'ui-gs-bad', 1)}${g('ui-g-acc', 'ui-gs-acc')}</defs></svg>`);
+  }
   function animate(root = document, { onDone } = {}) {
     const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, fresh = [];
+    gradients();
     root.querySelectorAll('[data-ring]').forEach(li => {
       const k = li.dataset.ring, rf = li.querySelector('.ui-rf'), to = rf.dataset.to, from = MEM.ring.get(k), wasDone = MEM.done.get(k), done = li.dataset.done === '1';
       MEM.ring.set(k, to); MEM.done.set(k, done);
       if (calm) { rf.setAttribute('stroke-dasharray', `${to} 100`); return }
       rf.setAttribute('stroke-dasharray', `${from ?? 0} 100`);
       requestAnimationFrame(() => requestAnimationFrame(() => rf.setAttribute('stroke-dasharray', `${to} 100`)));
-      if (done && wasDone === false) { li.classList.add('ui-pop'); fresh.push(li.dataset.label) }
+      if (done && wasDone === false) { li.classList.add('ui-pop'); fresh.push(li.dataset.label); haptic('success') }
     });
     // timeline entries that weren't there last render slide in with a glow (never on the first render)
     root.querySelectorAll('.ui-tl li, .tl li').forEach(li => {
@@ -335,6 +403,7 @@
     // and doing that per chart and per shape cost 100-240 ms (CPU 4x slower) of every app's first draw.
     const draw = [], vh = innerHeight, seen = el => { const r = el.getBoundingClientRect(); return r.bottom > 0 && r.top < vh };
     const chart = (c, k, show) => {
+      roundBars(c);
       const h = c.innerHTML, sig = h.length + ':' + h.slice(0, 160);
       if (MEM.chart.get(k) === sig) return; MEM.chart.set(k, sig); if (calm || !show) return;
       const lines = [...c.querySelectorAll('polyline, path')].filter(l => l.tagName.toLowerCase() === 'polyline' || l.getAttribute('fill') === 'none');
@@ -538,6 +607,7 @@
       if (!drag) return; const dy = e.touches[0].clientY - drag.y0;
       if (dy < 0 || drag.d.scrollTop > 0) { drag.d.style.transform = ''; return }
       drag.dy = dy; drag.d.style.transition = 'none'; drag.d.style.transform = `translateY(${dy * .85}px)`;
+      const past = dy > 140; if (past !== !!drag.past) { drag.past = past; haptic('select') }
     }, { passive: true });
     const back = d => { d.style.transition = 'transform .25s cubic-bezier(.2,.8,.2,1)'; d.style.transform = ''; setTimeout(() => { d.style.transition = '' }, 260) };
     // close as Escape would; false when the app keeps it open
@@ -1395,5 +1465,5 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      filters above the one card that says what to do. */
   function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
 
-  window.UI = { firstRun, gauge, planner, replan, planOf, planSig, hero, filter, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, version: '1.15.0' };
+  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, version: '1.15.0' };
 })();

@@ -186,6 +186,8 @@ async function main() {
       assert.deepEqual(cramped, [], `phone text and touch targets: ${url.slice(origin.length)}`);
     }
     await mobile.locator('#edit-focus').tap();
+    // the sheet rises from the screen's bottom edge (2ff): the swipe starts where its title comes to rest
+    await mobile.locator('#focus-dialog').evaluate(d => Promise.all(d.getAnimations().map(a => a.finished)));
     const box = await mobile.locator('#focus-dialog h2').boundingBox();
     const cdp = await phone.newCDPSession(mobile);
     const touch = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: box.x + 20, y }] });
@@ -207,6 +209,8 @@ async function main() {
       tab.on('dialog', d => d.accept());
       const cdp = await sw.newCDPSession(tab);
       const swipe = async sel => {
+        // a sheet rises from the screen's bottom edge (2ff): the swipe starts once it is at rest
+        await tab.evaluate(() => Promise.all(document.getAnimations().filter(a => isFinite(a.effect?.getComputedTiming().endTime)).map(a => a.finished.catch(() => {}))));
         const y0 = (await tab.locator(sel).first().boundingBox()).y + 18;
         await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 215, y: y0 }] });
         for (let i = 1; i <= 10; i++) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 215, y: y0 + i * 28 }] }); await tab.waitForTimeout(16); }

@@ -697,6 +697,36 @@ are tagged after they're made, on a seed of their own, so the trades and LEARN's
 trades (as the note says where it names one), Reversals the setup that loses, and the mistakes the year's shape
 says (the spring's rule breaks and trades past the third of the day, profits taken early from fear).
 
+**2ff. A premium pass over the whole suite.** A second review of every app on a phone, for what keeps it from feeling
+finished. The fixes are mostly in the shared files (ui.css, ui.js, sync.js), so every app gets them:
+- **Sync** (sync.js) is a sheet in the suite's language: a title and a status line with the cloud, filled fields, a
+  segmented choice between "First device" and "I have a sync code", capsule buttons, sentence case. On a phone it is a
+  bottom sheet. The header's mark is a cloud that says the state: a tick when synced, a pulse while syncing, a slash
+  offline, an exclamation mark on an error, plain when sync is off.
+- **Haptics** (`UI.haptic(kind)`): a tick when a choice changes (segments, chips, tabs, switches, pressed filter rows)
+  and on a main button; two for a delete (with Undo) and for a ring that closes; none on everyday buttons, so a tick
+  means something. Android uses `navigator.vibrate`. An iPhone's Safari has no vibration API, but iOS 18 ticks when a
+  switch control (`<input type=checkbox switch>`) flips, so a hidden one is flipped in the tap's own handler. A page no
+  one has touched yet doesn't vibrate (Chrome refuses it), and at most one tick every 60 ms counts.
+- **Sheets** rise from the screen's bottom edge as on iOS, and leave the same way when swiped down. The scrim fades in.
+- **Logs:** a row opens its entry on a tap. Each row ends in one chevron (`.ui-open`, carrying the app's own action),
+  and a tap anywhere else on the row is forwarded to it (ui.js). Edit and X are gone from the rows. Delete is a red row
+  at the end of the entry's sheet (`.ui-del`, the app's `fdel`), still at once and with Undo. NUTRITION keeps its ⓘ,
+  LEARN's Open became the chevron, and REWIRE's rows from other apps open that app.
+- **Charts:** bars have round corners at the size they are drawn (the charts stretch their viewBox, so ui.js sets
+  each bar's rx and ry for the drawn size), and the fill under a line fades to nothing below it (gradients drawn once
+  per page, coloured from the palette).
+- **The month bar and the pager:** the arrows are bare chevrons in the accent, the month a title, Today and Week text
+  buttons, so the bar fits one line on a 360 px phone (the arrows keep a 44 px tap area). The pagers' arrows gained the
+  names a screen reader reads.
+- **A row's "i"** is round, and a tap on it shows its title in a toast (a phone never shows a title) instead of
+  acting on the row it sits in.
+- **Figures** use tabular digits, so columns line up and a changing number doesn't shift.
+- And: JOURNAL's By setup and Mistakes rows are two lines (the name over its trade count, the net over its rates), so
+  nothing wraps on a phone; a long NUTRITION name ends in "…" beside its ring; a suggestion field gives Chrome's hidden
+  arrow no room of its own, so "LIVE-6513891" fits half a phone's width; and TRAINING's Base, REWIRE's Save & open and
+  LEARN's Start session lost their capitals (2l).
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the
