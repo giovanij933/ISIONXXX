@@ -96,6 +96,11 @@ filter, a setup and mistakes saved from the form (and taken off again), Export C
 them, and a restored file's tags kept as text, 40 characters and eight mistakes at most.
 And one filled button on each app's first screen with a year of sample data, REWIRE's habit rows with an Urge of
 their own only with two habits to break, a plain one that opens the form on its habit (2cc).
+And the premium pass (2ff): every log row with one chevron and no Edit or X, a tap on a row opening its entry (in
+JOURNAL, MIND, TRAINING, REWIRE, NUTRITION and LEARN), Delete in the entry and Undo bringing it back; haptics on
+Android (vibrate) and on an iPhone (the switch control's tick) for a main button and a choice but not an everyday
+button, two for a delete, none before the page is touched; a row's "i" saying its title in a toast without toggling
+its row; and on a 360 px phone the month bar on one line in September, and LIVE-6513891 whole in its field.
 
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
 Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its

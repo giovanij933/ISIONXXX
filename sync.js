@@ -308,41 +308,67 @@
 
   /* ---------- ui: a small badge, and a dialog ---------- */
   const css = document.createElement('style');
-  /* the sync status is one dot, top right: green synced · blue pulsing syncing · red error · hollow grey off or offline.
-     The button around it is a full-size tap target, and its label says the status in words. */
+  /* the sync status, top right, is a cloud: a tick in it once synced, ! in red on an error, a line through it offline,
+     breathing while it syncs, plain grey when sync is off. The button is a full-size tap target, and its label says the
+     status in words. The sheet takes the everyday sheets' look (ARCHITECTURE.md 2t, 2ff). */
   css.textContent = `#isx-sync{position:fixed;top:calc(8px + env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right));z-index:8;
-    width:36px;height:36px;display:grid;place-items:center;padding:0;margin:0;background:none;border:0;border-radius:50%;cursor:pointer;flex:none}
+    width:36px;height:36px;display:grid;place-items:center;padding:0;margin:0;background:none;border:0;border-radius:50%;cursor:pointer;flex:none;color:var(--text-muted)}
   #isx-sync.inl{position:static;margin:-4px -8px -4px 2px;order:9}header.top>.acts{margin-left:auto}
-  #isx-sync i{width:10px;height:10px;border-radius:50%;box-sizing:border-box;border:1.5px solid var(--secondary);background:none;transition:background-color .3s,border-color .3s}
-  #isx-sync:hover i{box-shadow:0 0 0 4px var(--accent-soft)}#isx-sync:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
-  #isx-sync.ok i{background:var(--success);border-color:var(--success)}
-  #isx-sync.busy i{background:var(--accent);border-color:var(--accent);animation:isx-pulse 1s ease-in-out infinite alternate}
-  #isx-sync.error i{background:var(--error);border-color:var(--error)}
-  @keyframes isx-pulse{from{opacity:1;transform:scale(1)}to{opacity:.35;transform:scale(.7)}}
-  @media(prefers-reduced-motion:reduce){#isx-sync.busy i{animation:none}}
-  /* phones: the app's buttons wrap to their own row, so the dot sits at the end of the name row (top right) */
+  #isx-sync svg,#isx-sd .st svg{width:22px;height:22px;display:block;overflow:visible;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+  #isx-sync svg :is(.k,.e,.x),#isx-sd .st svg :is(.k,.e,.x){display:none}
+  #isx-sync:is(.ok,.busy,.idle,.offline),#isx-sd .st:is(.ok,.busy,.idle,.offline){color:var(--text-secondary)}
+  :is(#isx-sync,#isx-sd .st).ok svg .k{display:inline;stroke:var(--success)}
+  :is(#isx-sync,#isx-sd .st).error{color:var(--error-text)}:is(#isx-sync,#isx-sd .st).error svg .e{display:inline}
+  :is(#isx-sync,#isx-sd .st).offline svg .x{display:inline}
+  :is(#isx-sync,#isx-sd .st).busy svg{color:var(--accent);animation:isx-pulse 1s ease-in-out infinite alternate}
+  #isx-sync:hover svg{opacity:.75}#isx-sync:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+  @keyframes isx-pulse{from{opacity:1}to{opacity:.35}}
+  @media(prefers-reduced-motion:reduce){:is(#isx-sync,#isx-sd .st).busy svg{animation:none}}
+  /* phones: the app's buttons wrap to their own row, so the cloud sits at the end of the name row (top right) */
   @media(max-width:640px){header.top:not(.th) #isx-sync.inl{order:0;margin-left:auto}}
-  #isx-sd{margin:auto;max-height:calc(100% - 24px);overflow:auto;background:var(--float-solid);color:var(--text-primary);border:1px solid var(--border-soft);padding:20px;width:min(520px,calc(100vw - 24px));font:13px/1.5 var(--ui-f);border-radius:0}
-  #isx-sd::backdrop{background:var(--scrim)}#isx-sd h3{margin:0 0 12px;font-size:13px;letter-spacing:.06em;color:var(--text-primary);font-weight:600}
-  #isx-sd p{margin:0 0 10px;color:var(--text-secondary)}#isx-sd b{color:var(--text-primary);font-weight:500}#isx-sd a{color:var(--accent-text)}
-  #isx-sd label{display:block;font-size:11px;letter-spacing:.05em;text-transform:uppercase;color:var(--text-secondary);margin:10px 0 4px}
-  #isx-sd input,#isx-sd textarea{width:100%;box-sizing:border-box;background:var(--raised);color:var(--text-primary);border:1px solid var(--border);padding:8px 10px;font:inherit;border-radius:0}
-  #isx-sd input:focus,#isx-sd textarea:focus{border-color:var(--accent);outline:0}
-  #isx-sd .row{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:14px}
-  #isx-sd button{background:var(--raised);color:var(--text-primary);border:1px solid var(--border);padding:7px 10px;font:12px var(--ui-f);letter-spacing:.03em;cursor:pointer;border-radius:0}
-  #isx-sd button:hover{border-color:var(--accent);color:var(--accent-text)}#isx-sd .pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
-  #isx-sd .tabs{display:flex;gap:6px;margin-bottom:6px}#isx-sd .tabs .on{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-  #isx-sd .err{color:var(--error-text)}#isx-sd .ok{color:var(--success-text)}
+  #isx-sd{--sd-fill:color-mix(in srgb,var(--text-muted) 13%,transparent);margin:auto;max-height:calc(100% - 24px);overflow:auto;background:var(--float-solid);color:var(--text-primary);
+    border:1px solid var(--border-soft);padding:26px 22px 20px;width:min(460px,calc(100vw - 24px));box-sizing:border-box;font:15px/1.5 var(--ui-f);border-radius:28px}
+  #isx-sd::backdrop{background:var(--scrim)}
+  #isx-sd h3{margin:0 0 8px;font-size:22px;font-weight:700;letter-spacing:-.02em;line-height:1.2;color:var(--text-primary)}
+  #isx-sd p{margin:0 0 12px;color:var(--text-secondary);font-size:14px}#isx-sd b{color:var(--text-primary);font-weight:600}#isx-sd a{color:var(--accent-text)}
+  #isx-sd .st{display:flex;align-items:center;gap:12px;margin:6px 0 14px;padding:14px 16px;border-radius:16px;background:var(--sd-fill)}
+  #isx-sd .st svg{width:28px;height:28px;flex:none}#isx-sd .st b{display:block;font-size:16px}#isx-sd .st small{display:block;font-size:13px;color:var(--text-secondary)}
+  #isx-sd label{display:block;font-size:13px;font-weight:500;color:var(--text-secondary);margin:14px 0 6px}#isx-sd label span{font-weight:400;color:var(--text-muted)}
+  #isx-sd small.hint{display:block;margin:6px 2px 0;font-size:12px;color:var(--text-muted)}
+  #isx-sd :is(input,textarea){display:block;width:100%;box-sizing:border-box;min-height:48px;background:var(--sd-fill);color:var(--text-primary);border:1px solid transparent;
+    padding:12px 14px;font:16px/1.4 var(--ui-f);border-radius:14px;margin:0}
+  #isx-sd textarea{font:13px/1.45 var(--ui-mono,ui-monospace,monospace);resize:none}
+  #isx-sd :is(input,textarea):focus{border-color:var(--accent);outline:0}
+  #isx-sd .seg{display:flex;gap:2px;padding:3px;border-radius:13px;background:var(--sd-fill);margin:14px 0 16px}
+  #isx-sd .seg button{flex:1 1 0;min-height:38px;border:0;border-radius:10px;background:none;color:var(--text-primary);font:500 14px var(--ui-f);cursor:pointer;padding:0 8px}
+  #isx-sd .seg button.on{background:var(--thumb);font-weight:600;box-shadow:0 1px 3px color-mix(in srgb,#000 14%,transparent),0 0 0 .5px color-mix(in srgb,#000 6%,transparent)}
+  #isx-sd .row{display:flex;gap:10px;margin-top:20px;flex-wrap:wrap}#isx-sd .row+.row{margin-top:10px}
+  #isx-sd .row button{flex:1 1 0;min-width:0;min-height:50px;border-radius:999px;border:0;background:var(--sd-fill);color:var(--text-primary);font:600 16px var(--ui-f);cursor:pointer;padding:0 16px}
+  #isx-sd .row.two button{min-height:46px;font-size:15px;font-weight:500}
+  #isx-sd .row .pri{background:var(--accent);color:var(--on-accent)}#isx-sd .row .pri:disabled{opacity:.6}
+  #isx-sd .row .ghost{flex:0 0 auto;background:none;color:var(--text-secondary);font-weight:500}
+  #isx-sd button.off{display:block;margin:12px auto 0;min-height:44px;padding:0 16px;border:0;background:none;color:var(--error-text);font:500 15px var(--ui-f);cursor:pointer;border-radius:999px}
+  #isx-sd .err{color:var(--error-text);margin:12px 0 0}#isx-sd .err:empty{display:none}
+  #isx-sd p.db{margin:18px 0 0;font-size:12px;color:var(--text-muted);text-align:center}
+  #isx-sd button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+  /* phones: it rises as a sheet from the bottom, like every other sheet, with the grabber */
+  @media(max-width:640px){html body #isx-sd[open]{margin:auto 0 0;width:100%;max-width:100%;max-height:calc(100dvh - 24px);border-radius:28px 28px 0 0;border-width:1px 0 0;
+      padding:30px 20px calc(20px + env(safe-area-inset-bottom));animation:isx-sheet .5s cubic-bezier(.32,.72,0,1) both}
+    html body #isx-sd[open]::before{content:'';position:absolute;top:9px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--border)}}
+  @keyframes isx-sheet{from{transform:translateY(100%)}}
+  @media(prefers-reduced-motion:reduce){html body #isx-sd[open]{animation:none}}
   #isx-full{position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:2147483647;background:var(--float-solid);border:1px solid var(--error-line);color:var(--text-primary);
-    padding:12px 40px 12px 14px;font:12px/1.5 var(--ui-f);box-shadow:var(--shadow-pop)}
+    padding:12px 40px 12px 14px;font:13px/1.5 var(--ui-f);box-shadow:var(--shadow-pop)}
   #isx-full b{color:var(--error-text);display:block;margin-bottom:2px}
   #isx-full button{position:absolute;top:6px;right:6px;width:32px;height:32px;background:none;border:0;color:var(--text-primary);font-size:14px;cursor:pointer}`;
   const badge = document.createElement('button');
   badge.id = 'isx-sync'; badge.type = 'button'; badge.setAttribute('aria-label', 'Sync settings');
   const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'now' : s < 3600 ? Math.round(s / 60) + 'm' : Math.round(s / 3600) + 'h' };
+  // the cloud: its outline, a tick (synced), ! (error) and a line through it (offline); the state's class shows one
+  const ICON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="c" d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/><path class="k" d="m9 14.25 2.1 2.1 3.9-4.1"/><path class="e" d="M12.5 10.5v3.25M12.5 16.4v.1"/><path class="x" d="m3 3 18 18"/></svg>';
   function paint() {
-    badge.className = (state === 'ok' ? 'ok' : state === 'busy' ? 'busy' : state === 'error' ? 'error' : '') + (badge.parentNode?.matches?.('header.top, .acts') ? ' inl' : '');
-    if (!badge.firstChild) badge.innerHTML = '<i aria-hidden="true"></i>';
+    badge.className = ({ ok: 'ok', busy: 'busy', error: 'error', offline: 'offline', idle: 'idle' }[state] || 'off') + (badge.parentNode?.matches?.('header.top, .acts') ? ' inl' : '');
+    if (!badge.firstChild) badge.innerHTML = ICON;
     const said = { off: 'Sync is off', busy: 'Syncing', ok: ago(last) === 'now' ? 'Synced just now' : 'Synced ' + ago(last) + ' ago', error: 'Sync error', offline: 'Offline, will sync when back online', idle: 'Sync' }[state] || 'Sync';
     badge.setAttribute('aria-label', said + (msg ? ': ' + msg : '') + '. Sync settings');
     badge.title = said + (msg ? ': ' + msg : '');
@@ -353,26 +379,32 @@
     if (!d) { d = document.createElement('dialog'); d.id = 'isx-sd'; document.body.appendChild(d) }
     const draw = (mode, note = '') => {
       if (cfg) {
-        d.innerHTML = `<h3>SYNC</h3><p>Status: <b class="${state === 'error' ? 'err' : 'ok'}">${state === 'error' ? esc(msg) : state === 'ok' ? (ago(last) === 'now' ? 'synced just now' : 'synced ' + ago(last) + ' ago') : esc(state)}</b></p>
+        const said = state === 'ok' ? (ago(last) === 'now' ? 'Synced just now' : 'Synced ' + ago(last) + ' ago') : state === 'error' ? 'Sync error' : state === 'busy' ? 'Syncing…'
+          : state === 'offline' ? 'Offline' : 'Connected';
+        d.innerHTML = `<h3>Sync</h3>
+          <div class="st ${({ ok: 'ok', busy: 'busy', error: 'error', offline: 'offline' })[state] || 'idle'}">${ICON}<div><b>${said}</b>${state === 'error' ? `<small>${esc(msg)}</small>` : state === 'offline' ? '<small>It will sync when you are back online.</small>' : ''}</div></div>
           <p>All ISIONXXX apps on this site share this setup. Your data is encrypted before it leaves this device.</p>
           <label for="isx-sd-out">Sync code for your other devices</label><textarea id="isx-sd-out" rows="3" readonly>${esc(code(cfg))}</textarea>
-          <p>Paste it on another device to connect it. Treat it like a password: it opens your data.</p>
-          <div class="row"><button type="button" data-x="off">DISCONNECT</button><button type="button" data-x="copy">COPY CODE</button><button type="button" data-x="now">SYNC NOW</button><button type="button" class="pri" data-x="close">DONE</button></div>`;
+          <small class="hint">Paste it on another device to connect it. Treat it like a password: it opens your data.</small>
+          <div class="row two"><button type="button" data-x="copy">Copy code</button><button type="button" data-x="now">Sync now</button></div>
+          <div class="row"><button type="button" class="pri" data-x="close" autofocus>Done</button></div>
+          <button type="button" class="off" data-x="off">Stop syncing on this device</button>`;
       } else {
-        d.innerHTML = `<h3>SYNC ACROSS DEVICES</h3>
-          <div class="tabs"><button type="button" data-m="new" class="${mode === 'new' ? 'on' : ''}">FIRST DEVICE</button><button type="button" data-m="code" class="${mode === 'code' ? 'on' : ''}">I HAVE A SYNC CODE</button></div>
+        d.innerHTML = `<h3>Sync across devices</h3>
+          <p>Keep every app the same on your phone and your computer. Your data is encrypted on this device before it leaves.</p>
+          <div class="seg" role="tablist" aria-label="How to connect"><button type="button" role="tab" aria-selected="${mode === 'new'}" data-m="new" class="${mode === 'new' ? 'on' : ''}">First device</button><button type="button" role="tab" aria-selected="${mode === 'code'}" data-m="code" class="${mode === 'code' ? 'on' : ''}">I have a sync code</button></div>
           ${mode === 'new' ? `<p>Your data goes to a private, encrypted gist on your GitHub. You need a GitHub token that can only touch gists:
             <a href="https://github.com/settings/tokens/new?scopes=gist&description=ISIONXXX%20sync" target="_blank" rel="noopener">create one here</a> (classic token, scope <b>gist</b>, no expiry or a long one).</p>
             <label for="isx-sd-token">GitHub token</label><input id="isx-sd-token" name="token" autocomplete="off" spellcheck="false" placeholder="ghp_…">
-            <label for="isx-sd-pass">Passphrase (encrypts your data; write it down)</label><input id="isx-sd-pass" name="pass" type="password" autocomplete="new-password">
-            <label for="isx-sd-gist">Existing gist id (optional, leave blank to create one)</label><input id="isx-sd-gist" name="gist" autocomplete="off" spellcheck="false">`
+            <label for="isx-sd-pass">Passphrase</label><input id="isx-sd-pass" name="pass" type="password" autocomplete="new-password"><small class="hint">It encrypts your data. Write it down.</small>
+            <label for="isx-sd-gist">Existing gist id <span>(optional)</span></label><input id="isx-sd-gist" name="gist" autocomplete="off" spellcheck="false"><small class="hint">Leave it blank to create one.</small>`
           : `<label for="isx-sd-code">Sync code from your other device</label><textarea id="isx-sd-code" name="code" rows="4" spellcheck="false"></textarea>`}
-          <p class="err">${esc(note)}</p>
-          <div class="row"><button type="button" data-x="close">CANCEL</button><button type="button" class="pri" data-x="go">CONNECT</button></div>`;
+          <p class="err" role="alert">${esc(note)}</p>
+          <div class="row"><button type="button" class="ghost" data-x="close">Cancel</button><button type="button" class="pri" data-x="go">Connect</button></div>`;
       }
       // where this device keeps the data (db.js): the browser's database, and whether the browser has promised to keep it
       if (window.ISXDB) {
-        const p = document.createElement('p'); p.className = 'db'; d.querySelector('h3').after(p);
+        const p = document.createElement('p'); p.className = 'db'; d.append(p);
         ISXDB.info().then(i => { p.textContent = i.on ? `On this device, all ISIONXXX data is saved in the browser's database (IndexedDB): ${kb(i.chars)}${i.persisted ? ', kept even when the device runs low on space' : ''}.` : 'On this device, ISIONXXX data is saved in local storage (this browser has no database for the site).' }).catch(() => p.remove());
       }
       d.querySelectorAll('[data-m]').forEach(b => b.onclick = () => draw(b.dataset.m));
@@ -380,7 +412,7 @@
         const x = b.dataset.x, v = n => (d.querySelector(`[name=${n}]`)?.value || '').trim();
         if (x === 'close') return d.close();
         if (x === 'now') { await sync(); return draw() }
-        if (x === 'copy') { try { await navigator.clipboard.writeText(code(cfg)); b.textContent = 'COPIED' } catch (e) { d.querySelector('textarea').select() } return }
+        if (x === 'copy') { try { await navigator.clipboard.writeText(code(cfg)); b.textContent = 'Copied' } catch (e) { d.querySelector('textarea').select() } return }
         if (x === 'off') {
           const msg = 'Your data stays here and in the gist.', go = ok => { if (ok) { disconnect(); draw('new') } };
           if (window.UI && UI.confirm) UI.confirm({ title: 'Stop syncing on this device?', body: msg, ok: 'Stop syncing', danger: true }).then(go);
@@ -392,7 +424,7 @@
           try { c = mode === 'code' ? uncode(v('code')) : { token: v('token'), pass: v('pass'), gist: v('gist') } } catch (e) { return draw(mode, 'That sync code is not valid') }
           if (!c.token || !c.pass) return draw(mode, 'Token and passphrase are both needed');
           if (c.pass.length < 8) return draw(mode, 'Use a passphrase of at least 8 characters');
-          b.textContent = 'CONNECTING…'; b.disabled = true;
+          b.textContent = 'Connecting…'; b.disabled = true;
           try { await connect(c); draw() } catch (e) { cfg = null; ls.removeItem(CFG); setState('off'); draw(mode, e.message || 'Could not connect') }
         }
       });

@@ -730,6 +730,98 @@ async function main() {
     assert.ok(!/NaN/.test(await card(p)), 'the week of sleep has no NaN: ' + await card(p));
   });
 
+  // ---------- the premium pass (ARCHITECTURE.md 2ff) ----------
+  const app = name => BASE.replace(/ISIONXXX\/$/, name + '/');
+  await check('Logs (2ff): one chevron a row and no Edit or X; a tap on a row opens its entry; Delete is in the entry, with Undo', async p => {
+    await p.clock.install({ time: new Date('2026-12-11T16:00:00') });
+    for (const [name, list] of [['JOURNAL', 'S.trades'], ['MEDITATE', 'S.log'], ['TRAINING', 'S.log'], ['rewire', 'S.log']]) {
+      await p.goto(app(name)); await p.waitForFunction(() => typeof sample === 'function');
+      await p.evaluate(() => { sample(); if (typeof render === 'function') render() }); await p.waitForSelector('table.ui-lg>tbody>tr .ui-open');
+      // the log: the table whose rows open (MEDITATE's sessions by practice is a table too, rows to read)
+      const rows = await p.evaluate(() => [...document.querySelectorAll('table.ui-lg:has(.ui-open)>tbody>tr')].map(tr => [tr.querySelectorAll('.ui-open').length, [...tr.querySelectorAll('button')].filter(b => /^(Edit|X)$/.test(b.textContent.trim())).length]));
+      assert.ok(rows.length > 3 && rows.every(([o, x]) => o === 1 && x === 0), `${name}: every row has one chevron and no Edit or X`);
+      const n0 = await p.evaluate(list + '.length');
+      // a tap on the row's own text, not on its chevron
+      const i = await p.evaluate(() => [...document.querySelectorAll('table.ui-lg:has(.ui-open)>tbody>tr')].findIndex(tr => tr.querySelector('button.ui-open')));
+      await p.locator('table.ui-lg:has(.ui-open)>tbody>tr').nth(i).locator('td.lm').tap();
+      await p.locator('#dlg[open] .ui-del').waitFor();
+      await p.locator('#dlg[open] .ui-del').click();
+      await p.locator('#dlg').waitFor({ state: 'hidden' });
+      assert.equal(await p.evaluate(list + '.length'), n0 - 1, `${name}: Delete in the entry deletes it`);
+      await p.locator('.ui-undo.ui-on .ui-undo-b').click();
+      assert.equal(await p.evaluate(list + '.length'), n0, `${name}: and Undo brings it back`);
+    }
+    // NUTRITION: the meal opens (its Delete was already there); LEARN: the lesson opens
+    await p.goto(app('nutrition')); await p.evaluate(() => doAct('demo')); await p.waitForSelector('table.ui-lg>tbody>tr .ui-open');
+    await p.locator('table.ui-lg>tbody>tr').first().locator('td.lm').tap();
+    await p.locator('#mbox [data-act=del]').waitFor();
+    await p.goto(app('data-analytics')); await p.waitForFunction(() => typeof sample === 'function');
+    await p.evaluate(() => { sample(); render() }); await p.waitForSelector('table.ui-lg>tbody>tr .ui-open');
+    const lesson = await p.locator('table.ui-lg>tbody>tr').first().locator('.ui-open').getAttribute('data-v');
+    await p.locator('table.ui-lg>tbody>tr').first().locator('td.lm').tap();
+    await p.waitForFunction(v => CUR === v, lesson);
+  });
+
+  await check('Haptics (2ff): a main button and a choice tick, an everyday button does not, a delete ticks twice, nothing before the first touch; an iPhone ticks by its switch', async p => {
+    const kit = '<div style="position:fixed;left:0;top:220px;z-index:99999;background:#fff"><button class="pri" id="h1">Save</button> <button id="h2">Export</button> <button id="h3" aria-pressed="false">Long</button></div>';
+    // Android: navigator.vibrate, recorded. The page's "touched yet" is the test's: Playwright's evaluate counts as a touch
+    await p.addInitScript(() => { window.__hap = []; navigator.vibrate = v => (window.__hap.push(JSON.stringify(v)), true);
+      window.__act = false; Object.defineProperty(Navigator.prototype, 'userActivation', { configurable: true, get: () => ({ hasBeenActive: window.__act, isActive: window.__act }) }) });
+    await p.goto(app('JOURNAL')); await p.waitForFunction(() => window.UI && UI.haptic);
+    await p.evaluate(() => UI.undo('Nothing', () => {}));
+    assert.deepEqual(await p.evaluate(() => __hap.splice(0)), [], 'nothing before the page is touched');
+    await p.evaluate(() => { window.__act = true });
+    await p.evaluate(k => document.body.insertAdjacentHTML('beforeend', k), kit);
+    const taps = [];
+    for (const id of ['h1', 'h2', 'h3']) { await p.click('#' + id); await p.waitForTimeout(90); taps.push(await p.evaluate(() => __hap.splice(0))); }
+    assert.deepEqual(taps, [['12'], [], ['8']], 'a main button, an everyday one, a choice');
+    await p.evaluate(() => UI.undo('Trade deleted', () => {}));
+    assert.deepEqual(await p.evaluate(() => __hap.splice(0)), ['[20,70,20]'], 'a delete');
+    // an iPhone: no vibration API; a hidden switch control flips, which iOS answers with a tick
+    const ctx = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
+      userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1' });
+    await ctx.route(/cdnjs|jsdelivr|youtube|ytimg|fonts\.g|gstatic/, r => r.abort());
+    const q = await ctx.newPage();
+    await q.addInitScript(() => { delete Navigator.prototype.vibrate; window.__sw = 0; const c = HTMLElement.prototype.click;
+      HTMLElement.prototype.click = function () { if (this.tagName === 'LABEL' && this.querySelector('input[switch]')) window.__sw++; return c.call(this) } });
+    await q.goto(app('JOURNAL')); await q.waitForFunction(() => window.UI && UI.haptic);
+    await q.evaluate(k => document.body.insertAdjacentHTML('beforeend', k), kit);
+    const ticks = [];
+    for (const id of ['h1', 'h2', 'h3']) { await q.click('#' + id); await q.waitForTimeout(90); ticks.push(await q.evaluate(() => { const n = __sw; __sw = 0; return n })); }
+    await q.evaluate(() => UI.undo('Trade deleted', () => {})); await q.waitForTimeout(250);
+    ticks.push(await q.evaluate(() => __sw));
+    assert.equal(await q.evaluate(() => document.head.querySelectorAll('input[switch]').length), 0, 'the switch is gone again');
+    await ctx.close();
+    assert.deepEqual(ticks, [1, 0, 1, 2], 'iPhone: a main button, an everyday one, a choice, a delete (two ticks)');
+  });
+
+  await check("A row's i (2ff): a tap says what it means in a toast, and leaves its row alone", async p => {
+    await p.goto(app('data-analytics')); await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render() });
+    const pick = p.locator('.pick:has(i.q[title])').first(); await pick.waitFor();
+    const q = pick.locator('i.q'); await q.scrollIntoViewIfNeeded();
+    const [title, before] = [await q.getAttribute('title'), await pick.getAttribute('aria-pressed')];
+    await q.tap(); await p.waitForTimeout(300);
+    assert.ok((await p.locator('.ui-toast:not(.ui-undo)').textContent()).includes(title), 'the toast says what its title says');
+    assert.equal(await p.locator('.pick:has(i.q[title])').first().getAttribute('aria-pressed'), before, 'the row is not toggled');
+  });
+
+  await check('The month bar (2ff): on a 360 px phone the arrows, the month, Today and Week sit on one line, September too; a long account number fits its field', async p => {
+    await p.setViewportSize({ width: 360, height: 780 });
+    await p.clock.install({ time: new Date('2026-12-11T16:00:00') });
+    for (const name of ['JOURNAL', 'nutrition']) {
+      await p.goto(app(name));
+      if (name === 'nutrition') await p.evaluate(() => doAct('demo')); else { await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => sample()) }
+      const bar = p.locator('.calf>div:has(>[aria-label="Previous month"])').first(); await bar.waitFor();
+      for (let i = 0; i < 3; i++) await p.locator('.calf [aria-label="Previous month"]').first().click();
+      const r = await bar.evaluate(d => ({ m: d.querySelector('b').textContent, mid: [...d.children].map(e => { const b = e.getBoundingClientRect(); return Math.round(b.top + b.height / 2) }) }));
+      assert.match(r.m, /^September/, name);
+      assert.ok(Math.max(...r.mid) - Math.min(...r.mid) <= 2, `${name}: one line (${r.mid})`);
+    }
+    await p.goto(app('JOURNAL')); await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => sample());
+    await p.evaluate(() => tradeForm(S.trades.find(t => t.account === 'LIVE-6513891'))); await p.locator('#tf [name=account]').waitFor();
+    assert.ok(await p.locator('#tf [name=account]').evaluate(i => i.value === 'LIVE-6513891' && i.scrollWidth <= i.clientWidth), 'LIVE-6513891 shows whole');
+  });
+
   await browser.close(); server.close();
   if (errs.length) { failed++; console.log('FAIL browser JavaScript errors\n  ' + errs.slice(0, 5).join('\n  ')); } else { passed++; console.log('PASS no browser JavaScript errors'); }
   console.log(failed ? `\nFAIL: ${failed} sleep check${failed === 1 ? '' : 's'} failed` : `\nPASS: ${passed} sleep checks`);

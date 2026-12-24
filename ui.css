@@ -262,11 +262,11 @@ dialog.ui-cf{color:var(--ui-tx);font-family:var(--ui-f);border:1px solid var(--u
 .ui-ghost-bd{position:fixed;inset:0;background:var(--scrim);z-index:2147483645;pointer-events:none;animation:ui-out .26s ease forwards}
 /* the exit copy outranks the dialogs' own entrance rules, and its insides don't replay their fade-in */
 .ui-ghost.ui-ghost-box{animation:ui-box-out .22s cubic-bezier(.4,0,1,1) forwards!important}
-.ui-ghost.ui-ghost-sheet{animation:ui-sheet-out .3s cubic-bezier(.4,0,1,1) forwards!important}
+.ui-ghost.ui-ghost-sheet{animation:ui-sheet-out .32s cubic-bezier(.4,0,.9,.6) forwards!important}
 .ui-ghost *{animation:none!important;transition:none!important}
 @keyframes ui-out{to{opacity:0}}
 @keyframes ui-box-out{to{opacity:0;transform:translateY(14px) scale(.98)}}
-@keyframes ui-sheet-out{to{opacity:0;transform:translateY(40%)}}
+@keyframes ui-sheet-out{to{transform:translateY(100%)}}
 .ui-tl li.ui-new{animation:ui-new 1.6s var(--ui-ease)}
 .ui-tl li.ui-new i,.tl li.ui-new i{animation:ui-dot 1.6s ease}
 @keyframes ui-new{from{opacity:0;transform:translateX(-10px);background:var(--accent-soft)}30%{opacity:1;transform:none;background:var(--accent-soft)}to{background:transparent}}
@@ -443,7 +443,11 @@ html body select:not([multiple]):not([size]){-webkit-appearance:none;appearance:
 /* a text field with suggestions (input list=…) gets the same chevron; Chrome's own ▼ stays clickable over it, unseen */
 html body input[list]{padding-right:32px;background-repeat:no-repeat;background-position:right 12px center;background-size:10px 6px;
   background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%2386868B' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
-html body input[list]::-webkit-calendar-picker-indicator{opacity:0;cursor:pointer}
+/* Chrome's ▼ lies over the drawn chevron instead of taking its own room from the text, so "LIVE-6513891" fits a
+   half-width field on a phone (2ff) */
+html body input[list]{position:relative}
+@media (max-width:380px){html body input[list]{padding-right:24px;background-position:right 9px center}}
+html body input[list]::-webkit-calendar-picker-indicator{opacity:0;cursor:pointer;position:absolute;top:0;right:0;bottom:0;width:36px;height:auto;margin:0;padding:0}
 html body select:not([multiple]):not([size]):focus{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%230071E3' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E")}
 /* the field being typed in keeps its accent edge (the rule above outranks the apps' own :focus colours) */
 html body :is(select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea):focus{border-color:var(--accent)}
@@ -460,23 +464,24 @@ html body :is(button.pri,.btn.go,.ui-btn.ui-primary){box-shadow:none}
 html body :is(dialog,.modal>.box,#isx-sd,.ui-lf-pop){border-radius:28px;background:var(--glass-sheen),var(--glass-sheet);-webkit-backdrop-filter:var(--glass-sheet-filter);backdrop-filter:var(--glass-sheet-filter);
   border-color:var(--glass-edge);box-shadow:var(--shadow-float)}
 html body .ui-lf-pop{border-radius:20px;box-shadow:var(--shadow-pop)}
+html body dialog[open]::backdrop{animation:ui-fade .35s ease both}
 html body dialog::backdrop{background:var(--scrim);-webkit-backdrop-filter:blur(8px) saturate(120%);backdrop-filter:blur(8px) saturate(120%)}
 html body .modal{background:var(--scrim);-webkit-backdrop-filter:blur(8px) saturate(120%);backdrop-filter:blur(8px) saturate(120%)}
 html body :is(.ui-toast,.toast,#toast,#isx-full){border-radius:18px;background:var(--glass-sheen),var(--glass-clear);-webkit-backdrop-filter:var(--glass-clear-filter);backdrop-filter:var(--glass-clear-filter);border-color:var(--glass-edge);box-shadow:var(--shadow-pop)}
 /* phones: dialogs rise as a sheet from the bottom, with a grabber */
 @media (max-width:640px){
   html body dialog[open]:not(#isx-sd){margin:auto 0 0;width:100%;max-width:100%;max-height:calc(100dvh - 24px);border-radius:22px 22px 0 0;border-width:1px 0 0;padding-top:26px;
-    padding-bottom:calc(20px + env(safe-area-inset-bottom));animation:g-sheet .45s var(--g-spring) both}
+    padding-bottom:calc(20px + env(safe-area-inset-bottom));animation:g-sheet .5s var(--g-spring) both}
   /* a full-screen sheet's action bar is pinned to the bottom and pads for the home indicator itself: without this the
      sheet's own padding left a strip of scrolling content showing under the buttons */
   html body dialog.ss[open]:not(#isx-sd){padding-bottom:0}
   html body dialog[open]:not(#isx-sd)::before{content:'';position:absolute;top:9px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--border)}
-  html body .modal>.box{border-radius:22px 22px 0 0;align-self:flex-end;animation:g-sheet .45s var(--g-spring) both}
+  html body .modal>.box{border-radius:22px 22px 0 0;align-self:flex-end;animation:g-sheet .5s var(--g-spring) both}
   html body .modal>.box{position:relative;padding-top:26px;border-width:1px 0 0;max-height:calc(100dvh - 24px);overflow:auto}
   html body .modal>.box::before{content:'';position:absolute;top:9px;left:50%;width:38px;height:5px;margin-left:-19px;border-radius:3px;background:var(--border)}
   html body .modal{align-items:flex-end;padding:0}
 }
-@keyframes g-sheet{from{transform:translateY(40px);opacity:0}}
+@keyframes g-sheet{from{transform:translateY(100%)}}   /* a sheet rises from the screen's bottom edge, as on iOS (2ff) */
 /* first paint: cards rise into place, one after another (once, not on every redraw) */
 html.g-boot body :is(.card,.ui-card,.ui-hero){animation:g-in .6s var(--g-spring) both}
 /* (the delays name the cards too, so taking g-boot off restyles the cards, not every element on the page) */
@@ -939,3 +944,57 @@ html.ui-hero-cta body header.top .acts>:is(.pri,.go){opacity:0;max-width:0;paddi
     background:color-mix(in srgb,var(--float-solid) 94%,transparent);-webkit-backdrop-filter:var(--glass-sheet-filter);backdrop-filter:var(--glass-sheet-filter);
     box-shadow:0 -1px 0 color-mix(in srgb,var(--text-muted) 16%,transparent)}
 }
+
+/* ---------- premium, round two (ARCHITECTURE.md 2ff) ----------
+   A log row opens its entry on a tap: one chevron at its end (.ui-open, a button or a link) in place of Edit and X, and
+   the whole row answers (ui.js forwards a tap on it to the chevron). Delete is in the entry's own sheet (.ui-del),
+   still at once and with Undo. */
+html body table.ui-lg>tbody>tr:has(.ui-open){cursor:pointer;-webkit-tap-highlight-color:transparent}
+html body table.ui-lg>tbody>tr:has(.ui-open)>td{transition:background-color .2s}
+@media (hover:hover){html body table.ui-lg>tbody>tr:has(.ui-open):hover>td{background-color:color-mix(in srgb,var(--text-muted) 7%,transparent)}}
+html body table.ui-lg>tbody>tr:has(.ui-open):active>td{background-color:color-mix(in srgb,var(--text-muted) 13%,transparent);transition:none}
+@media (max-width:640px){html body table.ui-lg>tbody>tr:has(.ui-open){border-radius:14px}
+  html body table.ui-lg>tbody>tr:has(.ui-open):active{background-color:color-mix(in srgb,var(--text-muted) 13%,transparent)}
+  html body table.ui-lg>tbody>tr:has(.ui-open):active>td{background-color:transparent}}
+html body :is(button,a).ui-open{display:inline-grid;place-items:center;width:30px;height:30px;min-height:0;min-width:0;padding:0;margin:0 -8px 0 0;border:0;border-radius:50%;
+  background:none;color:var(--text-muted);vertical-align:middle;flex:none;box-shadow:none;text-decoration:none}
+html body :is(button,a).ui-open::before{content:'';width:8px;height:8px;box-sizing:border-box;border:solid currentColor;border-width:2px 2px 0 0;border-radius:1px;transform:translateX(-2px) rotate(45deg)}
+@media (hover:hover){html body :is(button,a).ui-open:hover{background:none;color:var(--text-secondary)}}
+html body :is(button,a).ui-open:focus-visible{outline:2px solid var(--accent);outline-offset:0}
+html body table.ui-lg td.la{white-space:nowrap}
+/* Delete, in an entry's sheet: a full-width row in red, after the fields and before the buttons, as in iOS */
+html body button.ui-del{display:block;width:100%;min-height:48px;margin:16px 0 0;padding:0 16px;border:0;border-radius:14px;background:var(--sh-fill,var(--fill));
+  color:var(--error-text);font:500 16px var(--ui-f);letter-spacing:0;text-align:center;cursor:pointer}
+@media (hover:hover){html body button.ui-del:hover:not(:disabled){background:color-mix(in srgb,var(--error) 12%,transparent);color:var(--error-text)}}
+/* charts: the fill under a line fades to nothing, strongest at the line (ui.js draws the gradients once per page) */
+.ui-grads{position:absolute;width:0;height:0;overflow:hidden}
+.ui-gs-ok{stop-color:var(--success);stop-opacity:.3}.ui-gs-bad{stop-color:var(--error);stop-opacity:.3}.ui-gs-acc{stop-color:var(--accent);stop-opacity:.28}
+.ui-grads .ui-g0{stop-opacity:0}
+html body svg.chart.cg .ar{fill:url(#ui-g-ok) var(--success-soft)}html body svg.chart.cr .ar{fill:url(#ui-g-bad) var(--error-soft)}html body svg.chart.ca .ar{fill:url(#ui-g-acc) var(--accent-soft)}
+/* a row's small "i": a round mark, not a box (a tap shows what its title says: ui.js) */
+html body i.q{width:17px;height:17px;box-sizing:border-box;border:1.5px solid color-mix(in srgb,var(--text-muted) 55%,transparent);border-radius:50%;
+  display:inline-grid;place-items:center;font:700 10px/1 var(--ui-f);font-style:normal;color:var(--text-muted);cursor:help;flex:none}
+@media (hover:hover){html body i.q:hover{border-color:var(--text-secondary);color:var(--text-secondary)}}
+/* figures line up, and don't shuffle as they change: tabular digits wherever a number is a figure */
+html body :is(.card,.ui-card,.ui-hero,dialog,.modal>.box,.ui-run,.ui-toast) :is(b,strong,td,.big,.ui-stat,output,time,text){font-variant-numeric:tabular-nums}
+/* the month bar and a log's pager: the arrows are bare chevrons in the accent, as iOS draws them, the month is a title,
+   and Today and Week are plain text buttons, so the month bar fits on one line on a phone, 360 px ones included.
+   An arrow is drawn 36 px wide; its ::after takes the tap area to 44 px (2b), over the month's own space */
+html body :is(.calf,.rvh) button:is([aria-label^="Previous"],[aria-label^="Next"]){position:relative;width:36px;min-width:36px;height:40px;min-height:40px;padding:0;
+  border:0;border-radius:50%;background:none;color:var(--accent-text);font-size:0;flex:none;box-shadow:none}
+html body :is(.calf,.rvh) button:is([aria-label^="Previous"],[aria-label^="Next"])::after{content:'';position:absolute;inset:0 -4px}
+html body :is(.calf,.rvh) button:is([aria-label^="Previous"],[aria-label^="Next"])::before{content:'';position:absolute;left:50%;top:50%;width:10px;height:10px;
+  box-sizing:border-box;border:solid currentColor;border-width:0 0 2.5px 2.5px;border-radius:1px;transform:translate(-30%,-50%) rotate(45deg)}
+html body :is(.calf,.rvh) button[aria-label^="Next"]::before{transform:translate(-70%,-50%) rotate(-135deg)}
+@media (hover:hover){html body :is(.calf,.rvh) button:is([aria-label^="Previous"],[aria-label^="Next"]):hover:not(:disabled){background:var(--fill)}}
+html body :is(.calf,.rvh) button:is([aria-label^="Previous"],[aria-label^="Next"]):disabled{opacity:.3;background:none}
+@media (pointer:coarse){html body :is(.calf,.rvh) button:is([aria-label^="Previous"],[aria-label^="Next"]){height:44px;min-height:44px;min-width:36px}}
+html body .calf>div:has(>[aria-label="Previous month"]){display:flex;align-items:center;flex:1 1 100%;gap:0;flex-wrap:nowrap}
+html body .calf>div>[aria-label="Previous month"]{margin-left:-10px}
+html body .calf>div:has(>[aria-label="Previous month"])>b{font-size:16px;font-weight:600;white-space:nowrap;letter-spacing:-.01em;padding:0 1px}
+html body .calf>div:has(>[aria-label="Previous month"])>button:not([aria-label]){border:0;background:none;color:var(--accent-text);font-weight:600;font-size:15px;
+  padding-left:7px;padding-right:7px;min-width:44px;border-radius:999px;box-shadow:none;white-space:nowrap}
+html body .calf>div:has(>[aria-label="Previous month"])>button:not([aria-label]):first-of-type{margin-left:auto}
+html body .calf>div:has(>[aria-label="Previous month"])>button:not([aria-label]):last-child{margin-right:-7px}
+@media (hover:hover){html body .calf>div:has(>[aria-label="Previous month"])>button:not([aria-label]):hover:not(:disabled){background:var(--fill);color:var(--accent-text)}}
+@media (max-width:380px){html body .calf>div:has(>[aria-label="Previous month"])>b{font-size:15px}}
