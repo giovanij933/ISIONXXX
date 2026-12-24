@@ -413,8 +413,8 @@ async function main() {
     // REWIRE's sample, and the newest entry an urge beaten with a swap and a note
     await rf.evaluate(() => { sample(); S.log.push({ id: 'lg1', at: Date.now() - 6e4, t: 'resist', b: S.bad[0].id, int: 4, trig: 'Stress', mins: 5, g: 'Study session', note: 'Took a walk to the library instead.' }); save(); render() });
     const logRow = () => rf.evaluate(() => { const c = [...document.querySelectorAll('.card')].find(c => c.querySelector('.h')?.textContent === 'Log'), t = c.querySelector('table');
-      const vis = x => getComputedStyle(x).display !== 'none', L = x => Math.round(x.getBoundingClientRect().left);
-      return { th: [...t.tHead.rows[0].cells].filter(vis).map(L), td: [...t.tBodies[0].rows[0].cells].filter(vis).map(L), lp: t.tBodies[0].rows[0].querySelector('.lp').innerText.replace(/\s+/g, ' ') } });
+      const vis = x => getComputedStyle(x).display !== 'none', L = x => Math.round(x.getBoundingClientRect().left), r = t.querySelector(':scope>tbody>tr:not(.ui-dh)');   // the first entry, under its day's header (2gg)
+      return { th: [...t.tHead.rows[0].cells].filter(vis).map(L), td: [...r.cells].filter(vis).map(L), lp: r.querySelector('.lp').innerText.replace(/\s+/g, ' ') } });
     await p.setViewportSize({ width: 1280, height: 900 }); await rf.evaluate(() => render()); await p.waitForTimeout(300);
     const w = await logRow();
     assert.deepEqual(w.td, w.th, 'each cell starts where its heading does');
@@ -738,12 +738,12 @@ async function main() {
       await p.goto(app(name)); await p.waitForFunction(() => typeof sample === 'function');
       await p.evaluate(() => { sample(); if (typeof render === 'function') render() }); await p.waitForSelector('table.ui-lg>tbody>tr .ui-open');
       // the log: the table whose rows open (MEDITATE's sessions by practice is a table too, rows to read)
-      const rows = await p.evaluate(() => [...document.querySelectorAll('table.ui-lg:has(.ui-open)>tbody>tr')].map(tr => [tr.querySelectorAll('.ui-open').length, [...tr.querySelectorAll('button')].filter(b => /^(Edit|X)$/.test(b.textContent.trim())).length]));
+      const rows = await p.evaluate(() => [...document.querySelectorAll('table.ui-lg:has(.ui-open)>tbody>tr:not(.ui-dh)')].map(tr => [tr.querySelectorAll('.ui-open').length, [...tr.querySelectorAll('button')].filter(b => /^(Edit|X)$/.test(b.textContent.trim())).length]));
       assert.ok(rows.length > 3 && rows.every(([o, x]) => o === 1 && x === 0), `${name}: every row has one chevron and no Edit or X`);
       const n0 = await p.evaluate(list + '.length');
       // a tap on the row's own text, not on its chevron
-      const i = await p.evaluate(() => [...document.querySelectorAll('table.ui-lg:has(.ui-open)>tbody>tr')].findIndex(tr => tr.querySelector('button.ui-open')));
-      await p.locator('table.ui-lg:has(.ui-open)>tbody>tr').nth(i).locator('td.lm').tap();
+      const i = await p.evaluate(() => [...document.querySelectorAll('table.ui-lg:has(.ui-open)>tbody>tr:not(.ui-dh)')].findIndex(tr => tr.querySelector('button.ui-open')));
+      await p.locator('table.ui-lg:has(.ui-open)>tbody>tr:not(.ui-dh)').nth(i).locator('td.lm').tap();
       await p.locator('#dlg[open] .ui-del').waitFor();
       await p.locator('#dlg[open] .ui-del').click();
       await p.locator('#dlg').waitFor({ state: 'hidden' });
@@ -753,13 +753,69 @@ async function main() {
     }
     // NUTRITION: the meal opens (its Delete was already there); LEARN: the lesson opens
     await p.goto(app('nutrition')); await p.evaluate(() => doAct('demo')); await p.waitForSelector('table.ui-lg>tbody>tr .ui-open');
-    await p.locator('table.ui-lg>tbody>tr').first().locator('td.lm').tap();
+    await p.locator('table.ui-lg>tbody>tr:not(.ui-dh)').first().locator('td.lm').tap();
     await p.locator('#mbox [data-act=del]').waitFor();
     await p.goto(app('data-analytics')); await p.waitForFunction(() => typeof sample === 'function');
     await p.evaluate(() => { sample(); render() }); await p.waitForSelector('table.ui-lg>tbody>tr .ui-open');
-    const lesson = await p.locator('table.ui-lg>tbody>tr').first().locator('.ui-open').getAttribute('data-v');
-    await p.locator('table.ui-lg>tbody>tr').first().locator('td.lm').tap();
+    const lesson = await p.locator('table.ui-lg>tbody>tr:not(.ui-dh)').first().locator('.ui-open').getAttribute('data-v');
+    await p.locator('table.ui-lg>tbody>tr:not(.ui-dh)').first().locator('td.lm').tap();
     await p.waitForFunction(v => CUR === v, lesson);
+  });
+
+  await check('Logs (2gg): newest first under a header for each day with its totals, the time alone on each row, "Show 20 more" (focus to the first new row), no days when sorted by another column, a summary line that wraps only between its parts', async p => {
+    await p.clock.install({ time: new Date('2026-12-11T16:00:00') });
+    await p.setViewportSize({ width: 360, height: 780 });
+    // the log sits low on the page and its card can be drawn again just after sample() (UI.paint puts off-screen cards
+    // in later; JOURNAL draws once more when the trades' thumbnails have loaded): scroll to Show more, and wait until it
+    // has stayed the same button for 600 ms, then read the log and press it
+    const still = () => p.waitForFunction(() => new Promise(res => {
+      const b = document.querySelector('button.ui-showmore'); if (!b) return res(false);
+      b.scrollIntoView({ block: 'center' });
+      setTimeout(() => res(b.isConnected && b === document.querySelector('button.ui-showmore')), 600);
+    }), null, { timeout: 15000 });
+    const log = () => p.evaluate(() => {
+      const t = [...document.querySelectorAll('table.ui-lg:has(.ui-open)')].at(-1), B = [...t.tBodies], dh = B.map(b => b.rows[0]).filter(r => r.classList.contains('ui-dh'));
+      const rows = [...t.querySelectorAll(':scope>tbody>tr:not(.ui-dh)')], lh = parseFloat(getComputedStyle(rows[0].querySelector('td.lp')).lineHeight) || 18;
+      // a part (UI.segs) is one line unless it is wider than the line itself
+      const broken = rows.flatMap(r => [...r.querySelectorAll('td.lp .ui-part')]).filter(x => x.offsetHeight > lh * 1.5 && x.scrollWidth < x.closest('td').clientWidth - 2).map(x => x.textContent);
+      return { bodies: B.length, heads: dh.map(r => r.textContent.trim().replace(/\s+/g, ' ')), rows: rows.length, lp: rows.map(r => r.querySelector('td.lp')?.textContent.trim()), broken,
+        foot: t.closest('.tw').nextElementSibling.textContent.trim().replace(/\s+/g, ' ') };
+    });
+    // JOURNAL first, on its own sample (the other apps' samples write trades too): a day's total is all of its trades in
+    // the view, the ones still behind Show more too; sorted by P&L there are no days
+    await p.goto(app('JOURNAL')); await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render() });
+    await p.waitForSelector('tr.ui-dh'); await still();
+    const [head, want] = await p.evaluate(() => { const h = document.querySelector('tr.ui-dh'), V = view(), d = new Date(Math.max(...V.map(t => t.close))).toDateString();
+      const T = V.filter(t => new Date(t.close).toDateString() === d); return [h.textContent, usd(r2(T.reduce((s, t) => s + t.pnl, 0)), 1) + ' · ' + T.length + ' trade' + (T.length === 1 ? '' : 's')] });
+    assert.ok(head.includes(want), `the first day's header adds up all its trades: ${head} / ${want}`);
+    await p.locator('.ui-lf', { hasText: 'P&L' }).click(); await p.locator('.ui-lf-pop [data-s="-1"]').click(); await p.locator('.ui-lf-pop [data-x=done]').click();
+    const S2 = await log();
+    assert.equal(S2.heads.length, 0, 'sorted by P&L: no days');
+    assert.ok(S2.lp.every(x => /^[A-Z][a-z]{2} \d{1,2}, \d{1,2}:\d{2} [AP]M/.test(x)), `and each row gives its full date: ${S2.lp[0]}`);
+    await p.locator('.ui-lf-clear').click(); await p.waitForSelector('tr.ui-dh');
+    for (const name of ['JOURNAL', 'MEDITATE', 'TRAINING', 'rewire', 'nutrition', 'data-analytics']) {
+      await p.goto(app(name));
+      if (name === 'nutrition') await p.evaluate(() => doAct('demo'));
+      else { await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render() }) }
+      await p.waitForSelector('table.ui-lg>tbody>tr .ui-open'); await still();
+      const L = await log();
+      assert.equal(L.heads.length, L.bodies, `${name}: every day of the log starts with its header`);
+      assert.ok(L.heads.every(h => /^(Today|Yesterday|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}(, \d{4})?)/.test(h)), `${name}: days read Today, Yesterday, Mon, Dec 7: ${L.heads.slice(0, 3)}`);
+      assert.equal(L.rows, 20, `${name}: 20 rows to start`);
+      assert.ok(L.lp.every(x => /^\d{1,2}:\d{2} [AP]M/.test(x)), `${name}: under a day, a row gives its time alone: ${L.lp[0]}`);
+      assert.match(L.foot, /^Show 20 more\s*20 of \d+/, `${name}: Show 20 more, and how many show`);
+      assert.deepEqual(L.broken, [], `${name}: no part of a summary line breaks in two`);
+      // a keyboard press on Show more: 20 more rows, and focus on the first of them
+      const more = p.locator('button.ui-showmore'); await more.focus();
+      assert.ok(await more.evaluate(b => b === document.activeElement), `${name}: Show more takes focus`);
+      await p.keyboard.press('Enter');
+      await p.waitForFunction(() => document.querySelectorAll('table.ui-lg:has(.ui-open) tbody>tr:not(.ui-dh)').length >= 40, null, { timeout: 10000 })
+        .catch(() => { throw new Error(`${name}: Enter on Show more did not add 20 rows`) });
+      await p.waitForFunction(() => document.activeElement?.classList.contains('ui-open'), null, { timeout: 10000 })
+        .catch(async () => { throw new Error(`${name}: focus did not move to a row; it is on ${await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))}`) });
+      const f = await p.evaluate(() => { const rows = [...[...document.querySelectorAll('table.ui-lg:has(.ui-open)')].at(-1).querySelectorAll(':scope>tbody>tr:not(.ui-dh)')]; return rows.indexOf(document.activeElement.closest('tr')) });
+      assert.equal(f, 20, `${name}: focus moves to the first row Show more added`);
+    }
   });
 
   await check('Haptics (2ff): a main button and a choice tick, an everyday button does not, a delete ticks twice, nothing before the first touch; an iPhone ticks by its switch', async p => {

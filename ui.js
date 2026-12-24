@@ -706,8 +706,67 @@
         return `<button type="button" class="ui-lf${on || s ? ' ui-on' : ''}" data-lf="${esc(key)}" data-i="${i}" aria-haspopup="dialog" aria-expanded="${!!lfAt && lfAt.key === key && lfAt.i === i}" aria-label="${esc(c.label)}: sort and filter${state ? ' (' + state + ')' : ''}">${esc(c.label)}<i aria-hidden="true">${s ? (s > 0 ? '▲' : '▼') : on ? '◆' : '▾'}</i></button>`;
       },
       clear() { return f.s || cols.some((c, i) => c && lfOn(f, i)) ? `<button type="button" class="ui-lf-clear" data-lf-clear="${esc(key)}">Clear filters</button>` : '' },
+      // the rows as a timeline: a header for each day, then "Show more" (below)
+      list(rows, o) { return lfList(f, rows, o, this.clear()) },
     };
   }
+
+  /* ---------- a log as a timeline: a header for each day, then "Show more" ----------
+     const L = F.list(rows, { at, row, day, cols, shown, step, more })   rows as F.apply gave them. Logs came in pages
+     of 20 ("Page 1 of 84"); now the newest come first, under a header for each day with that day's totals, and
+     "Show 20 more" adds the next ones below: going down the log goes back in time, as in any feed.
+       at(r)      the row's time (ms)
+       row(r, d)  the row's <tr>; d is true under a day header, so the row can give its time alone (UI.tm: "2:45 PM")
+       day(rs)    the totals on the right of a day's header (HTML), from all of that day's rows in this view, the
+                  ones still behind "Show more" too
+       cols       the table's column count        shown, step   how many rows show now, and how many more a tap adds
+       more       the attributes "Show more" carries, for the app's own click handler (data-a="pn")
+     L.body  the <tbody>s: one a day, headed "Today", "Yesterday", "Mon, Dec 14" (with the year when it isn't this
+             one). Sorted by any column but time, the log has no days: one <tbody>, each row with its full date.
+             '' when there are no rows.
+     L.foot  "Show 20 more" while rows wait, how many show, and Clear filters while a filter or sort is on.
+     UI.segs(parts) is the summary line phones show under a row (.lp): its parts (HTML; empty ones dropped) joined by
+     " · ", wrapping only between parts, so "48 g fat" or "mood 5.5 → 7" never breaks in two.  */
+  const tmF = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }), tm = ms => tmF.format(ms);
+  const dayOf = ms => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() };
+  function dayName(ms) {
+    const back = Math.round((dayOf(Date.now()) - ms) / 864e5), d = new Date(ms);
+    return back === 0 ? 'Today' : back === 1 ? 'Yesterday' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+  }
+  function lfList(f, rows, o, clear) {
+    const c = f.s && f.cols[f.s.i], days = !c || c.type === 'time', n = rows.length, step = o.step || 20;
+    // unsorted, a log runs newest first by the time it shows (one it can't read last), so each day's rows sit together
+    if (!f.s) rows = rows.map((r, i) => { const t = o.at(r); return [isFinite(t) ? t : -Infinity, i, r] }).sort((a, b) => b[0] - a[0] || a[1] - b[1]).map(x => x[2]);
+    const k = Math.min(n, Math.max(step, o.shown || 0)), top = rows.slice(0, k);
+    let body = '';
+    if (!days) body = k ? `<tbody>${top.map(r => o.row(r, false)).join('')}</tbody>` : '';
+    else {
+      // a row whose time can't be read goes under "No date" (and each pass takes at least one row, so it always ends)
+      const dk = r => { const d = dayOf(o.at(r)); return isFinite(d) ? d : null }, all = new Map();
+      for (const r of rows) { const d = dk(r); let a = all.get(d); if (!a) all.set(d, a = []); a.push(r) }
+      for (let i = 0; i < k;) {
+        const d = dk(top[i]), part = [];
+        do part.push(o.row(top[i++], true)); while (i < k && dk(top[i]) === d);
+        body += `<tbody><tr class="ui-dh"><th colspan="${o.cols}" scope="rowgroup"><div class="ui-dh-in"><span>${d == null ? 'No date' : esc(dayName(d))}</span>${o.day ? `<span class="ui-dh-t">${o.day(all.get(d))}</span>` : ''}</div></th></tr>${part.join('')}</tbody>`;
+      }
+    }
+    const left = n - k;
+    return { body, foot: `<div class="ui-lmore">${left > 0 ? `<button type="button" class="ui-showmore" ${o.more || ''}>Show ${Math.min(step, left)} more</button>` : ''}<span class="dim">${left > 0 ? `${k} of ${n}` : `${n} record${n === 1 ? '' : 's'}`}${clear}</span></div>` };
+  }
+  const segs = parts => { const p = parts.filter(x => x || x === 0); return p.map((x, i) => `<span class="ui-part">${x}${i < p.length - 1 ? ' ·' : ''}</span>`).join(' ') };
+  // "Show more" redraws the log's card, and the button goes with it: focus moves to the first row it added (where the
+  // button was) instead of dropping to the top of the page
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('.ui-showmore'), t = b && b.closest('.ui-lmore')?.previousElementSibling?.querySelector('table.ui-lg');
+    const i = t ? [...document.querySelectorAll('table.ui-lg')].indexOf(t) : -1; if (i < 0) return;
+    const n = t.querySelectorAll(':scope>tbody>tr:not(.ui-dh)').length;
+    requestAnimationFrame(() => {
+      const a = document.activeElement; if (a && a !== document.body && !a.classList.contains('ui-showmore')) return;   // (an app that puts focus back on the button it redrew, puts it on the new "Show more")
+      const t2 = document.querySelectorAll('table.ui-lg')[i], r = t2 && t2.querySelectorAll(':scope>tbody>tr:not(.ui-dh)')[n];
+      const to = r && r.querySelector('.ui-open') || t2 && t2.closest('.tw')?.parentElement?.querySelector('.ui-showmore');
+      if (to) to.focus({ preventScroll: true });
+    });
+  }, true);
   function lfClose(focus) {
     if (!lfPop) return; const at = lfAt; lfPop.remove(); lfPop = lfAt = null;
     const b = at && document.querySelector(`.ui-lf[data-lf="${CSS.escape(at.key)}"][data-i="${at.i}"]`);
@@ -1465,5 +1524,5 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      filters above the one card that says what to do. */
   function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
 
-  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, version: '1.15.0' };
+  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, version: '1.16.0' };
 })();
