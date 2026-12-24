@@ -1161,16 +1161,18 @@
   }, true);
   document.addEventListener('pointerup', e => { if (rd && e.pointerId === rd.id) rdEnd(true) }, true);
   document.addEventListener('pointercancel', e => { if (rd && e.pointerId === rd.id) rdEnd() }, true);
-  document.addEventListener('touchmove', e => { if ((rd && rd.on || sw && sw.on || lg && lg.on) && e.cancelable) e.preventDefault() }, { passive: false });
-  document.addEventListener('contextmenu', e => { if (rd || sw && sw.on || lg && lg.on) e.preventDefault() }, true);
+  document.addEventListener('touchmove', e => { if ((rd && rd.on || sw && sw.on || lg && lg.on || cmPress && cmPress.held) && e.cancelable) e.preventDefault() }, { passive: false });
+  document.addEventListener('contextmenu', e => { if (rd || sw && sw.on || lg && lg.on || cmPress) e.preventDefault() }, true);
   // the tap a slide or a swipe ends in (if the browser makes one) is dropped: it read or turned the page, not chose.
   // Only that one: a click on a chart (a calendar) with no touch since, within half a second. Any chart or calendar:
   // the app may have drawn it again in between, and the browser's click lands on the new one
   const eats = (t, e, sel) => t && Date.now() - t < 500 && e.target.closest?.(sel);
   addEventListener('click', e => {
-    const act = e.target.closest?.('.ui-lg-act');   // an open log row's Delete (below): it deletes, and opens nothing
-    if (act) { e.preventDefault(); e.stopImmediatePropagation(); if (lgOpen && lgOpen.act === act) lgGo(lgOpen); return }
-    if (eats(rdEat, e, 'svg.chart,svg.radar')) rdEat = null; else if (eats(swEat, e, '.cal')) swEat = null; else if (eats(lgEat, e, 'table.ui-lg') && !e.target.closest('.ui-lgdel')) lgEat = null; else return;   // (the row's delete, run by the swipe itself, isn't dropped)
+    const act = e.target.closest?.('.ui-lg-act');   // an open log row's Delete or Log again (below): it runs, and opens nothing
+    if (act) { e.preventDefault(); e.stopImmediatePropagation(); if (lgOpen && lgOpen.act === act) lgGo(lgOpen); else if (lgOpen && lgOpen.lead === act) lgAgain(lgOpen); return }
+    if (eats(rdEat, e, 'svg.chart,svg.radar')) rdEat = null; else if (eats(swEat, e, '.cal')) swEat = null; else if (eats(lgEat, e, 'table.ui-lg') && !e.target.closest('.ui-lgdel,.ui-lgagain')) lgEat = null;   // (the row's own buttons, run by the swipe itself, aren't dropped)
+    else if (cmEat && Date.now() - cmEat < 400 && !cmRun && !e.target.closest?.('.ui-cm-pop')) cmEat = 0;   // a row's menu: the lift that opened it, or the touch that closed it
+    else return;
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
 
@@ -1236,31 +1238,42 @@
      a scroll, or a touch anywhere else closes it (a tap on another row only closes it); the tap a swipe ends in is
      dropped, so a swipe never opens the row, and a tap still does. The page still scrolls up and down from a row
      (touch-action: pan-y). Wider screens, where the log is a table scrolled sideways, and a mouse keep the editor's
-     Delete only; so do rows another app owns (they have no .ui-lgdel). */
+     Delete only; so do rows another app owns (they have no .ui-lgdel).
+     A row the app can log again (2jj: a hidden .ui-lgagain, data-a="again": a new entry for now, filled in from this
+     one, in the app's own form) swipes to the right as well, over "Log again" on its left, in the app's colour: let go
+     past half of it and the row stays open, it there to tap; past half the row it runs at once. Either way the row
+     slides back and the form opens, to change and save (or cancel: a swipe never adds an entry by itself). */
   const LG_W = 88, LG_PHONE = matchMedia('(max-width: 640px)'), LG_EASE = 'cubic-bezier(.2,.8,.2,1)';
   let lg = null, lgOpen = null, lgEat = null;
   // an attribute put back as it was (set, then taken off when it wasn't there: Chromium keeps an empty style="" if not)
   const lgPut = (e, a, v) => { e.setAttribute(a, v ?? ''); if (v == null) e.removeAttribute(a) };
-  // ready a row to slide: Delete behind it (a cell of its own, out of the row's flow), the row clipping what slides off
+  const lgSvg = d => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const LG_DEL = lgSvg('M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3'), LG_AGAIN = lgSvg('M4 12a8 8 0 1 0 2.6-5.9L4 8.5M4 3.5v5h5');
+  const lgCell = (tr, cls, ico, label) => { const td = document.createElement('td'); td.className = cls; td.setAttribute('aria-hidden', 'true'); td.innerHTML = `<span>${ico}<b>${label}</b></span>`; tr.append(td); return td };
+  // ready a row to slide: what it can do behind it (Delete on the right, Log again on the left: each a cell of its own,
+  // out of the row's flow), the row clipping what slides off
   function lgPrep(tr) {
-    const act = document.createElement('td'), cells = [...tr.cells];
-    act.className = 'ui-lg-act'; act.setAttribute('aria-hidden', 'true');
-    act.innerHTML = '<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Delete</b></span>';
-    tr.append(act); tr.classList.add('ui-lg-sw');
+    const cells = [...tr.cells];
+    const act = tr.querySelector('.ui-lgdel') ? lgCell(tr, 'ui-lg-act', LG_DEL, 'Delete') : null;
+    const lead = tr.querySelector('.ui-lgagain') ? lgCell(tr, 'ui-lg-act ui-lg-lead', LG_AGAIN, 'Log again') : null;
+    tr.classList.add('ui-lg-sw');
     const w = tr.offsetWidth;
-    return { tr, act, cells, st: cells.map(td => td.getAttribute('style')), w, full: Math.max(LG_W * 1.6, w * .55), x: 0, go: false, drag: false, tm: 0 };
+    return { tr, act, lead, cells, st: cells.map(td => td.getAttribute('style')), w, full: Math.max(LG_W * 1.6, w * .55), x: 0, go: false, drag: false, tm: 0 };
   }
-  // the row at x (≤ 0): its cells slid that far, Delete as wide as the room they leave; ms, how long it takes to get there
+  // the row at x (< 0 to the left, over Delete; > 0 to the right, over Log again): its cells slid that far, the action
+  // as wide as the room they leave; ms, how long it takes to get there
   function lgSet(o, x, ms = 0) {
     if (ms && matchMedia('(prefers-reduced-motion: reduce)').matches) ms = 0;
     o.x = x; const tr = ms ? `transform ${ms}ms ${LG_EASE}` : 'none';
     o.cells.forEach(td => { td.style.transition = tr; td.style.transform = x ? `translateX(${x.toFixed(1)}px)` : '' });
-    o.act.style.transition = ms ? `width ${ms}ms ${LG_EASE}` : 'none'; o.act.style.width = Math.max(0, -x).toFixed(1) + 'px';
-    const go = -x > o.full; if (go !== o.go) { o.go = go; o.act.classList.toggle('ui-lg-go', go); if (o.drag) haptic('select') }
+    for (const [a, wd] of [[o.act, -x], [o.lead, x]]) if (a) { a.style.transition = ms ? `width ${ms}ms ${LG_EASE}` : 'none'; a.style.width = Math.max(0, wd).toFixed(1) + 'px' }
+    const gd = -x > o.full, ga = x > o.full;
+    o.act?.classList.toggle('ui-lg-go', gd); o.lead?.classList.toggle('ui-lg-go', ga);
+    if (gd || ga) { if (!o.go && o.drag) haptic('select'); o.go = true } else { if (o.go && o.drag) haptic('select'); o.go = false }
   }
   function lgDone(o) {
     clearTimeout(o.tm); if (lgOpen === o) lgOpen = null;
-    o.act.remove(); o.tr.classList.remove('ui-lg-sw'); o.cells.forEach((td, i) => lgPut(td, 'style', o.st[i]));
+    o.act?.remove(); o.lead?.remove(); o.tr.classList.remove('ui-lg-sw'); o.cells.forEach((td, i) => lgPut(td, 'style', o.st[i]));
   }
   function lgClose(o) {
     if (lgOpen === o) lgOpen = null; clearTimeout(o.tm);
@@ -1273,13 +1286,19 @@
     haptic('tap'); lgSet(o, -o.w - 12, 220);
     o.tm = setTimeout(() => { const d = o.tr.isConnected && o.tr.querySelector('.ui-lgdel'); if (d) d.click(); lgDone(o) }, 220);
   }
+  // log again: the row slides back, then the app's own "Log again" runs (its form opens, filled in from this entry)
+  function lgAgain(o) {
+    if (lgOpen === o) lgOpen = null; clearTimeout(o.tm);
+    haptic('tap'); lgSet(o, 0, 220);
+    o.tm = setTimeout(() => { const a = o.tr.isConnected && o.tr.querySelector('.ui-lgagain'); lgDone(o); if (a) a.click() }, 220);
+  }
   document.addEventListener('pointerdown', e => {
     const t = e.target, open = lgOpen; lg = null; lgEat = null;
-    if (open && open.act.contains(t)) return;   // Delete itself: its click deletes
+    if (open && (open.act?.contains(t) || open.lead?.contains(t))) return;   // the action itself: its click runs it
     // a touch elsewhere closes the open row; one on another row only closes it (its tap is dropped)
     if (open && !open.tr.contains(t)) { lgClose(open); if (t.closest?.('table.ui-lg')) lgEat = Date.now() }
     if (e.pointerType === 'mouse' || !e.isPrimary || !LG_PHONE.matches) return;
-    const tr = t.closest?.('table.ui-lg>tbody>tr'); if (!tr || !tr.querySelector('.ui-lgdel') || t.closest('input,select,textarea,[contenteditable]')) return;
+    const tr = t.closest?.('table.ui-lg>tbody>tr'); if (!tr || !tr.querySelector('.ui-lgdel,.ui-lgagain') || t.closest('input,select,textarea,[contenteditable]')) return;
     const box = tr.closest('.tw') || tr.closest('table').parentElement; if (box.scrollWidth > box.clientWidth + 1) return;   // a table scrolled sideways: its own
     lg = { tr, o: open && open.tr === tr ? open : null, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: 0, on: false, v: 0, lx: e.clientX, lt: e.timeStamp };
   }, true);
@@ -1289,25 +1308,163 @@
     if (!s.on) {
       if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { lg = null; return }   // up or down: the page scrolls (and closes an open row)
       if (Math.abs(dx) <= 10 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
-      if (!s.o && dx > 0) { lg = null; return }   // to the right on a closed row: nothing there
+      if (!s.o && !s.tr.querySelector(dx > 0 ? '.ui-lgagain' : '.ui-lgdel')) { lg = null; return }   // nothing on that side
       s.o = s.o || lgPrep(s.tr); s.on = s.o.drag = true; s.base = s.o.x; clearTimeout(s.o.tm); if (lgOpen === s.o) lgOpen = null;
     }
     if (e.timeStamp > s.lt) { s.v = (e.clientX - s.lx) / (e.timeStamp - s.lt); s.lx = e.clientX; s.lt = e.timeStamp }
-    lgSet(s.o, Math.max(-s.o.w, Math.min(0, s.base + dx)));
+    lgSet(s.o, Math.max(s.o.act ? -s.o.w : 0, Math.min(s.o.lead ? s.o.w : 0, s.base + dx)));
   }, true);
   function lgEnd(e, up) {
     const s = lg; if (!s || e.pointerId !== s.id) return; lg = null;
     if (!s.on) { if (s.o) { lgClose(s.o); lgEat = Date.now() } return }   // a tap on the open row closes it, and doesn't open it
-    const o = s.o, x = -o.x; o.drag = false; lgEat = Date.now();
+    const o = s.o, d = o.x < 0 ? -1 : 1, x = Math.abs(o.x), v = s.v * d; o.drag = false; lgEat = Date.now();
     if (!up) return lgClose(o);
-    if (x > o.full) return lgGo(o);
-    // open: past half of Delete, or a flick to the left; a flick to the right closes it
-    if (s.v > .3 || x < LG_W / 2 && !(s.v < -.3 && x > 24)) return lgClose(o);
-    lgSet(o, -LG_W, 240); lgOpen = o;
+    if (x > o.full) return d < 0 ? lgGo(o) : lgAgain(o);
+    // open: past half of the action, or a flick its way; a flick back closes it
+    if (v < -.3 || x < LG_W / 2 && !(v > .3 && x > 24)) return lgClose(o);
+    lgSet(o, d * LG_W, 240); lgOpen = o;
   }
   document.addEventListener('pointerup', e => lgEnd(e, true), true);
   document.addEventListener('pointercancel', e => lgEnd(e, false), true);
   addEventListener('scroll', () => { if (lgOpen && !(lg && lg.on)) lgClose(lgOpen) }, { capture: true, passive: true });
+
+  /* ---------- a log row's menu (ARCHITECTURE.md 2jj) ----------
+     Hold a finger still on a log row, right-click it, or press the menu key (or Shift+F10) on it, and a small menu opens
+     by it: Edit, Log again, Delete, the row's own (its .ui-open, .ui-lgagain and .ui-lgdel, each only if it has one),
+     so a phone needn't open an entry to act on it and a mouse needn't swipe. Only a row the app can delete or log again
+     has one (another app's rows, and LEARN's, don't). A finger held for CM_HOLD opens it below the row (above, if
+     there's no room), the row lit and shrunk a touch while held; still down, the finger can slide to an item and lift
+     there to pick it, or lift anywhere and tap one. A click there runs the row's own button, as the swipe does; a touch
+     elsewhere, a scroll that moves the row, or Escape closes it, and the touch that opened or closed it is no tap. The page holds still while
+     a held finger is down, and the browser's own menu, and its text callout, keep away from these rows on a touch
+     screen; with a mouse, selected text in a row still gets the browser's menu, to copy it. */
+  const CM_HOLD = 450, CM_EDIT = lgSvg('M4 20h4L18.5 9.5a2.1 2.1 0 0 0-3-3L5 17v3zM13.5 6.5l3 3');
+  const CM_ITEMS = [['.ui-open', 'Edit', CM_EDIT], ['.ui-lgagain', 'Log again', LG_AGAIN], ['.ui-lgdel', 'Delete', LG_DEL]];
+  let cm = null, cmPress = null, cmEat = 0, cmRun = false, cmKey = 0;
+  const cmRow = t => { const tr = t?.closest?.('table.ui-lg>tbody>tr'); return tr && tr.querySelector('.ui-lgdel,.ui-lgagain') ? tr : null };
+  function cmClose(refocus) {
+    const c = cm; if (!c) return; cm = null;
+    try { c.pop.hidePopover?.() } catch (e) {} c.pop.remove(); c.tr.classList.remove('ui-cm-row');
+    if (refocus && c.back?.isConnected) c.back.focus({ preventScroll: true });
+  }
+  // at: where it came from (how: touch | mouse | key) and, for a finger or a mouse, the point
+  function cmOpen(tr, at) {
+    cmClose(); if (lgOpen) lgClose(lgOpen);
+    const pop = document.createElement('div'); pop.className = 'ui-cm-pop'; pop.setAttribute('role', 'menu'); pop.setAttribute('aria-label', 'Entry');
+    for (const [sel, label, ico] of CM_ITEMS) {
+      if (!tr.querySelector(sel)) continue;
+      if (sel === '.ui-lgdel' && pop.childElementCount) { const hr = document.createElement('div'); hr.className = 'ui-cm-sep'; hr.setAttribute('role', 'separator'); pop.append(hr) }
+      const b = document.createElement('button'); b.type = 'button'; b.className = 'ui-cm-it' + (sel === '.ui-lgdel' ? ' ui-cm-del' : '');
+      b.setAttribute('role', 'menuitem'); b.innerHTML = `<span>${label}</span>${ico}`; b.onclick = () => cmPick(sel); pop.append(b);
+    }
+    if ('popover' in HTMLElement.prototype) pop.popover = 'manual';   // top layer: above the header, the tab bar, a dialog
+    (tr.closest('dialog[open]') || document.body).append(pop); try { pop.showPopover?.() } catch (e) {}
+    const g = 8, vw = innerWidth, vh = innerHeight, w = pop.offsetWidth, h = pop.offsetHeight, r = tr.getBoundingClientRect();
+    let x, y, ox = 0, oy = 0;
+    if (at.how === 'mouse') {   // at the pointer, as a computer's menus open (flipped at an edge)
+      x = at.x + w > vw - g ? at.x - w : at.x; y = at.y + h > vh - g ? at.y - h : at.y; ox = x < at.x ? w : 0; oy = y < at.y ? h : 0;
+    } else {   // by the row, never under the finger: below it, or above, or over its foot
+      y = r.bottom + g + h <= vh - g ? r.bottom + g : r.top - g - h >= g ? r.top - g - h : vh - g - h; oy = y < r.top ? h : 0;
+      x = at.how === 'touch' ? at.x - w / 2 : r.left + 12;
+    }
+    x = Math.max(g, Math.min(x, vw - w - g)); y = Math.max(g, Math.min(y, vh - h - g));
+    if (at.how !== 'mouse') ox = Math.max(0, Math.min(w, (at.how === 'touch' ? at.x : r.left + 12) - x));
+    Object.assign(pop.style, { left: x + 'px', top: y + 'px', transformOrigin: `${ox.toFixed(0)}px ${oy.toFixed(0)}px` });
+    tr.classList.add('ui-cm-row'); if (at.how === 'touch') haptic('tap');
+    cm = { pop, tr, top: r.top, back: document.activeElement };
+    // focus: on the menu for a finger or a mouse (no item lit before it's chosen; the arrows start from there), on
+    // its first item for the key
+    pop.tabIndex = -1; (at.how === 'key' ? pop.querySelector('[role=menuitem]') : pop)?.focus({ preventScroll: true });
+  }
+  // run the row's own button (found again if the log was drawn again meanwhile)
+  function cmPick(sel) {
+    const c = cm; if (!c) return; cmClose();
+    let b = c.tr.querySelector(sel);
+    if (b && !c.tr.isConnected) { const k = b.dataset.v ?? b.dataset.id; b = [...document.querySelectorAll('table.ui-lg ' + sel)].find(x => (x.dataset.v ?? x.dataset.id) === k) }
+    if (!b) return;
+    cmRun = true; try { b.click() } finally { cmRun = false }
+  }
+  const cmStop = s => { clearTimeout(s.tm); clearTimeout(s.t2); s.tr.classList.remove('ui-cm-hold'); if (cmPress === s) cmPress = null };
+  // (on window: before the row swipe's own, which closes an open row first)
+  addEventListener('pointerdown', e => {
+    const t = e.target;
+    if (cm && !cm.pop.contains(t)) { cmClose(); if (e.button === 0) cmEat = Date.now(); return }   // a touch elsewhere only closes it
+    if (cmPress) cmStop(cmPress);
+    if (cm || e.pointerType === 'mouse' || !e.isPrimary || lgOpen) return;   // (a touch while a row is open only closes that)
+    const tr = cmRow(t); if (!tr || t.closest('input,select,textarea,[contenteditable],a[href]')) return;
+    const s = cmPress = { tr, id: e.pointerId, x: e.clientX, y: e.clientY, held: false, hot: null };
+    s.tm = setTimeout(() => tr.classList.add('ui-cm-hold'), 150);   // (not at once: most touches are taps or scrolls)
+    s.t2 = setTimeout(() => { lg = null; tr.classList.remove('ui-cm-hold'); s.held = true; cmOpen(tr, { how: 'touch', x: s.x, y: s.y }) }, CM_HOLD);
+  }, true);
+  document.addEventListener('pointermove', e => {
+    const s = cmPress; if (!s || e.pointerId !== s.id) return;
+    if (!s.held) { if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8) cmStop(s); return }   // a swipe or a scroll, not a hold
+    const it = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.ui-cm-pop [role=menuitem]') || null;
+    if (it !== s.hot) { s.hot?.classList.remove('ui-cm-hot'); it?.classList.add('ui-cm-hot'); s.hot = it; if (it) haptic('select') }
+  }, true);
+  const cmUp = (e, up) => {
+    const s = cmPress; if (!s || e.pointerId !== s.id) return;
+    cmStop(s); if (!s.held) return;
+    cmEat = Date.now();   // the lift isn't a tap on the row
+    const it = s.hot; it?.classList.remove('ui-cm-hot'); if (up && it && cm?.pop.contains(it)) it.click();
+  };
+  document.addEventListener('pointerup', e => cmUp(e, true), true);
+  document.addEventListener('pointercancel', e => cmUp(e, false), true);
+  document.addEventListener('contextmenu', e => {
+    if (cmPress) return;   // a held finger: its menu is the hold's
+    const tr = cmRow(e.target); if (!tr || e.target.closest('input,select,textarea,[contenteditable],a[href]')) return;
+    const sel = getSelection(); if (sel && !sel.isCollapsed && tr.contains(sel.anchorNode)) return;   // text to copy: the browser's own menu
+    e.preventDefault(); if (Date.now() - cmKey < 600) return;   // (the menu key's: already open)
+    cmOpen(tr, { how: 'mouse', x: e.clientX, y: e.clientY });
+  });
+  document.addEventListener('keydown', e => {
+    if (cm) {
+      if (e.key === 'Escape' || e.key === 'Tab') { e.preventDefault(); e.stopPropagation(); return cmClose(true) }
+      const its = [...cm.pop.querySelectorAll('[role=menuitem]')], i = its.indexOf(document.activeElement);
+      const go = j => { e.preventDefault(); its[(j + its.length) % its.length]?.focus() };
+      if (e.key === 'ArrowDown') go(i + 1); else if (e.key === 'ArrowUp') go(i < 0 ? -1 : i - 1);
+      else if (e.key === 'Home') go(0); else if (e.key === 'End') go(-1);
+      return;
+    }
+    if (e.key !== 'ContextMenu' && !(e.shiftKey && e.key === 'F10')) return;
+    const tr = cmRow(document.activeElement); if (!tr) return;
+    e.preventDefault(); cmKey = Date.now(); cmOpen(tr, { how: 'key' });
+  }, true);
+  // a scroll that moves the row closes it; not one that doesn't (the browser holding the page still while a card above
+  // is drawn, its scroll anchoring)
+  addEventListener('scroll', () => { if (cm && !(cmPress && cmPress.held) && Math.abs(cm.tr.getBoundingClientRect().top - cm.top) > 2) cmClose() }, { capture: true, passive: true });
+  addEventListener('resize', () => cmClose());
+
+  /* ---------- numbers typed on a phone (ARCHITECTURE.md 2jj) ----------
+     Every number field opens a phone's number pad: inputmode="numeric" on a whole-number field (type=number: the
+     pad, digits only; no field here goes below 0, and the pad has no minus), inputmode="decimal" on the rest. A
+     decimal field is a text field, not type=number, because its pad types the phone's own decimal mark, a comma in
+     much of the world, and a number field can't take a comma: it reads "7,5" as nothing, or as 75 (MEDITATE's minutes
+     and TRAINING's load already were text fields for this). Here a comma typed in one becomes a point as it's typed, so
+     the app reads "7.5"; and one with a min, a max or a step (every field that was type=number) is checked as a number
+     field would be (a number, in range, on its step), the message showing on Save the browser's own way. A field with
+     none of them keeps its own reading (MEDITATE's minutes also take 12:30). */
+  const DEC = 'input[inputmode=decimal]:not([type=number])';
+  function decCheck(el) {
+    if (!['min', 'max', 'step'].some(a => el.hasAttribute(a))) return;
+    const s = el.value.trim(), lo = parseFloat(el.getAttribute('min')), hi = parseFloat(el.getAttribute('max')), st = parseFloat(el.getAttribute('step'));
+    let m = '';
+    if (s) {
+      const v = /^-?(\d+\.?\d*|\.\d+)$/.test(s) ? +s : NaN, k = isFinite(st) && st > 0 ? (v - (isFinite(lo) ? lo : 0)) / st : 0;
+      if (isNaN(v)) m = 'Enter a number, like 1.5';
+      else if (v < lo || v > hi) m = isFinite(lo) && isFinite(hi) ? `Enter a number from ${lo} to ${hi}` : v < lo ? `Enter ${lo} or more` : `Enter ${hi} or less`;
+      else if (Math.abs(k - Math.round(k)) > 1e-7) { const b = isFinite(lo) ? lo : 0, f = n => +(b + n * st).toFixed(6); m = `Enter a number in steps of ${st}, like ${f(Math.floor(k))} or ${f(Math.ceil(k))}` }
+    }
+    el.setCustomValidity(m);
+  }
+  document.addEventListener('input', e => {
+    const el = e.target; if (!el.matches?.(DEC)) return;
+    if (el.value.includes(',')) { const a = el.selectionStart, b = el.selectionEnd; el.value = el.value.replace(/,/g, '.'); try { el.setSelectionRange(a, b) } catch (x) {} }
+    decCheck(el);
+  }, true);   // before the app's own listeners: they read the point
+  // checked again before a form is sent (the app may have filled a field in itself) and as one is left
+  document.addEventListener('click', e => { const f = e.target.closest?.('button:not([type=button]):not([type=reset]),input[type=submit]')?.form; if (f) f.querySelectorAll(DEC).forEach(decCheck) }, true);
+  document.addEventListener('focusout', e => { if (e.target.matches?.(DEC)) decCheck(e.target) }, true);
 
   /* ---------- plans: what each app would start next, for TODAY's plan card ----------
      An app registers a builder once its data is loaded: UI.planner(app, srcKeys, build). build() returns the rows to
@@ -1850,5 +2007,5 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      filters above the one card that says what to do. */
   function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
 
-  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, version: '1.19.0' };
+  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, version: '1.20.0' };
 })();

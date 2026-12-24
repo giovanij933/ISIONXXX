@@ -280,10 +280,38 @@ t('chart: the card\'s headline takes the reading (what over the value, its sign\
   pe(P[0],'pointerup',b.left+250,y);tap(P[2]);
   return ok1&&ok2&&ok3&&card.innerHTML===was});
 // a log row swiped to delete (2ii) runs the app's delete through a hidden button in the row; the editor's Delete is another
-t('log rows: the delete a swipe runs (.ui-lgdel) is never shown, even if an app styles its buttons; the editor\'s Delete (.ui-del) still is',()=>{
-  const s=html(`<style>.acts button{display:inline-flex}</style><table class="ui-lg"><tbody><tr><td class="la"><div class="acts"><button type="button" class="ui-lgdel" data-a="del" data-v="1" hidden>Delete</button><button class="ui-open" data-a="edit" data-v="1" aria-label="Edit"></button></div></td></tr></tbody></table><form><button type="button" class="ui-del" data-a="fdel" data-v="1">Delete trade</button></form>`);
-  const d=getComputedStyle(s.querySelector('.ui-lgdel')).display,e=s.querySelector('.ui-del');
-  return d==='none'&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0});
+t('log rows: the delete and the log again a swipe runs (.ui-lgdel, .ui-lgagain) are never shown, even if an app styles its buttons; the editor\'s Delete (.ui-del) still is',()=>{
+  const s=html(`<style>.acts button{display:inline-flex}</style><table class="ui-lg"><tbody><tr><td class="la"><div class="acts"><button type="button" class="ui-lgagain" data-a="again" data-v="1" hidden>Log again</button><button type="button" class="ui-lgdel" data-a="del" data-v="1" hidden>Delete</button><button class="ui-open" data-a="edit" data-v="1" aria-label="Edit"></button></div></td></tr></tbody></table><form><button type="button" class="ui-del" data-a="fdel" data-v="1">Delete trade</button></form>`);
+  const d=getComputedStyle(s.querySelector('.ui-lgdel')).display,g=getComputedStyle(s.querySelector('.ui-lgagain')).display,e=s.querySelector('.ui-del');
+  return d==='none'&&g==='none'&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0});
+// a log row's menu (2jj): a right-click (or a held finger, or the menu key) on a row the app can delete or log again
+t('log rows: a right-click opens a row\'s menu (what it has: Edit, Log again, Delete), lit, at the pointer, focused; an item runs the row\'s own button; a row with neither keeps the browser\'s menu; Escape closes it',()=>{
+  const s=html(`<table class="ui-lg"><tbody><tr id="r1"><td class="lm">Run</td><td class="la"><button type="button" class="ui-lgagain" data-a="again" data-v="1" hidden>Log again</button><button type="button" class="ui-lgdel" data-a="del" data-v="1" hidden>Delete</button><button class="ui-open" data-a="edit" data-v="1" aria-label="Edit"></button></td></tr>
+    <tr id="r2"><td class="lm">Another app's</td><td class="la"><button class="ui-open" data-a="edit" data-v="2" aria-label="Open"></button></td></tr><tr id="r3"><td class="lm">Delete only</td><td class="la"><button type="button" class="ui-lgdel" data-a="del" data-v="3" hidden>Delete</button></td></tr></tbody></table>`);
+  const log=[];s.addEventListener('click',e=>{const x=e.target.closest('[data-a]');if(x)log.push(x.dataset.a+x.dataset.v)});
+  const cm=(el,x,y)=>!el.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:x,clientY:y,button:2}));
+  const pop=()=>document.querySelector('.ui-cm-pop'),its=()=>pop()?[...pop().querySelectorAll('[role=menuitem]')]:[];
+  const r1=s.querySelector('#r1'),b=r1.getBoundingClientRect(),x=b.left+30,y=b.top+5;
+  const p1=cm(r1.cells[0],x,y),q=pop(),L=parseFloat(q?.style.left),T=parseFloat(q?.style.top),h=q?.offsetHeight;   // (at the pointer, or above it if there's no room below)
+  const ok1=p1&&its().map(i=>i.textContent).join()==='Edit,Log again,Delete'&&pop().querySelectorAll('[role=separator]').length===1&&r1.classList.contains('ui-cm-row')
+    &&Math.abs(L-x)<1&&(Math.abs(T-y)<1||Math.abs(T+h-y)<1)&&document.activeElement===q&&its()[2].classList.contains('ui-cm-del');   // (focus on the menu: no item lit before one is chosen)
+  its()[1].click();   // Log again: the row's own .ui-lgagain, and the menu goes
+  const ok2=log.join()==='again1'&&!pop()&&!r1.classList.contains('ui-cm-row');
+  const ok3=!cm(s.querySelector('#r2').cells[0],x,y)&&!pop();   // another app's row: the browser's own menu
+  cm(s.querySelector('#r3').cells[0],x,y);const ok4=its().map(i=>i.textContent).join()==='Delete'&&!pop().querySelector('[role=separator]');
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
+  return ok1&&ok2&&ok3&&ok4&&!pop()&&!s.querySelector('.ui-cm-row')});
+// a decimal field (2jj) is a text field, so a phone's pad can type its decimal mark; ui.js reads a comma as the point
+t('decimal fields: a comma typed becomes a point; one with a min, max or step is checked as a number field is (naming the nearest values off its step); one with none isn\'t',()=>{
+  const s=html(`<input id="d1" inputmode="decimal" min="1" max="10" step="0.5"><input id="d2" inputmode="decimal"><input id="d3" type="text" inputmode="decimal" min="0" step="any"><input id="d4" type="number" inputmode="numeric" min="1">`);
+  const [a,b,c,n]=['d1','d2','d3','d4'].map(i=>s.querySelector('#'+i)),put=(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}))},m=el=>el.validationMessage;
+  put(a,'7,5');const ok1=a.value==='7.5'&&m(a)==='';
+  put(a,'7,3');const ok2=a.value==='7.3'&&m(a)==='Enter a number in steps of 0.5, like 7 or 7.5';
+  put(a,'11');const ok3=m(a)==='Enter a number from 1 to 10';put(a,'1.2.3');const ok4=m(a)==='Enter a number, like 1.5';put(a,'');const ok5=m(a)==='';
+  put(b,'12:30');const ok6=m(b)==='';put(b,'1,5');const ok7=b.value==='1.5';
+  put(c,'0,125');const ok8=c.value==='0.125'&&m(c)==='';put(c,'-1');const ok9=m(c)==='Enter 0 or more';
+  put(n,'3');const ok10=m(n)==='';   // a whole-number field stays the browser's own
+  return ok1&&ok2&&ok3&&ok4&&ok5&&ok6&&ok7&&ok8&&ok9&&ok10});
 t('calendar: a sideways swipe presses its month arrow for that side; a short one springs back; a tap on a day still clicks',()=>{
   const s=html(`<div class="card"><div class="cal" style="width:280px;height:120px"><button type="button" class="d">1</button></div><div><button type="button" class="pv" aria-label="Previous month">&lt;</button><button type="button" class="nx" aria-label="Next month">&gt;</button></div></div>`);
   const cal=s.querySelector('.cal'),d=cal.querySelector('.d'),b=cal.getBoundingClientRect(),y=b.top+60,log=[];
