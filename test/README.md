@@ -102,6 +102,14 @@ Android (vibrate) and on an iPhone (the switch control's tick) for a main button
 button, two for a delete, none before the page is touched; a row's "i" saying its title in a toast without toggling
 its row; and on a 360 px phone the month bar on one line in September, and LIVE-6513891 whole in its field.
 
+And the logs as a timeline (2gg), in all six apps on a 360 px phone: every day starts with its header ("Today",
+"Yesterday", "Mon, Dec 7"), 20 rows to start, each under a day giving its time alone, "Show 20 more" with "20 of N",
+no part of a summary line broken in two; a keyboard press on Show more brings 20 more and puts focus on the first of
+them. In JOURNAL the first day's total is all of that day's trades in the view, and sorted by P&L the days go and each
+row gives its full date. `ui.test.html` checks `F.list` and `UI.segs` on their own: the days in order from rows out of
+order, totals over rows still hidden, the year on a day from last year, no days when sorted by value, none at all for
+no rows, rows whose time can't be read last under "No date", and empty parts dropped.
+
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
 Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its
 empty start used to wipe them everywhere) and keeps what it logged before joining.

@@ -202,6 +202,34 @@ t('gauge: a filter makes a segment a button that dims while another value is pic
 t('gauge: nothing to show is an empty track with its label',()=>{const g=html(UI.gauge([],'—')),h=html(UI.gauge(null,'—'));
   return g.querySelectorAll('path').length===1&&g.querySelector('text').textContent==='—'&&h.querySelectorAll('path').length===1&&!g.querySelector('text.gc')});
 t('firstRun: an app with nothing in it yet puts its filters aside, and back',()=>{UI.firstRun(true);const a=document.documentElement.classList.contains('ui-first');UI.firstRun(false);return a&&!document.documentElement.classList.contains('ui-first')});
+// a log as a timeline (UI.filter(…).list, ARCHITECTURE.md 2gg) and its summary lines (UI.segs)
+const lgRows=()=>{const D=864e5,m=new Date(new Date().setHours(12,0,0,0)).getTime();
+  return [{at:m-2*D,v:1},{at:m,v:2},{at:m-D,v:3},{at:m+36e5,v:4},{at:m-D-6e4,v:5},{at:new Date(new Date().getFullYear()-1,5,3,9).getTime(),v:6}]};   // out of order on purpose
+const lgList=(F,o)=>F.list(F.apply(lgRows()),{at:r=>r.at,cols:2,step:2,more:'data-a="pn"',day:rs=>'n'+rs.length,row:(r,d)=>`<tr data-v="${r.v}" data-d="${d}"><td>${r.v}</td></tr>`,...o});
+t('list: newest first under a header a day, its totals from all of the day\'s rows, rows told they sit under a day, Show more for the rest',()=>{
+  const F=UI.filter('t-list',[{label:'Time',get:r=>r.at,type:'time'},{label:'V',get:r=>r.v,type:'num'}],()=>{});
+  const L=lgList(F,{shown:3}),t=html(`<table>${L.body}</table>`),th=t.querySelector('tr.ui-dh>th');
+  const ok1=[...t.querySelectorAll('tr.ui-dh')].map(r=>r.textContent).join('|')==='Todayn2|Yesterdayn2'&&[...t.querySelectorAll('tr[data-v]')].map(r=>r.dataset.v).join()==='4,2,3'
+    &&t.querySelector('table').tBodies.length===2&&[...t.querySelectorAll('tr[data-v]')].every(r=>r.dataset.d==='true')&&th.getAttribute('colspan')==='2'&&th.getAttribute('scope')==='rowgroup';
+  const f=html(L.foot),b=f.querySelector('button.ui-showmore[data-a=pn]');
+  const ok2=b&&b.textContent==='Show 2 more'&&/3 of 6/.test(f.textContent);
+  const A=lgList(F,{shown:6}),a=html(`<table>${A.body}</table>`),hs=[...a.querySelectorAll('tr.ui-dh')].map(r=>r.textContent);
+  const ok3=hs.length===4&&/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}n1$/.test(hs[2])&&new RegExp(', '+(new Date().getFullYear()-1)+'n1$').test(hs[3])&&!html(A.foot).querySelector('button')&&/6 records/.test(html(A.foot).textContent);
+  return ok1&&ok2&&ok3});
+t('list: sorted by another column, no days and every row with its full date; no rows, no body',()=>{
+  const F=UI.filter('t-list2',[{label:'Time',get:r=>r.at,type:'time'},{label:'V',get:r=>r.v,type:'num'}],()=>{});
+  html(`<span>${F.th(1)}</span>`);stage.querySelector('.ui-lf').click();document.querySelector('.ui-lf-pop [data-s="-1"]').click();document.querySelector('.ui-lf-pop [data-x=done]').click();
+  const L=lgList(F,{shown:6}),t=html(`<table>${L.body}</table>`);
+  const ok=!t.querySelector('.ui-dh')&&t.querySelector('table').tBodies.length===1&&[...t.querySelectorAll('tr[data-v]')].map(r=>r.dataset.v).join()==='6,5,4,3,2,1'&&[...t.querySelectorAll('tr[data-v]')].every(r=>r.dataset.d==='false')&&/Clear filters/.test(html(L.foot).textContent);
+  const E=F.list([],{at:r=>r.at,cols:2,shown:20,row:()=>'x'});
+  return ok&&E.body===''&&/0 records/.test(html(E.foot).textContent)});
+t('list: a row whose time can\'t be read goes under "No date", and the list still ends',()=>{
+  const F=UI.filter('t-list3',[{label:'Time',get:r=>r.at,type:'time'}],()=>{}),R=[{at:NaN,v:1},{at:Date.now(),v:2},{at:'x',v:3}];
+  const L=F.list(F.apply(R),{at:r=>+r.at,cols:1,shown:20,day:rs=>'n'+rs.length,row:r=>`<tr data-v="${r.v}"><td>${r.v}</td></tr>`}),t=html(`<table>${L.body}</table>`);
+  return [...t.querySelectorAll('tr.ui-dh')].map(r=>r.textContent).join('|')==='Todayn1|No daten2'&&t.querySelectorAll('tr[data-v]').length===3});
+t('segs: parts joined by " · " in spans that keep each part whole; empty parts dropped, 0 kept',()=>{
+  const s=html(`<p>${UI.segs(['9:14 PM','',null,0,false,'48 g fat'])}</p>`),P=[...s.querySelectorAll('.ui-part')];
+  return P.length===3&&s.textContent==='9:14 PM · 0 · 48 g fat'&&P[2].textContent==='48 g fat'&&UI.segs([])===''&&/^\d{1,2}:\d{2} [AP]M$/.test(UI.tm(Date.now()))});
 window.UI_TEST={pass,fail};
 </script>
 </body>

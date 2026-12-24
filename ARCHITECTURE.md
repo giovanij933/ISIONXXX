@@ -727,6 +727,25 @@ finished. The fixes are mostly in the shared files (ui.css, ui.js, sync.js), so 
   arrow no room of its own, so "LIVE-6513891" fits half a phone's width; and TRAINING's Base, REWIRE's Save & open and
   LEARN's Start session lost their capitals (2l).
 
+**2gg. A log reads as a timeline.** Every app's log came in pages of 20 ("Page 1 of 84", arrows either side), the way
+a database screen pages a table. Now it reads like a feed (`F.list`, on the object `UI.filter` returns):
+- **Days.** The newest rows come first, under a header for each day: "Today", "Yesterday", then "Mon, Dec 14" (with
+  the year when it isn't this one). On the header's right are the day's totals, from the app: JOURNAL's net P&L and
+  trades, MEDITATE's minutes and sessions, TRAINING's exercises, volume and distance, NUTRITION's kcal and protein,
+  REWIRE's good habits, urges beaten and slips, LEARN's share correct (none for a single attempt, whose row says it).
+  A total counts all of that day's rows in the view, the ones still behind "Show more" too. Each day is its own
+  `<tbody>`, headed by a `<th scope=rowgroup>` across the table, so a screen reader hears which day a row belongs to.
+- **Rows under a day give their time alone** (`UI.tm`: "2:45 PM"), which makes the phone's summary line shorter.
+  Sorted by any column but time, there are no days: one body, each row with its full date. Unsorted, the rows go by
+  the time they show, newest first, so a day's rows always sit together (a time that can't be read goes last, under
+  "No date").
+- **"Show 20 more"** at the end adds the next rows below (the app's `pn`; its page count is now how many twenties
+  show), with how many show under it ("40 of 656"), and Clear filters while a filter or sort is on. Anything that
+  changes the view starts again from 20. It is a button, not loading on scroll: the notes under some logs (REWIRE's
+  safety line among them) stay reachable. A keyboard press keeps its place: focus goes to the first row it added.
+- **A summary line wraps only between its parts** (`UI.segs`: the parts as inline blocks joined by " · "), so "48 g
+  fat", "mood 5.5 → 7" or "6684.75 → 6691.25" never break in two; a part longer than the line still wraps.
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the
