@@ -990,8 +990,9 @@
   /* ---------- a chart read with a finger (ARCHITECTURE.md 2hh) ----------
      Each column of a chart carries a <title> ("Dec 9, 2026: +$1,173.00 — click to show this day"): a mouse shows it on
      hover, a phone never did. On a touch screen a sideways slide across a chart, or a press held still on it, reads the
-     column under the finger: its title, without the click hint, in a glass pill above the chart (what it is over what
-     it says: "Dec 9, 2026" over "+$1,173.00"), that column's bar lit and the others dimmed, a hairline down the column
+     column under the finger: its title, without the click hint, in the card's own headline (what it is over what it
+     says: "Dec 9, 2026" over "+$1,173.00"; 2ii, below) or else a glass pill above the chart, that column's bar lit and
+     the others dimmed, a hairline down the column
      and a dot where it crosses each line, and a tick for each new column. Lifting the finger puts it away, and the tap
      the slide would end in is dropped, so reading never filters the page. A quick tap still does what it did (the
      app's own click: show that day). The page still scrolls up and down from a chart (touch-action: pan-y) until the
@@ -1004,6 +1005,79 @@
     return i == null ? ['', t] : [t.slice(0, i).trim(), t.slice(i + (t[i] === ':' ? 2 : 3)).trim()];
   }
   let rd = null, rdEat = null, rdPop = null;
+  /* The card's own headline takes the reading (2ii), as a stock or health app's header does: its big number (the
+     last .big before the chart) says the value, and the line above it (its label, or the card's title) what the
+     column is. The value is the reading's first " · " part; the others go on the label line ("Jun 18 – Jun 23 · on
+     target" over "avg 2,443 kcal"). Neither box changes size, so nothing on the page moves under the finger: the
+     text may run on to the right, into free space (up to whatever stands to its right, or the edge of the box it
+     sits in); a value longer than that gets smaller (to 13 px), and what still doesn't fit ends in "…". A value with
+     a sign takes its colour (+ green, − red), any other the plain text colour. Lifting the finger puts back what
+     they said. A card without them, or with them off the screen, shows the pill instead. */
+  function rdRoom(e, card, svg) {
+    const r = e.getBoundingClientRect(), cs = getComputedStyle(e), edge = x => { const b = x.getBoundingClientRect(), q = getComputedStyle(x); return b.right - parseFloat(q.paddingRight) - parseFloat(q.borderRightWidth) };
+    let R = edge(card);
+    // the box it sits in, and the ones around it: a box that clips, or one as wide as its own container makes it (not one
+    // that hugs what it holds: an item in a flex row, a float, a table, an inline block; the free space beside those is room)
+    const hugs = (a, q) => {
+      if (q.float !== 'none' || /absolute|fixed/.test(q.position) || !/^(block|flow-root|flex|grid|list-item)$/.test(q.display)) return true;
+      const pq = getComputedStyle(a.parentElement), self = (v, d) => /normal|stretch/.test(v === 'auto' ? d : v);
+      if (/flex/.test(pq.display)) return /row/.test(pq.flexDirection) || !self(q.alignSelf, pq.alignItems);
+      if (/grid/.test(pq.display)) return !self(q.justifySelf, pq.justifyItems);
+      return false;
+    };
+    for (let a = e.parentElement; a && a !== card; a = a.parentElement) {
+      const q = getComputedStyle(a);
+      if (q.overflowX !== 'visible') R = Math.min(R, a.getBoundingClientRect().right);
+      else if (!hugs(a, q)) R = Math.min(R, edge(a));
+    }
+    // whatever stands to its right, on its line
+    for (const x of card.querySelectorAll('*')) {
+      if (x === e || x.contains(e) || e.contains(x) || svg.contains(x)) continue;
+      const b = x.getBoundingClientRect();
+      if (b.width && b.height && b.left >= r.right - 1 && b.top < r.bottom && b.bottom > r.top) R = Math.min(R, b.left - 12);
+    }
+    return R - r.left - parseFloat(cs.paddingLeft) - parseFloat(cs.borderLeftWidth);
+  }
+  function rdHead(svg) {
+    const c = svg.closest('.card,.ui-card'), big = c && [...c.querySelectorAll('.big')].filter(e => e.compareDocumentPosition(svg) & Node.DOCUMENT_POSITION_FOLLOWING).at(-1), lab = big && big.previousElementSibling;
+    if (!lab || !lab.matches('.k,.lbl,.h,h2,h3,h4') || big.closest('[data-count]') || big.querySelector('svg,canvas,img,button,input')) return null;
+    const hd = document.querySelector('header.top'), top = hd ? hd.getBoundingClientRect().bottom : 0, on = e => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= top && r.bottom <= innerHeight };
+    if (!on(lab) || !on(big)) return null;
+    // each keeps the size it has: what it said, its style, its font size, and the room its text may take
+    // (its size as laid out, not as drawn: a card may be scaled while it rises into place)
+    const keep = e => {
+      const cs = getComputedStyle(e), x = { e, html: e.innerHTML, style: e.getAttribute('style'), cls: e.getAttribute('class'), fs: parseFloat(cs.fontSize) || 16, room: rdRoom(e, c, svg) };
+      Object.assign(e.style, { width: cs.width, height: cs.height });
+      return x;
+    };
+    const h = { lab: keep(lab), big: keep(big) }, bs = getComputedStyle(big), n = v => parseFloat(bs[v]) || 0;
+    // the value in the middle of its line, whatever size it's drawn at
+    big.style.lineHeight = n('height') - (bs.boxSizing === 'border-box' ? n('paddingTop') + n('paddingBottom') + n('borderTopWidth') + n('borderBottomWidth') : 0) + 'px';
+    lab.classList.add('ui-rd-lab'); big.classList.add('ui-rd-big');
+    return h;
+  }
+  // a text in a kept box: its own size, smaller down to min if it would run past its room, then cut with "…"
+  function rdFit(x, text, min) {
+    const e = x.e, r = document.createRange(), w = () => (r.selectNodeContents(e), r.getBoundingClientRect().width);
+    e.textContent = text; e.style.fontSize = x.fs + 'px';
+    let need = w(); if (need <= x.room) return;
+    if (min < x.fs) { e.style.fontSize = Math.max(min, Math.floor(x.fs * x.room / need * 2) / 2) + 'px'; if ((need = w()) <= x.room) return }
+    let lo = 0, hi = text.length;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; e.textContent = text.slice(0, m).trimEnd() + '…'; if (w() <= x.room) lo = m; else hi = m - 1 }
+    e.textContent = text.slice(0, lo).trimEnd() + '…';
+  }
+  function rdHeadSet(h, k, v) {
+    const p = v.split(' · '), val = p[0], what = [k, ...p.slice(1)].filter(Boolean).join(' · '), b = h.big.e;
+    if (what) rdFit(h.lab, what, h.lab.fs); else { h.lab.e.innerHTML = h.lab.html; h.lab.e.style.fontSize = '' }
+    rdFit(h.big, val, 13);
+    b.classList.toggle('ui-rd-up', /(^|[\s(])\+[$€£]?\d/.test(val)); b.classList.toggle('ui-rd-dn', /(^|[\s(])[-−][$€£]?\d/.test(val));
+  }
+  function rdHeadEnd(h) {
+    // what they said, and their style and class attributes as they were (one that wasn't there is set, then taken off:
+    // Chromium keeps an empty style="" when only taken off after the reading wrote to it)
+    const put = (e, a, v) => { e.setAttribute(a, v ?? ''); if (v == null) e.removeAttribute(a) };
+    [h.lab, h.big].forEach(x => { x.e.innerHTML = x.html; put(x.e, 'style', x.style); put(x.e, 'class', x.cls) });
+  }
   // the columns: whatever in the chart carries a title of its own (the apps' path.hit, a radar's labels)
   const rdCols = svg => [...svg.querySelectorAll('title')].map(t => t.parentElement).filter(e => e !== svg && e.closest('svg') === svg);
   function rdStart(s) {
@@ -1013,10 +1087,11 @@
     // a chart's columns run its full height and are picked by x alone; a radar's labels by how near they are
     s.byX = s.boxes.filter(b => b.height > s.box.height * .8).length > s.cols.length / 2;
     s.on = true; s.i = -1; s.dots = []; s.svg.classList.add('ui-rd');
+    s.hd = rdHead(s.svg);
     if (!rdPop) { rdPop = document.createElement('div'); rdPop.className = 'ui-rd-pop'; rdPop.setAttribute('aria-hidden', 'true'); rdPop.innerHTML = '<span class="ui-rd-k"></span><b class="ui-rd-v"></b>' }
     if (!rdPop.isConnected) document.body.append(rdPop);
     rdMove(s);
-    rdPop.classList.add('ui-rd-show');
+    if (!s.hd) rdPop.classList.add('ui-rd-show');
   }
   function rdPick(s) {
     let best = 0, bd = Infinity;
@@ -1027,7 +1102,7 @@
     return best;
   }
   function rdClear(s) {
-    s.svg.querySelectorAll('.ui-rd-on,.ui-rd-bar').forEach(e => e.classList.remove('ui-rd-on', 'ui-rd-bar'));
+    s.svg.querySelectorAll('.ui-rd-on,.ui-rd-bar').forEach(e => { e.classList.remove('ui-rd-on', 'ui-rd-bar'); if (!e.classList.length) e.removeAttribute('class') });
     s.svg.querySelectorAll('.ui-rd-x').forEach(e => e.remove()); (s.dots || []).forEach(d => d.remove()); s.dots = [];
   }
   function rdMove(s) {
@@ -1035,8 +1110,14 @@
     const i = rdPick(s); if (i === s.i) return;
     s.i = i; const c = s.cols[i], [k, v] = readout(c.querySelector(':scope>title').textContent);
     rdClear(s); c.classList.add('ui-rd-on');
-    // the column's bar (or a stack's bars): the rects drawn just before its column
-    for (let e = c.previousElementSibling; e && e.localName === 'rect' && !e.classList.contains('hit'); e = e.previousElementSibling) e.classList.add('ui-rd-bar');
+    // the column's bar (or a stack's bars): those whose middle stands in the column (an app may draw each bar just before
+    // its column, or all its bars first, or a label in between; a row of a sideways chart the same way). Not a band
+    // wider than the column, a target's or the chart's own.
+    const cb = c.getBBox();
+    (s.bars = s.bars || [...s.svg.querySelectorAll('rect:not(.hit)')].map(r => [r, r.getBBox()])).forEach(([r, q]) => {
+      const x = q.x + q.width / 2, y = q.y + q.height / 2;
+      if (x >= cb.x - .5 && x <= cb.x + cb.width + .5 && y >= cb.y - .5 && y <= cb.y + cb.height + .5 && q.width <= cb.width * 1.5) r.classList.add('ui-rd-bar');
+    });
     // a line chart: a hairline down the column, and a dot where it crosses each line (a line has a point per column)
     const L = s.byX ? [...s.svg.querySelectorAll('polyline')].filter(p => p.points.numberOfItems === s.cols.length) : [], m = L.length && s.svg.getScreenCTM();
     if (m) {
@@ -1049,16 +1130,18 @@
         document.body.append(d); s.dots.push(d);
       });
     }
+    haptic('select');
+    if (s.hd) return rdHeadSet(s.hd, k, v);
     rdPop.querySelector('.ui-rd-k').textContent = k; rdPop.querySelector('.ui-rd-v').textContent = v; rdPop.classList.toggle('ui-rd-1', !k);
     // above the chart, centred on the column and kept on screen; below it when the header would cover it
     const b = s.boxes[i], w = rdPop.offsetWidth, h = rdPop.offsetHeight, hd = document.querySelector('header.top'), top = hd ? hd.getBoundingClientRect().bottom + 6 : 8;
     rdPop.style.left = Math.round(Math.min(Math.max(8, (b.left + b.right) / 2 - w / 2), innerWidth - w - 8)) + 'px';
     rdPop.style.top = Math.round(s.box.top - h - 10 >= top ? s.box.top - h - 10 : s.box.bottom + 10) + 'px';
-    haptic('select');
   }
   function rdEnd(eat) {
     const s = rd; rd = null; if (!s) return; clearTimeout(s.tm); if (!s.on) return;
     rdClear(s); s.svg.classList.remove('ui-rd'); if (rdPop) rdPop.classList.remove('ui-rd-show');
+    if (s.hd) rdHeadEnd(s.hd);
     if (eat) rdEat = Date.now();
   }
   document.addEventListener('pointerdown', e => {
@@ -1078,14 +1161,16 @@
   }, true);
   document.addEventListener('pointerup', e => { if (rd && e.pointerId === rd.id) rdEnd(true) }, true);
   document.addEventListener('pointercancel', e => { if (rd && e.pointerId === rd.id) rdEnd() }, true);
-  document.addEventListener('touchmove', e => { if ((rd && rd.on || sw && sw.on) && e.cancelable) e.preventDefault() }, { passive: false });
-  document.addEventListener('contextmenu', e => { if (rd || sw && sw.on) e.preventDefault() }, true);
+  document.addEventListener('touchmove', e => { if ((rd && rd.on || sw && sw.on || lg && lg.on) && e.cancelable) e.preventDefault() }, { passive: false });
+  document.addEventListener('contextmenu', e => { if (rd || sw && sw.on || lg && lg.on) e.preventDefault() }, true);
   // the tap a slide or a swipe ends in (if the browser makes one) is dropped: it read or turned the page, not chose.
   // Only that one: a click on a chart (a calendar) with no touch since, within half a second. Any chart or calendar:
   // the app may have drawn it again in between, and the browser's click lands on the new one
   const eats = (t, e, sel) => t && Date.now() - t < 500 && e.target.closest?.(sel);
   addEventListener('click', e => {
-    if (eats(rdEat, e, 'svg.chart,svg.radar')) rdEat = null; else if (eats(swEat, e, '.cal')) swEat = null; else return;
+    const act = e.target.closest?.('.ui-lg-act');   // an open log row's Delete (below): it deletes, and opens nothing
+    if (act) { e.preventDefault(); e.stopImmediatePropagation(); if (lgOpen && lgOpen.act === act) lgGo(lgOpen); return }
+    if (eats(rdEat, e, 'svg.chart,svg.radar')) rdEat = null; else if (eats(swEat, e, '.cal')) swEat = null; else if (eats(lgEat, e, 'table.ui-lg') && !e.target.closest('.ui-lgdel')) lgEat = null; else return;   // (the row's delete, run by the swipe itself, isn't dropped)
     e.preventDefault(); e.stopImmediatePropagation();
   }, true);
 
@@ -1141,6 +1226,88 @@
   }
   document.addEventListener('pointerup', e => swEnd(e, true), true);
   document.addEventListener('pointercancel', e => swEnd(e, false), true);
+
+  /* ---------- a log row swiped to delete (ARCHITECTURE.md 2ii) ----------
+     On a phone, a log row (table.ui-lg: a two-line row there) that the app lets you delete carries that delete in a
+     hidden button of its own (.ui-lgdel, data-a="del" or data-act="del": what its editor's Delete runs). A swipe to the
+     left slides the row aside over a red Delete. Let go past half of Delete's width and the row stays open, Delete there
+     to tap; past half the row's width it goes at once (a tick says when it would). Either way the row slides out, then
+     the app's own delete runs: it saves, draws the log again and offers Undo, as from the editor. A tap on the open row,
+     a scroll, or a touch anywhere else closes it (a tap on another row only closes it); the tap a swipe ends in is
+     dropped, so a swipe never opens the row, and a tap still does. The page still scrolls up and down from a row
+     (touch-action: pan-y). Wider screens, where the log is a table scrolled sideways, and a mouse keep the editor's
+     Delete only; so do rows another app owns (they have no .ui-lgdel). */
+  const LG_W = 88, LG_PHONE = matchMedia('(max-width: 640px)'), LG_EASE = 'cubic-bezier(.2,.8,.2,1)';
+  let lg = null, lgOpen = null, lgEat = null;
+  // an attribute put back as it was (set, then taken off when it wasn't there: Chromium keeps an empty style="" if not)
+  const lgPut = (e, a, v) => { e.setAttribute(a, v ?? ''); if (v == null) e.removeAttribute(a) };
+  // ready a row to slide: Delete behind it (a cell of its own, out of the row's flow), the row clipping what slides off
+  function lgPrep(tr) {
+    const act = document.createElement('td'), cells = [...tr.cells];
+    act.className = 'ui-lg-act'; act.setAttribute('aria-hidden', 'true');
+    act.innerHTML = '<span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><b>Delete</b></span>';
+    tr.append(act); tr.classList.add('ui-lg-sw');
+    const w = tr.offsetWidth;
+    return { tr, act, cells, st: cells.map(td => td.getAttribute('style')), w, full: Math.max(LG_W * 1.6, w * .55), x: 0, go: false, drag: false, tm: 0 };
+  }
+  // the row at x (≤ 0): its cells slid that far, Delete as wide as the room they leave; ms, how long it takes to get there
+  function lgSet(o, x, ms = 0) {
+    if (ms && matchMedia('(prefers-reduced-motion: reduce)').matches) ms = 0;
+    o.x = x; const tr = ms ? `transform ${ms}ms ${LG_EASE}` : 'none';
+    o.cells.forEach(td => { td.style.transition = tr; td.style.transform = x ? `translateX(${x.toFixed(1)}px)` : '' });
+    o.act.style.transition = ms ? `width ${ms}ms ${LG_EASE}` : 'none'; o.act.style.width = Math.max(0, -x).toFixed(1) + 'px';
+    const go = -x > o.full; if (go !== o.go) { o.go = go; o.act.classList.toggle('ui-lg-go', go); if (o.drag) haptic('select') }
+  }
+  function lgDone(o) {
+    clearTimeout(o.tm); if (lgOpen === o) lgOpen = null;
+    o.act.remove(); o.tr.classList.remove('ui-lg-sw'); o.cells.forEach((td, i) => lgPut(td, 'style', o.st[i]));
+  }
+  function lgClose(o) {
+    if (lgOpen === o) lgOpen = null; clearTimeout(o.tm);
+    if (!o.tr.isConnected) return lgDone(o);
+    lgSet(o, 0, 260); o.tm = setTimeout(() => lgDone(o), 280);
+  }
+  // delete: the row slides out, then the app's own delete runs (it draws the log again, and offers Undo)
+  function lgGo(o) {
+    if (lgOpen === o) lgOpen = null; clearTimeout(o.tm);
+    haptic('tap'); lgSet(o, -o.w - 12, 220);
+    o.tm = setTimeout(() => { const d = o.tr.isConnected && o.tr.querySelector('.ui-lgdel'); if (d) d.click(); lgDone(o) }, 220);
+  }
+  document.addEventListener('pointerdown', e => {
+    const t = e.target, open = lgOpen; lg = null; lgEat = null;
+    if (open && open.act.contains(t)) return;   // Delete itself: its click deletes
+    // a touch elsewhere closes the open row; one on another row only closes it (its tap is dropped)
+    if (open && !open.tr.contains(t)) { lgClose(open); if (t.closest?.('table.ui-lg')) lgEat = Date.now() }
+    if (e.pointerType === 'mouse' || !e.isPrimary || !LG_PHONE.matches) return;
+    const tr = t.closest?.('table.ui-lg>tbody>tr'); if (!tr || !tr.querySelector('.ui-lgdel') || t.closest('input,select,textarea,[contenteditable]')) return;
+    const box = tr.closest('.tw') || tr.closest('table').parentElement; if (box.scrollWidth > box.clientWidth + 1) return;   // a table scrolled sideways: its own
+    lg = { tr, o: open && open.tr === tr ? open : null, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: 0, on: false, v: 0, lx: e.clientX, lt: e.timeStamp };
+  }, true);
+  document.addEventListener('pointermove', e => {
+    const s = lg; if (!s || e.pointerId !== s.id) return;
+    const dx = e.clientX - s.x0, dy = e.clientY - s.y0;
+    if (!s.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { lg = null; return }   // up or down: the page scrolls (and closes an open row)
+      if (Math.abs(dx) <= 10 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      if (!s.o && dx > 0) { lg = null; return }   // to the right on a closed row: nothing there
+      s.o = s.o || lgPrep(s.tr); s.on = s.o.drag = true; s.base = s.o.x; clearTimeout(s.o.tm); if (lgOpen === s.o) lgOpen = null;
+    }
+    if (e.timeStamp > s.lt) { s.v = (e.clientX - s.lx) / (e.timeStamp - s.lt); s.lx = e.clientX; s.lt = e.timeStamp }
+    lgSet(s.o, Math.max(-s.o.w, Math.min(0, s.base + dx)));
+  }, true);
+  function lgEnd(e, up) {
+    const s = lg; if (!s || e.pointerId !== s.id) return; lg = null;
+    if (!s.on) { if (s.o) { lgClose(s.o); lgEat = Date.now() } return }   // a tap on the open row closes it, and doesn't open it
+    const o = s.o, x = -o.x; o.drag = false; lgEat = Date.now();
+    if (!up) return lgClose(o);
+    if (x > o.full) return lgGo(o);
+    // open: past half of Delete, or a flick to the left; a flick to the right closes it
+    if (s.v > .3 || x < LG_W / 2 && !(s.v < -.3 && x > 24)) return lgClose(o);
+    lgSet(o, -LG_W, 240); lgOpen = o;
+  }
+  document.addEventListener('pointerup', e => lgEnd(e, true), true);
+  document.addEventListener('pointercancel', e => lgEnd(e, false), true);
+  addEventListener('scroll', () => { if (lgOpen && !(lg && lg.on)) lgClose(lgOpen) }, { capture: true, passive: true });
 
   /* ---------- plans: what each app would start next, for TODAY's plan card ----------
      An app registers a builder once its data is loaded: UI.planner(app, srcKeys, build). build() returns the rows to
@@ -1683,5 +1850,5 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      filters above the one card that says what to do. */
   function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
 
-  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, version: '1.18.0' };
+  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, version: '1.19.0' };
 })();

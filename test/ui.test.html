@@ -260,6 +260,30 @@ t('chart: a sideways slide reads the column under the finger, and the tap it end
   pe(P[1],'pointerdown',b.left+150,y);pe(P[1],'pointerup',b.left+150,y);tap(P[1]);   // a quick tap: no reading, the click goes on
   pe(P[1],'pointerdown',b.left+150,y);pe(P[1],'pointermove',b.left+152,y+30);pe(P[1],'pointerup',b.left+152,y+30);   // up or down: the page's, not read
   return ok1&&ok2&&ok3&&hits.join()==='1'&&!pop.classList.contains('ui-rd-show')});
+// the card's headline takes the reading (2ii); this chart draws all its bars first and its columns after them
+t('chart: the card\'s headline takes the reading (what over the value, its sign\'s colour, the column\'s bar lit); nothing moves; lifting puts back what it said',()=>{
+  const T=['Dec 1, 2026: -$72.50 — click to show this day','Dec 2, 2026: +$1,173.00 · 3 trades','Dec 3 – Dec 9: avg 2,403 kcal a day, and a tail far too long for this line at any size'];
+  const s=html(`<div class="card" style="width:320px;padding:10px;box-sizing:border-box"><div class="k">Daily P&amp;L</div><div class="big pos " style="font-size:28px;line-height:1.1">+$1,000.00<span class="mu"> total</span></div><svg class="chart" viewBox="0 0 300 100" preserveAspectRatio="none" style="display:block;width:300px;height:100px">${[0,1,2].map(i=>`<rect x="${i*100+30}" y="20" width="40" height="80"/>`).join('')}${T.map((x,i)=>`<path class="hit pick" d="M${i*100} 0h100v100h-100z"><title>${x}</title></path>`).join('')}</svg></div>`);
+  s.scrollIntoView();   // on the screen: a headline off it would leave the reading to the pill
+  const card=s.querySelector('.card'),was=card.innerHTML,k=card.querySelector('.k'),big=card.querySelector('.big'),svg=card.querySelector('svg'),P=svg.querySelectorAll('path.hit'),R=svg.querySelectorAll('rect');
+  const box=e=>{const r=e.getBoundingClientRect();return [r.left,r.top,r.width,r.height].join()},b0=[k,big,svg].map(box).join('|'),b=svg.getBoundingClientRect(),y=b.top+50;
+  const pill=()=>!!document.querySelector('.ui-rd-pop.ui-rd-show'),same=()=>[k,big,svg].map(box).join('|')===b0;
+  pe(P[0],'pointerdown',b.left+20,y);pe(P[0],'pointermove',b.left+40,y);
+  const ok1=k.textContent==='Dec 1, 2026'&&big.textContent==='-$72.50'&&big.classList.contains('ui-rd-dn')&&!big.classList.contains('ui-rd-up')&&!pill()&&same()
+    &&R[0].classList.contains('ui-rd-bar')&&!R[1].classList.contains('ui-rd-bar');
+  pe(P[0],'pointermove',b.left+150,y);
+  const ok2=k.textContent==='Dec 2, 2026 · 3 trades'&&big.textContent==='+$1,173.00'&&big.classList.contains('ui-rd-up')&&!big.classList.contains('ui-rd-dn')
+    &&R[1].classList.contains('ui-rd-bar')&&!R[0].classList.contains('ui-rd-bar')&&same();
+  pe(P[0],'pointermove',b.left+250,y);   // too long: smaller, down to 13 px, then cut, inside the card's 300 px
+  const rg=document.createRange();rg.selectNodeContents(big);
+  const ok3=big.style.fontSize==='13px'&&big.textContent.endsWith('…')&&big.textContent.startsWith('avg 2,403 kcal')&&rg.getBoundingClientRect().right<=b.left+300.5&&same()&&!pill();
+  pe(P[0],'pointerup',b.left+250,y);tap(P[2]);
+  return ok1&&ok2&&ok3&&card.innerHTML===was});
+// a log row swiped to delete (2ii) runs the app's delete through a hidden button in the row; the editor's Delete is another
+t('log rows: the delete a swipe runs (.ui-lgdel) is never shown, even if an app styles its buttons; the editor\'s Delete (.ui-del) still is',()=>{
+  const s=html(`<style>.acts button{display:inline-flex}</style><table class="ui-lg"><tbody><tr><td class="la"><div class="acts"><button type="button" class="ui-lgdel" data-a="del" data-v="1" hidden>Delete</button><button class="ui-open" data-a="edit" data-v="1" aria-label="Edit"></button></div></td></tr></tbody></table><form><button type="button" class="ui-del" data-a="fdel" data-v="1">Delete trade</button></form>`);
+  const d=getComputedStyle(s.querySelector('.ui-lgdel')).display,e=s.querySelector('.ui-del');
+  return d==='none'&&getComputedStyle(e).display!=='none'&&e.getBoundingClientRect().height>0});
 t('calendar: a sideways swipe presses its month arrow for that side; a short one springs back; a tap on a day still clicks',()=>{
   const s=html(`<div class="card"><div class="cal" style="width:280px;height:120px"><button type="button" class="d">1</button></div><div><button type="button" class="pv" aria-label="Previous month">&lt;</button><button type="button" class="nx" aria-label="Next month">&gt;</button></div></div>`);
   const cal=s.querySelector('.cal'),d=cal.querySelector('.d'),b=cal.getBoundingClientRect(),y=b.top+60,log=[];
