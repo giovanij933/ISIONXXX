@@ -103,12 +103,15 @@ button, two for a delete, none before the page is touched; a row's "i" saying it
 its row; and on a 360 px phone the month bar on one line in September, and LIVE-6513891 whole in its field.
 
 And the logs as a timeline (2gg), in all six apps on a 360 px phone: every day starts with its header ("Today",
-"Yesterday", "Mon, Dec 7"), 20 rows to start, each under a day giving its time alone, "Show 20 more" with "20 of N",
-no part of a summary line broken in two; a keyboard press on Show more brings 20 more and puts focus on the first of
-them. In JOURNAL the first day's total is all of that day's trades in the view, and sorted by P&L the days go and each
-row gives its full date. `ui.test.html` checks `F.list` and `UI.segs` on their own: the days in order from rows out of
-order, totals over rows still hidden, the year on a day from last year, no days when sorted by value, none at all for
-no rows, rows whose time can't be read last under "No date", and empty parts dropped.
+"Yesterday", "Mon, Dec 7"), 20 rows a page, each under a day giving its time alone, "Page 1 of N" for N twenties with
+Previous off, no part of a summary line broken in two; a keyboard press on Next shows page 2 (the next 20 rows, a day
+that runs over from page 1 heading it with the same totals) with focus still on Next, and Previous back to page 1
+puts focus on Next, Previous being off there. In JOURNAL the first day's total is all of that day's trades in the
+view, and sorted by P&L the days go and each row gives its full date. `ui.test.html` checks `F.list` and `UI.segs` on
+their own: the days in order from rows out of order, totals over rows on other pages, a day over two pages heading
+both, the arrows off at either end, a page past the end showing the last one, no pager when one page holds all, the
+year on a day from last year, no days when sorted by value, none at all for no rows, rows whose time can't be read
+last under "No date", and empty parts dropped.
 
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
 Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its

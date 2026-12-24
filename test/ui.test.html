@@ -205,28 +205,35 @@ t('firstRun: an app with nothing in it yet puts its filters aside, and back',()=
 // a log as a timeline (UI.filter(…).list, ARCHITECTURE.md 2gg) and its summary lines (UI.segs)
 const lgRows=()=>{const D=864e5,m=new Date(new Date().setHours(12,0,0,0)).getTime();
   return [{at:m-2*D,v:1},{at:m,v:2},{at:m-D,v:3},{at:m+36e5,v:4},{at:m-D-6e4,v:5},{at:new Date(new Date().getFullYear()-1,5,3,9).getTime(),v:6}]};   // out of order on purpose
-const lgList=(F,o)=>F.list(F.apply(lgRows()),{at:r=>r.at,cols:2,step:2,more:'data-a="pn"',day:rs=>'n'+rs.length,row:(r,d)=>`<tr data-v="${r.v}" data-d="${d}"><td>${r.v}</td></tr>`,...o});
-t('list: newest first under a header a day, its totals from all of the day\'s rows, rows told they sit under a day, Show more for the rest',()=>{
+const lgList=(F,o)=>F.list(F.apply(lgRows()),{at:r=>r.at,cols:2,per:3,prev:'data-a="pp"',next:'data-a="pn"',day:rs=>'n'+rs.length,row:(r,d)=>`<tr data-v="${r.v}" data-d="${d}"><td>${r.v}</td></tr>`,...o});
+const lgHeads=t=>[...t.querySelectorAll('tr.ui-dh')].map(r=>r.textContent),lgVs=t=>[...t.querySelectorAll('tr[data-v]')].map(r=>r.dataset.v).join();
+t('list: newest first under a header a day, its totals from all of the day\'s rows, a page at a time; a day over two pages heads both',()=>{
   const F=UI.filter('t-list',[{label:'Time',get:r=>r.at,type:'time'},{label:'V',get:r=>r.v,type:'num'}],()=>{});
-  const L=lgList(F,{shown:3}),t=html(`<table>${L.body}</table>`),th=t.querySelector('tr.ui-dh>th');
-  const ok1=[...t.querySelectorAll('tr.ui-dh')].map(r=>r.textContent).join('|')==='Todayn2|Yesterdayn2'&&[...t.querySelectorAll('tr[data-v]')].map(r=>r.dataset.v).join()==='4,2,3'
-    &&t.querySelector('table').tBodies.length===2&&[...t.querySelectorAll('tr[data-v]')].every(r=>r.dataset.d==='true')&&th.getAttribute('colspan')==='2'&&th.getAttribute('scope')==='rowgroup';
-  const f=html(L.foot),b=f.querySelector('button.ui-showmore[data-a=pn]');
-  const ok2=b&&b.textContent==='Show 2 more'&&/3 of 6/.test(f.textContent);
-  const A=lgList(F,{shown:6}),a=html(`<table>${A.body}</table>`),hs=[...a.querySelectorAll('tr.ui-dh')].map(r=>r.textContent);
-  const ok3=hs.length===4&&/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}n1$/.test(hs[2])&&new RegExp(', '+(new Date().getFullYear()-1)+'n1$').test(hs[3])&&!html(A.foot).querySelector('button')&&/6 records/.test(html(A.foot).textContent);
-  return ok1&&ok2&&ok3});
+  const L=lgList(F,{page:0}),t=html(`<table>${L.body}</table>`),th=t.querySelector('tr.ui-dh>th');
+  const ok1=lgHeads(t).join('|')==='Todayn2|Yesterdayn2'&&lgVs(t)==='4,2,3'&&t.querySelector('table').tBodies.length===2&&[...t.querySelectorAll('tr[data-v]')].every(r=>r.dataset.d==='true')
+    &&th.getAttribute('colspan')==='2'&&th.getAttribute('scope')==='rowgroup'&&L.page===0&&L.pages===2;
+  const f=html(L.foot),pv=f.querySelector('.ui-pg button[data-a=pp]'),nx=f.querySelector('.ui-pg button[data-a=pn]');
+  const ok2=pv&&nx&&pv.disabled&&!nx.disabled&&pv.getAttribute('aria-label')==='Previous page'&&/Page 1 of 2/.test(f.textContent.replace(/\s+/g,' '))&&/6 records/.test(f.textContent);
+  // page 2: yesterday again, with the whole day's total, then the rest; Next is off at the last page
+  const P=lgList(F,{page:1}),q=html(`<table>${P.body}</table>`),hs=lgHeads(q),vs=lgVs(q),g=html(P.foot);   // (html() reuses one stage: read each before the next)
+  const ok3=vs==='5,1,6'&&hs.length===3&&hs[0]==='Yesterdayn2'&&/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}n1$/.test(hs[1])&&new RegExp(', '+(new Date().getFullYear()-1)+'n1$').test(hs[2])
+    &&/Page 2 of 2/.test(g.textContent.replace(/\s+/g,' '))&&!g.querySelector('[data-a=pp]').disabled&&g.querySelector('[data-a=pn]').disabled;
+  // a page past the end shows the last one, and says so; one before the start, the first
+  const ok4=lgList(F,{page:9}).page===1&&lgList(F,{page:-3}).page===0&&lgList(F,{page:NaN}).page===0&&html(`<table>${lgList(F,{page:9}).body}</table>`).querySelectorAll('tr[data-v]').length===3;
+  // all on one page: no pager, just how many
+  const O=lgList(F,{per:6}),o=html(O.foot);
+  return ok1&&ok2&&ok3&&ok4&&!o.querySelector('button')&&/6 records/.test(o.textContent)&&O.pages===1});
 t('list: sorted by another column, no days and every row with its full date; no rows, no body',()=>{
   const F=UI.filter('t-list2',[{label:'Time',get:r=>r.at,type:'time'},{label:'V',get:r=>r.v,type:'num'}],()=>{});
   html(`<span>${F.th(1)}</span>`);stage.querySelector('.ui-lf').click();document.querySelector('.ui-lf-pop [data-s="-1"]').click();document.querySelector('.ui-lf-pop [data-x=done]').click();
-  const L=lgList(F,{shown:6}),t=html(`<table>${L.body}</table>`);
-  const ok=!t.querySelector('.ui-dh')&&t.querySelector('table').tBodies.length===1&&[...t.querySelectorAll('tr[data-v]')].map(r=>r.dataset.v).join()==='6,5,4,3,2,1'&&[...t.querySelectorAll('tr[data-v]')].every(r=>r.dataset.d==='false')&&/Clear filters/.test(html(L.foot).textContent);
-  const E=F.list([],{at:r=>r.at,cols:2,shown:20,row:()=>'x'});
-  return ok&&E.body===''&&/0 records/.test(html(E.foot).textContent)});
+  const L=lgList(F,{per:6}),t=html(`<table>${L.body}</table>`);
+  const ok=!t.querySelector('.ui-dh')&&t.querySelector('table').tBodies.length===1&&lgVs(t)==='6,5,4,3,2,1'&&[...t.querySelectorAll('tr[data-v]')].every(r=>r.dataset.d==='false')&&/Clear filters/.test(html(L.foot).textContent);
+  const E=F.list([],{at:r=>r.at,cols:2,page:0,row:()=>'x'}),e=html(E.foot);
+  return ok&&E.body===''&&E.page===0&&E.pages===1&&/0 records/.test(e.textContent)&&!e.querySelector('.ui-pg button[aria-label$=" page"]')});
 t('list: a row whose time can\'t be read goes under "No date", and the list still ends',()=>{
   const F=UI.filter('t-list3',[{label:'Time',get:r=>r.at,type:'time'}],()=>{}),R=[{at:NaN,v:1},{at:Date.now(),v:2},{at:'x',v:3}];
-  const L=F.list(F.apply(R),{at:r=>+r.at,cols:1,shown:20,day:rs=>'n'+rs.length,row:r=>`<tr data-v="${r.v}"><td>${r.v}</td></tr>`}),t=html(`<table>${L.body}</table>`);
-  return [...t.querySelectorAll('tr.ui-dh')].map(r=>r.textContent).join('|')==='Todayn1|No daten2'&&t.querySelectorAll('tr[data-v]').length===3});
+  const L=F.list(F.apply(R),{at:r=>+r.at,cols:1,page:0,day:rs=>'n'+rs.length,row:r=>`<tr data-v="${r.v}"><td>${r.v}</td></tr>`}),t=html(`<table>${L.body}</table>`);
+  return lgHeads(t).join('|')==='Todayn1|No daten2'&&t.querySelectorAll('tr[data-v]').length===3});
 t('segs: parts joined by " · " in spans that keep each part whole; empty parts dropped, 0 kept',()=>{
   const s=html(`<p>${UI.segs(['9:14 PM','',null,0,false,'48 g fat'])}</p>`),P=[...s.querySelectorAll('.ui-part')];
   return P.length===3&&s.textContent==='9:14 PM · 0 · 48 g fat'&&P[2].textContent==='48 g fat'&&UI.segs([])===''&&/^\d{1,2}:\d{2} [AP]M$/.test(UI.tm(Date.now()))});
