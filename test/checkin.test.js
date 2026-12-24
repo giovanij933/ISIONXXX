@@ -762,27 +762,29 @@ async function main() {
     await p.waitForFunction(v => CUR === v, lesson);
   });
 
-  await check('Logs (2gg): newest first under a header for each day with its totals, the time alone on each row, "Show 20 more" (focus to the first new row), no days when sorted by another column, a summary line that wraps only between its parts', async p => {
+  await check('Logs (2gg): newest first under a header for each day with its totals, the time alone on each row, 20 to a page (a day over two pages heads both; focus stays on the arrow), no days when sorted by another column, a summary line that wraps only between its parts', async p => {
     await p.clock.install({ time: new Date('2026-12-11T16:00:00') });
     await p.setViewportSize({ width: 360, height: 780 });
     // the log sits low on the page and its card can be drawn again just after sample() (UI.paint puts off-screen cards
-    // in later; JOURNAL draws once more when the trades' thumbnails have loaded): scroll to Show more, and wait until it
-    // has stayed the same button for 600 ms, then read the log and press it
-    const still = () => p.waitForFunction(() => new Promise(res => {
-      const b = document.querySelector('button.ui-showmore'); if (!b) return res(false);
+    // in later; JOURNAL draws once more when the trades' thumbnails have loaded): scroll to its pager, and wait until the
+    // Next arrow has stayed the same button for 600 ms, then read the log and press it
+    const NEXT = '.ui-pg button[aria-label="Next page"]', PREV = '.ui-pg button[aria-label="Previous page"]';
+    const still = () => p.waitForFunction(sel => new Promise(res => {
+      const b = document.querySelector(sel); if (!b) return res(false);
       b.scrollIntoView({ block: 'center' });
-      setTimeout(() => res(b.isConnected && b === document.querySelector('button.ui-showmore')), 600);
-    }), null, { timeout: 15000 });
+      setTimeout(() => res(b.isConnected && b === document.querySelector(sel)), 600);
+    }), NEXT, { timeout: 15000 });
     const log = () => p.evaluate(() => {
       const t = [...document.querySelectorAll('table.ui-lg:has(.ui-open)')].at(-1), B = [...t.tBodies], dh = B.map(b => b.rows[0]).filter(r => r.classList.contains('ui-dh'));
       const rows = [...t.querySelectorAll(':scope>tbody>tr:not(.ui-dh)')], lh = parseFloat(getComputedStyle(rows[0].querySelector('td.lp')).lineHeight) || 18;
       // a part (UI.segs) is one line unless it is wider than the line itself
       const broken = rows.flatMap(r => [...r.querySelectorAll('td.lp .ui-part')]).filter(x => x.offsetHeight > lh * 1.5 && x.scrollWidth < x.closest('td').clientWidth - 2).map(x => x.textContent);
-      return { bodies: B.length, heads: dh.map(r => r.textContent.trim().replace(/\s+/g, ' ')), rows: rows.length, lp: rows.map(r => r.querySelector('td.lp')?.textContent.trim()), broken,
+      return { bodies: B.length, heads: dh.map(r => r.textContent.trim().replace(/\s+/g, ' ')), days: dh.map(r => r.querySelector('.ui-dh-in>span').textContent), tots: dh.map(r => r.querySelector('.ui-dh-t')?.textContent || ''),
+        rows: rows.length, lp: rows.map(r => r.querySelector('td.lp')?.textContent.trim()), broken,
         foot: t.closest('.tw').nextElementSibling.textContent.trim().replace(/\s+/g, ' ') };
     });
     // JOURNAL first, on its own sample (the other apps' samples write trades too): a day's total is all of its trades in
-    // the view, the ones still behind Show more too; sorted by P&L there are no days
+    // the view, those on other pages too; sorted by P&L there are no days
     await p.goto(app('JOURNAL')); await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render() });
     await p.waitForSelector('tr.ui-dh'); await still();
     const [head, want] = await p.evaluate(() => { const h = document.querySelector('tr.ui-dh'), V = view(), d = new Date(Math.max(...V.map(t => t.close))).toDateString();
@@ -803,18 +805,31 @@ async function main() {
       assert.ok(L.heads.every(h => /^(Today|Yesterday|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}(, \d{4})?)/.test(h)), `${name}: days read Today, Yesterday, Mon, Dec 7: ${L.heads.slice(0, 3)}`);
       assert.equal(L.rows, 20, `${name}: 20 rows to start`);
       assert.ok(L.lp.every(x => /^\d{1,2}:\d{2} [AP]M/.test(x)), `${name}: under a day, a row gives its time alone: ${L.lp[0]}`);
-      assert.match(L.foot, /^Show 20 more\s*20 of \d+/, `${name}: Show 20 more, and how many show`);
+      const m = L.foot.match(/^< Page 1 of (\d+) >(\d+) records?/);
+      assert.ok(m && +m[1] === Math.ceil(m[2] / 20) && +m[1] > 1, `${name}: the pager, Page 1 of as many twenties as there are rows: ${L.foot}`);
       assert.deepEqual(L.broken, [], `${name}: no part of a summary line breaks in two`);
-      // a keyboard press on Show more: 20 more rows, and focus on the first of them
-      const more = p.locator('button.ui-showmore'); await more.focus();
-      assert.ok(await more.evaluate(b => b === document.activeElement), `${name}: Show more takes focus`);
-      await p.keyboard.press('Enter');
-      await p.waitForFunction(() => document.querySelectorAll('table.ui-lg:has(.ui-open) tbody>tr:not(.ui-dh)').length >= 40, null, { timeout: 10000 })
-        .catch(() => { throw new Error(`${name}: Enter on Show more did not add 20 rows`) });
-      await p.waitForFunction(() => document.activeElement?.classList.contains('ui-open'), null, { timeout: 10000 })
-        .catch(async () => { throw new Error(`${name}: focus did not move to a row; it is on ${await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))}`) });
-      const f = await p.evaluate(() => { const rows = [...[...document.querySelectorAll('table.ui-lg:has(.ui-open)')].at(-1).querySelectorAll(':scope>tbody>tr:not(.ui-dh)')]; return rows.indexOf(document.activeElement.closest('tr')) });
-      assert.equal(f, 20, `${name}: focus moves to the first row Show more added`);
+      assert.ok(await p.locator(PREV).isDisabled(), `${name}: on page 1, Previous is off`);
+      // a keyboard press on Next: page 2, focus still on Next; a day that runs over from page 1 heads page 2 with the
+      // same totals (all of its rows)
+      const go = async (sel, want) => {
+        const b = p.locator(sel); await b.focus();
+        assert.ok(await b.evaluate(x => x === document.activeElement), `${name}: ${sel} takes focus`);
+        await p.keyboard.press('Enter');
+        await p.waitForFunction(w => new RegExp('Page ' + w + ' of').test(document.querySelector('.ui-pg')?.textContent || ''), want, { timeout: 10000 })
+          .catch(() => { throw new Error(`${name}: Enter on ${sel} did not show page ${want}`) });
+        await p.waitForFunction(() => document.activeElement?.closest('.ui-pg'), null, { timeout: 10000 })
+          .catch(async () => { throw new Error(`${name}: focus left the pager; it is on ${await p.evaluate(() => document.activeElement?.outerHTML.slice(0, 120))}`) });
+        return p.evaluate(() => document.activeElement.getAttribute('aria-label'));
+      };
+      assert.equal(await go(NEXT, 2), 'Next page', `${name}: after Next, focus stays on Next`);
+      const L2 = await log();
+      assert.equal(L2.rows, Math.min(20, m[2] - 20), `${name}: page 2 holds the next 20 rows`);
+      assert.equal(L2.heads.length, L2.bodies, `${name}: page 2: every day starts with its header`);
+      assert.ok(L2.lp.every(x => /^\d{1,2}:\d{2} [AP]M/.test(x)), `${name}: page 2: a row gives its time alone`);
+      assert.notDeepEqual(L2.lp, L.lp, `${name}: page 2 shows other rows`);
+      if (L2.days[0] === L.days.at(-1)) assert.equal(L2.tots[0], L.tots.at(-1), `${name}: ${L.days.at(-1)} runs over to page 2, and heads it with the whole day's totals`);
+      // back to page 1: Previous is off there, so focus moves to Next
+      assert.equal(await go(PREV, 1), 'Next page', `${name}: back on page 1, focus moves to Next (Previous is off)`);
     }
   });
 
