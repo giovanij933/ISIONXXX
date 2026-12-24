@@ -630,7 +630,7 @@ html body .ui-more-pop>button:focus-visible{outline:1px solid var(--accent);outl
 .ui-edge{display:none}
 /* phones: no bar. Like iOS 26's own apps, the header is separate glass pieces floating over the page: the app's name,
    the main button, a vertical ⋮ holding everything else, and the sync dot. The everyday buttons show as the first items
-   of the menu instead. The page softens and fades as it slides under them (.ui-edge, added by ui.js). */
+   of the menu instead. The page blurs and fades as it slides under them (.ui-edge, added by ui.js), as under iOS's bars. */
 .ui-more-v,html body .ui-more-pop>.ui-more-m,.ui-more-sep{display:none}
 .ui-more-sep{border:0;border-top:1px solid var(--border-soft);margin:4px 6px}
 /* the ISIONXXX mark: the app icon's monogram, drawn in --primary through its own shape (a mask), so it is black on a
@@ -668,9 +668,11 @@ html body .brand>.ui-brand-a:active{opacity:.7}
   html body .ui-more-btn{min-width:38px;padding-left:8px;padding-right:8px}
   html body .ui-more-pop>.ui-more-m,.ui-more-sep{display:block}
   html body header.top:not(.th) #isx-sync.inl{order:9;margin:0;width:44px;height:44px;padding:0;border-radius:50%;display:inline-flex;align-items:center;justify-content:center}
-  .ui-edge{display:block;position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 64px);z-index:6;pointer-events:none;
-    -webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);-webkit-mask-image:linear-gradient(#000 35%,transparent);mask-image:linear-gradient(#000 35%,transparent);
-    background:linear-gradient(color-mix(in srgb,var(--background) 55%,transparent),color-mix(in srgb,var(--background) 12%,transparent) 70%,transparent)}
+  /* strong enough that a card's title passing under the buttons goes soft instead of reading beside them (2hh): it
+     was a 4 px blur over 64 px, and "ofit factor" stayed legible next to the mark */
+  .ui-edge{display:block;position:fixed;left:0;right:0;top:0;height:calc(env(safe-area-inset-top) + 76px);z-index:6;pointer-events:none;
+    -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);-webkit-mask-image:linear-gradient(#000 52%,transparent);mask-image:linear-gradient(#000 52%,transparent);
+    background:linear-gradient(color-mix(in srgb,var(--background) 82%,transparent),color-mix(in srgb,var(--background) 48%,transparent) 58%,transparent)}
 }
 @media (prefers-reduced-transparency:reduce){html body header.top:not(.th)::before,.ui-more-pop,html body header.top:not(.th) :is(.brand,.ui-more-btn,#isx-sync.inl){background:var(--float-solid);-webkit-backdrop-filter:none;backdrop-filter:none}
   .ui-edge{-webkit-backdrop-filter:none;backdrop-filter:none}}
@@ -1018,3 +1020,31 @@ html body .ui-dh-t b{font-weight:600}
 }
 /* the summary line under a row (UI.segs) wraps only between its parts (.ui-part), never inside "48 g fat" */
 html body .ui-part{display:inline-block;max-width:100%}
+/* ---------- a chart read with a finger, a month calendar swiped (ui.js, ARCHITECTURE.md 2hh) ---------- */
+/* up and down still scroll the page from a chart or a calendar; sideways is theirs. A held press selects nothing */
+html body :is(svg.chart,svg.radar){touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html body .cal{touch-action:pan-y}
+/* the column being read: its band as on a hover, its bar lit and the others dimmed, a hairline down a line chart and a
+   dot on each line where it crosses */
+html body svg.chart.ui-rd .hit.ui-rd-on{fill:var(--accent-soft)}
+html body svg.ui-rd rect:not(.hit):not(.ui-rd-bar){opacity:.3;transition:opacity .12s}
+html body svg.ui-rd rect.ui-rd-bar{opacity:1}
+html body svg.radar.ui-rd text.ui-rd-on{fill:var(--accent-text);font-weight:600}
+.ui-rd-x{stroke:var(--ui-dim);stroke-width:1;stroke-dasharray:3 3;pointer-events:none}
+.ui-rd-dot{position:fixed;z-index:54;width:10px;height:10px;margin:-7px 0 0 -7px;border:2px solid var(--ui-panel);border-radius:50%;background:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.28);pointer-events:none}
+/* the readout: what it is over what it says, on glass above the chart */
+.ui-rd-pop{position:fixed;left:0;top:0;z-index:55;box-sizing:border-box;max-width:min(84vw,340px);padding:7px 14px 8px;border-radius:16px;pointer-events:none;
+  display:flex;flex-direction:column;align-items:center;text-align:center;opacity:0;transform:translateY(4px) scale(.96);transition:opacity .14s,transform .14s var(--ui-ease);
+  background:var(--glass-sheen),var(--float);-webkit-backdrop-filter:var(--glass-clear-filter);backdrop-filter:var(--glass-clear-filter);border:1px solid var(--glass-edge);box-shadow:var(--shadow-pop)}
+.ui-rd-pop.ui-rd-show{opacity:1;transform:none}
+.ui-rd-k{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:500 12px/1.35 var(--ui-f);color:var(--ui-dim)}
+.ui-rd-v{font:600 15px/1.3 var(--ui-f);color:var(--ui-tx);font-variant-numeric:tabular-nums}
+.ui-rd-pop.ui-rd-1 .ui-rd-k{display:none}
+/* the new month slides in from the side the swipe came from; while a month moves, its card clips it */
+html body .ui-cal-sw{overflow:hidden;overflow:clip}
+@keyframes ui-cal-r{from{transform:translateX(40px);opacity:0}}
+@keyframes ui-cal-l{from{transform:translateX(-40px);opacity:0}}
+html body .cal.ui-cal-r{animation:ui-cal-r .28s var(--ui-ease) both}
+html body .cal.ui-cal-l{animation:ui-cal-l .28s var(--ui-ease) both}
+@media (prefers-reduced-motion:reduce){.ui-rd-pop{transition:none}html body .cal:is(.ui-cal-r,.ui-cal-l){animation:none}}
+@media (prefers-reduced-transparency:reduce){.ui-rd-pop{background:var(--float-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
