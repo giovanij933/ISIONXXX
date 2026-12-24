@@ -1030,6 +1030,12 @@ html body svg.chart.ui-rd .hit.ui-rd-on{fill:var(--accent-soft)}
 html body svg.ui-rd rect:not(.hit):not(.ui-rd-bar){opacity:.3;transition:opacity .12s}
 html body svg.ui-rd rect.ui-rd-bar{opacity:1}
 html body svg.radar.ui-rd text.ui-rd-on{fill:var(--accent-text);font-weight:600}
+/* the card's headline takes the reading (2ii): the label line says what the column is, the big number its value; both
+   keep their size (ui.js sets it) and the text may run on to the right, into the room ui.js measured for it */
+html body .ui-rd-lab{white-space:nowrap;overflow:visible!important;color:var(--accent-text)!important}
+html body .ui-rd-big{white-space:nowrap;overflow:visible!important;color:var(--text-primary)!important;font-variant-numeric:tabular-nums}
+html body .ui-rd-big.ui-rd-up{color:var(--success-text)!important}
+html body .ui-rd-big.ui-rd-dn{color:var(--error-text)!important}
 .ui-rd-x{stroke:var(--ui-dim);stroke-width:1;stroke-dasharray:3 3;pointer-events:none}
 .ui-rd-dot{position:fixed;z-index:54;width:10px;height:10px;margin:-7px 0 0 -7px;border:2px solid var(--ui-panel);border-radius:50%;background:var(--accent);box-shadow:0 1px 4px rgba(0,0,0,.28);pointer-events:none}
 /* the readout: what it is over what it says, on glass above the chart */
@@ -1048,3 +1054,17 @@ html body .cal.ui-cal-r{animation:ui-cal-r .28s var(--ui-ease) both}
 html body .cal.ui-cal-l{animation:ui-cal-l .28s var(--ui-ease) both}
 @media (prefers-reduced-motion:reduce){.ui-rd-pop{transition:none}html body .cal:is(.ui-cal-r,.ui-cal-l){animation:none}}
 @media (prefers-reduced-transparency:reduce){.ui-rd-pop{background:var(--float-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
+/* a log row swiped to delete (2ii), on phones, where a log row is a two-line grid: the app's own delete rides in each
+   row, hidden (.ui-lgdel); while a row slides it clips what slides off (.ui-lg-sw), and a red Delete widens on its right
+   (td.ui-lg-act, out of the row's flow); past the point where letting go deletes, its label keeps to its left edge */
+html body .ui-lgdel{display:none!important}
+@media (max-width:640px){
+  html body table.ui-lg>tbody>tr:has(.ui-lgdel){touch-action:pan-y}
+  html body table.ui-lg>tbody>tr.ui-lg-sw{position:relative;overflow:hidden;overflow:clip}
+  html body table.ui-lg>tbody>tr>td.ui-lg-act{position:absolute;top:4px;bottom:4px;right:0;width:0;box-sizing:border-box;display:flex!important;align-items:center;justify-content:center;
+    padding:0!important;border:0;border-radius:12px;background:var(--error);color:#fff;overflow:hidden;white-space:nowrap;cursor:pointer}
+  html body td.ui-lg-act>span{display:flex;flex-direction:column;align-items:center;gap:3px;padding:0 18px}
+  html body td.ui-lg-act svg{flex:none;width:20px;height:20px}
+  html body td.ui-lg-act b{font-size:12px;font-weight:600;line-height:1.2;letter-spacing:0}
+  html body table.ui-lg>tbody>tr>td.ui-lg-act.ui-lg-go{justify-content:flex-start}
+}

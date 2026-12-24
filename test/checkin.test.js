@@ -854,12 +854,16 @@ async function main() {
         s.scrollIntoView({ block: 'center' }); const b = s.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, pick: !!s.querySelector('.hit.pick') } });
       await p.waitForTimeout(300);
       const before = await cards(), y = box.y + box.h / 2;
-      const reading = () => p.evaluate(() => { const q = document.querySelector('.ui-rd-pop'), on = document.querySelectorAll('svg.chart .ui-rd-on');
-        return { show: !!q && q.classList.contains('ui-rd-show'), k: q?.querySelector('.ui-rd-k').textContent, v: q?.querySelector('.ui-rd-v').textContent, on: on.length,
-          want: on[0] && UI.readout(on[0].querySelector(':scope>title').textContent), i: on[0] ? [...on[0].parentElement.children].indexOf(on[0]) : -1 } });
+      // the reading: in the card's headline when it's on the screen (2ii: what over the value, the value the first " · "
+      // part, a long one cut with "…"), else in the pill
+      const reading = () => p.evaluate(() => { const q = document.querySelector('.ui-rd-pop'), on = document.querySelectorAll('svg.chart .ui-rd-on'), lab = document.querySelector('.ui-rd-lab'), big = document.querySelector('.ui-rd-big');
+        const w = on[0] && UI.readout(on[0].querySelector(':scope>title').textContent), parts = w && w[1].split(' · ');
+        return { show: !!big || !!q && q.classList.contains('ui-rd-show'), head: !!big, k: big ? lab.textContent : q?.querySelector('.ui-rd-k').textContent, v: big ? big.textContent : q?.querySelector('.ui-rd-v').textContent, on: on.length,
+          want: w && (big ? [[w[0], ...parts.slice(1)].filter(Boolean).join(' · '), parts[0]] : w), i: on[0] ? [...on[0].parentElement.children].indexOf(on[0]) : -1 } });
+      const says = (got, want) => got === want || got.endsWith('…') && want.startsWith(got.slice(0, -1).trimEnd());
       await slide(box.x + box.w * .2, y, box.w * .2, 6);
       const r1 = await reading();
-      assert.ok(r1.show && r1.on === 1 && r1.v && r1.k === r1.want[0] && r1.v === r1.want[1], `${name}: a slide reads the column under the finger: ${JSON.stringify(r1)}`);
+      assert.ok(r1.show && r1.on === 1 && r1.v && says(r1.k, r1.want[0]) && says(r1.v, r1.want[1]), `${name}: a slide reads the column under the finger: ${JSON.stringify(r1)}`);
       for (let k = 1; k <= 6; k++) { await T('touchMove', [{ x: box.x + box.w * (.4 + k * .07), y }]); await p.waitForTimeout(16) }
       const r2 = await reading();
       assert.ok(r2.show && r2.i > r1.i, `${name}: and follows it to the right: ${r1.i} → ${r2.i}`);
@@ -890,6 +894,71 @@ async function main() {
     // the edge under the phone header: blurred and faded enough that a card title under the buttons can't be read
     const edge = await p.evaluate(() => { const e = document.querySelector('.ui-edge'), s = e && getComputedStyle(e); return s ? [s.display, s.backdropFilter || s.webkitBackdropFilter, parseFloat(s.height)] : null });
     assert.ok(edge && edge[0] !== 'none' && /blur\((1[0-9]|[2-9]\d)px\)/.test(edge[1]) && edge[2] >= 70, `the header's edge blurs the page under it: ${edge}`);
+  });
+
+  await check('Touch (2ii): a chart\'s reading takes its card\'s headline (nothing moves, lifting puts it back); a log row swiped left shows Delete, deletes with Undo, and a full swipe deletes at once; a tap still opens it', async p => {
+    await p.clock.install({ time: new Date('2026-12-16T15:00:00') });
+    const cdp = await p.context().newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const slide = async (x0, y, dx, steps) => { await T('touchStart', [{ x: x0, y }]); for (let k = 1; k <= steps; k++) { await T('touchMove', [{ x: x0 + dx * k / steps, y: y + (k % 2) }]); await p.waitForTimeout(16) } };
+    const lift = async (ms = 450) => { await T('touchEnd', []); await p.waitForTimeout(ms) };
+    for (const name of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'data-analytics', 'rewire']) {
+      await p.goto(app(name));
+      if (name === 'nutrition') await p.evaluate(() => doAct('demo'));
+      else { await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render() }) }
+      await p.waitForSelector('svg.chart title', { state: 'attached' }); await p.waitForTimeout(1500);
+      // the headline: the first chart card with a big number and a label above it, both on the screen
+      const hb = await p.evaluate(() => { const s = [...document.querySelectorAll('svg.chart,svg.radar')].filter(s => s.querySelector('title')).find(s => { const c = s.closest('.card'), b = c && [...c.querySelectorAll('.big')].filter(e => e.compareDocumentPosition(s) & 4).at(-1); return b && b.previousElementSibling });
+        s.scrollIntoView({ block: 'center' }); const r = s.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } });
+      await p.waitForTimeout(300);
+      const card = () => p.evaluate(() => { const s = [...document.querySelectorAll('svg.chart,svg.radar')].filter(s => s.querySelector('title')).find(s => { const c = s.closest('.card'), b = c && [...c.querySelectorAll('.big')].filter(e => e.compareDocumentPosition(s) & 4).at(-1); return b && b.previousElementSibling }), c = s.closest('.card');
+        return { html: c.innerHTML.replace(/ class="[^"]*\bui-rd[-\w]*[^"]*"/g, ''), boxes: [...c.children].map(e => { const r = e.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].map(Math.round).join() }).join('|') } });
+      const c0 = await card();
+      await slide(hb.x + hb.w * .2, hb.y + hb.h / 2, hb.w * .3, 6);
+      const h1 = await p.evaluate(() => ({ head: !!document.querySelector('.ui-rd-big'), pill: !!document.querySelector('.ui-rd-pop.ui-rd-show'), v: document.querySelector('.ui-rd-big')?.textContent }));
+      const c1 = await card();
+      assert.ok(h1.head && !h1.pill && h1.v, `${name}: the reading is in the card's headline, not the pill: ${JSON.stringify(h1)}`);
+      assert.equal(c1.boxes, c0.boxes, `${name}: nothing in the card moves while it reads`);
+      await lift();
+      assert.equal((await p.evaluate(() => document.querySelector('.ui-rd-big,.ui-rd-lab'))), null, `${name}: lifting ends the headline reading`);
+      // (the card as it was: its text, and no reading's style or class left on it)
+      const c2 = await card();
+      assert.equal(c2.html.replace(/ style=""/g, ''), c0.html.replace(/ style=""/g, ''), `${name}: lifting puts the headline back as it was`);
+      // the log: LEARN's lessons can't be deleted, so they don't swipe
+      const ROWS = 'table.ui-lg>tbody>tr:has(.ui-lgdel)';
+      const row = (i = 0) => p.evaluate(([S, i]) => { const tr = document.querySelectorAll(S)[i] || document.querySelector('table.ui-lg>tbody>tr:not(.ui-dh)'); tr.scrollIntoView({ block: 'center' }); const r = tr.getBoundingClientRect(), d = tr.querySelector('.ui-lgdel'); return { x: r.x, y: r.y, w: r.width, h: r.height, id: d ? d.dataset.v || d.dataset.id : null } }, [ROWS, i]);
+      const state = () => p.evaluate(S => { const a = document.querySelector('.ui-lg-act'); return { act: a ? Math.round(parseFloat(a.style.width)) : null, go: !!a && a.classList.contains('ui-lg-go'), ed: !!document.querySelector('dialog[open],#modal:not(.hidden)'),
+        undo: !!document.querySelector('.ui-undo.ui-on'), ids: [...document.querySelectorAll(S)].map(tr => { const d = tr.querySelector('.ui-lgdel'); return d.dataset.v || d.dataset.id }) } }, ROWS);
+      await p.waitForTimeout(200);
+      let b = await row(); await p.waitForTimeout(200); b = await row();
+      if (name === 'data-analytics') {
+        assert.equal(b.id, null, 'LEARN: a lesson has no delete of its own');
+        await slide(b.x + b.w * .8, b.y + b.h / 2, -140, 8); await lift(300);
+        assert.equal((await state()).act, null, 'LEARN: a lesson doesn\'t swipe');
+        continue;
+      }
+      const y = b.y + b.h / 2, x0 = b.x + b.w * .8, id0 = b.id;
+      // a partial swipe: the row stays open over its Delete (88 px), and opens no entry
+      await slide(x0, y, -70, 8); await lift();
+      let s = await state();
+      assert.ok(s.act === 88 && !s.ed, `${name}: a partial swipe leaves the row open over Delete: ${JSON.stringify({ act: s.act, ed: s.ed })}`);
+      // a tap on the open row closes it, and opens nothing
+      await p.touchscreen.tap(b.x + 40, y); await p.waitForTimeout(450); s = await state();
+      assert.ok(s.act === null && !s.ed, `${name}: a tap on the open row closes it and opens nothing`);
+      // Delete: the row goes, with Undo; Undo brings it back
+      await slide(x0, y, -70, 8); await lift(); await p.touchscreen.tap(b.x + b.w - 30, y); await p.waitForTimeout(600); s = await state();
+      assert.ok(!s.ids.includes(id0) && s.undo && !s.ed, `${name}: Delete deletes the row and offers Undo`);
+      await p.locator('.ui-undo.ui-on .ui-undo-b').tap(); await p.waitForTimeout(500);
+      assert.ok((await state()).ids.includes(id0), `${name}: Undo brings it back`);
+      // a full swipe deletes at once
+      b = await row(); await slide(b.x + b.w * .8, b.y + b.h / 2, -b.w * .75, 10); s = await state();
+      assert.ok(s.go, `${name}: past half the row, Delete says it will delete`);
+      await lift(600); s = await state();
+      assert.ok(!s.ids.includes(b.id) && s.undo, `${name}: a full swipe deletes the row at once, with Undo`);
+      await p.locator('.ui-undo.ui-on .ui-undo-b').tap(); await p.waitForTimeout(500);
+      // a quick tap on a row still opens its entry
+      b = await row(1); await p.touchscreen.tap(b.x + 60, b.y + b.h / 2); await p.waitForTimeout(500);
+      assert.ok((await state()).ed, `${name}: a tap on a row still opens its entry`);
+    }
   });
 
   await check('Haptics (2ff): a main button and a choice tick, an everyday button does not, a delete ticks twice, nothing before the first touch; an iPhone ticks by its switch', async p => {

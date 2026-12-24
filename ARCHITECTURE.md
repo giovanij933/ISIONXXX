@@ -762,7 +762,7 @@ carried its date and value in a `<title>`, which a mouse shows on hover and a ph
   edge when the header would cover it. Mouse and pen keep the hover titles.
 - **Columns that stand for several days** (a long range drawn as one bar per 4 days) now say what the bar draws
   (the average its caption names) instead of only the dates: JOURNAL "avg +$241.67" and "avg 3 trades", MEDITATE
-  "avg before 5.2 → after 5.7", TRAINING "avg 7,883 lb", REWIRE "avg 1.8 beaten · 0 slips" or "avg 3.2 over 5 urges".
+  "avg before 5.2 → after 5.7", TRAINING "avg 7,883 lb", REWIRE "avg 1.8 beaten, 0 slips" or "avg 3.2 over 5 urges".
   NUTRITION and LEARN already did.
 - **A month calendar follows a sideways swipe**: it moves with the finger, inside its card, and past a quarter of
   its width (or on a quick flick) it presses that side's month arrow (`aria-label` "Next month" or "Previous
@@ -772,6 +772,39 @@ carried its date and value in a `<title>`, which a mouse shows on hover and a ph
 - **The edge under the phone header is stronger** (`.ui-edge`: 12 px blur, not 4, over 76 px, with more of the
   page's colour): a card title sliding under the logo and the buttons goes soft instead of staying half-readable
   beside them ("ily minutes" next to MEDITATE's mark).
+
+**2ii. A reading in the card's own headline; a log row swiped to delete.** Two touches iPhone apps have taught
+(ui.js and ui.css, and one hidden button in each app's log row):
+- **The headline takes the reading.** While a finger reads a chart (2hh), the card's own big number says the
+  column's value and the line above it (its label, or the card's title) what the column is, as Stocks and Health
+  do; lifting the finger puts back what they said, exactly (text, style and class). The number is the last `.big`
+  before the chart and the line its previous sibling (`.k`, `.lbl`, `.h` or a heading). The value is the reading's
+  first " · " part and the rest goes on the line above ("Jun 18 – Jun 23 · on target" over "avg 2,443 kcal"), so
+  apps put the amount first: JOURNAL's equity and drawdown points ("Sep 3, 2026: +$31,480.00 · Long MES +$120.00",
+  the card's title already says which line), LEARN's accuracy ("48% so far" before the lesson, whose name can hold
+  a colon), NUTRITION's omega-3 weeks ("6.8 g · EPA + DHA, 194% of 3.5 g") and REWIRE's wins ("656 wins so far ·
+  2 beaten, 1 good"; a day's "2 beaten, 0 slips" is one value, joined by a comma). A value with a sign takes its
+  colour (+ green, − red), any other the plain text colour; the line above is in the accent colour while it reads.
+  Nothing on the page moves: both boxes keep their laid-out size (not their drawn size: a card may be scaled while
+  it rises into place) and the text may run on into free space to its right, up to whatever stands there (the
+  stats beside JOURNAL's equity on a tablet) or the edge of the box it sits in (a box that hugs its text, like a flex
+  row's item, doesn't count; a stretched column item does). A value longer than that gets smaller, to 13 px, and
+  then ends in "…", as a long line above does. The pill is left to cards without such a headline, or with it off
+  the screen. Also: the bar(s) lit while reading are now those whose middle stands in the column, not those drawn
+  just before it, so charts that draw all their bars first (NUTRITION's protein and fiber, LEARN's weekly XP, with
+  a label in between) light the bar being read instead of dimming it with the rest.
+- **A log row swiped to delete.** On a phone (≤ 640 px, where a log row is a two-line grid; a wider screen's log is a
+  table scrolled sideways, and a mouse never swipes), a row the app lets you delete carries that delete in a hidden
+  button (`.ui-lgdel`, `data-a="del"` or `data-act="del"`: the action its editor's Delete runs, `.ui-del` being that
+  editor button). A swipe to the left slides the row's cells aside, clipped by the row, over a red Delete that widens
+  on its right. Let go past half of Delete's 88 px and the row stays open, Delete there to tap; past half the row's
+  width it goes at once, and a tick and Delete's label moving to its leading edge say so first. Either way the row
+  slides out and ui.js clicks the hidden button: the app saves, draws the log again and offers Undo, as from the
+  editor (so a sync sees the same delete). A tap on the open row, a scroll, or a touch anywhere else closes it (a
+  tap on another row only closes it); the tap a swipe ends in is dropped, so a swipe never opens a row and a tap
+  still does; up or down from a row still scrolls (`touch-action: pan-y` on phones). JOURNAL, MEDITATE, TRAINING,
+  NUTRITION and REWIRE (its own entries; rows another app owns have no delete) have it; LEARN's lessons can't be
+  deleted, so they don't swipe.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
