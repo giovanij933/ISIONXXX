@@ -113,6 +113,17 @@ both, the arrows off at either end, a page past the end showing the last one, no
 year on a day from last year, no days when sorted by value, none at all for no rows, rows whose time can't be read
 last under "No date", and empty parts dropped.
 
+And touch (2hh), in all six apps on a phone, with Chrome's own touch input (so `touch-action` and the tap a browser
+makes from a touch both count): every column of every chart says what it is and a value, a stretch of days too; a
+finger slid across a chart shows the pill for the column under it, as its title says, and follows it to the right;
+lifting puts it away and filters nothing, and a quick tap on a column still filters. A month calendar swiped to the
+left shows the next month, a short drag springs back and leaves it where it was, and a swipe to the right goes back.
+The edge under the phone header blurs (10 px or more) over at least 70 px. `ui.test.html` checks `UI.readout`'s
+splits, a slide on a made-up chart (the pill, the bars lit, one guide line and one dot, the click after it dropped, a
+quick tap kept, an up-and-down move not read) and a made-up calendar (a swipe presses its arrow and the new month
+slides in, a short one springs back, a day still clicks, an arrow that is off only lets it move a third as far; the
+click a swipe ends in dropped even on the month the app drew again, and an arrow inside the calendar still pressed).
+
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
 Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its
 empty start used to wipe them everywhere) and keeps what it logged before joining.

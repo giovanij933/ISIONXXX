@@ -833,6 +833,65 @@ async function main() {
     }
   });
 
+  await check('Touch (2hh): a finger slid across a chart reads the column under it (every column says what it is and a value) and filters nothing, a quick tap still filters; a sideways swipe turns a calendar\'s month; card titles blur under the phone header', async p => {
+    await p.clock.install({ time: new Date('2026-12-16T15:00:00') });
+    // a real finger, through Chrome's touch input: touch-action and the tap a browser makes from a touch both apply
+    const cdp = await p.context().newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const slide = async (x0, y, dx, steps) => { await T('touchStart', [{ x: x0, y }]); for (let k = 1; k <= steps; k++) { await T('touchMove', [{ x: x0 + dx * k / steps, y }]); await p.waitForTimeout(16) } };
+    const lift = async () => { await T('touchEnd', []); await p.waitForTimeout(450) };
+    const cards = () => p.evaluate(() => [...document.querySelectorAll('.card')].map(c => c.innerText).join('|'));
+    for (const name of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'data-analytics', 'rewire']) {
+      await p.goto(app(name));
+      if (name === 'nutrition') await p.evaluate(() => doAct('demo'));
+      else { await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render() }) }
+      await p.waitForSelector('svg.chart title', { state: 'attached' }); await p.waitForTimeout(1500);   // JOURNAL draws again once its pictures load
+      // every column of every chart says what it is and a value ("Dec 9, 2026: +$1,173.00"), a stretch of days too
+      const bare = await p.evaluate(() => [...document.querySelectorAll('svg.chart,svg.radar')].flatMap(s => [...s.querySelectorAll('title')].filter(t => t.parentElement !== s))
+        .map(t => UI.readout(t.textContent)).filter(r => !r[0] || !r[1]).map(r => r[1]));
+      assert.deepEqual(bare.slice(0, 3), [], `${name}: a chart column whose title gives no value`);
+      // a chart whose columns filter when tapped (NUTRITION's charts don't: its first), in the middle of the screen
+      const box = await p.evaluate(() => { const s = [...document.querySelectorAll('svg.chart')].find(s => s.querySelector('.hit.pick')) || document.querySelector('svg.chart:has(title)');
+        s.scrollIntoView({ block: 'center' }); const b = s.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height, pick: !!s.querySelector('.hit.pick') } });
+      await p.waitForTimeout(300);
+      const before = await cards(), y = box.y + box.h / 2;
+      const reading = () => p.evaluate(() => { const q = document.querySelector('.ui-rd-pop'), on = document.querySelectorAll('svg.chart .ui-rd-on');
+        return { show: !!q && q.classList.contains('ui-rd-show'), k: q?.querySelector('.ui-rd-k').textContent, v: q?.querySelector('.ui-rd-v').textContent, on: on.length,
+          want: on[0] && UI.readout(on[0].querySelector(':scope>title').textContent), i: on[0] ? [...on[0].parentElement.children].indexOf(on[0]) : -1 } });
+      await slide(box.x + box.w * .2, y, box.w * .2, 6);
+      const r1 = await reading();
+      assert.ok(r1.show && r1.on === 1 && r1.v && r1.k === r1.want[0] && r1.v === r1.want[1], `${name}: a slide reads the column under the finger: ${JSON.stringify(r1)}`);
+      for (let k = 1; k <= 6; k++) { await T('touchMove', [{ x: box.x + box.w * (.4 + k * .07), y }]); await p.waitForTimeout(16) }
+      const r2 = await reading();
+      assert.ok(r2.show && r2.i > r1.i, `${name}: and follows it to the right: ${r1.i} → ${r2.i}`);
+      await lift();
+      const r3 = await reading();
+      assert.ok(!r3.show && r3.on === 0, `${name}: lifting the finger puts the reading away`);
+      assert.equal(await cards(), before, `${name}: reading a chart filters nothing`);
+      if (box.pick) {
+        // found again just before the tap (the page can move under the test: in REWIRE a weekly chart once sat where the
+        // hour chart had been), and one that filters (an empty column has nothing to show)
+        const hit = await p.evaluate(() => { const H = [...[...document.querySelectorAll('svg.chart')].find(s => s.querySelector('.hit.pick')).querySelectorAll('.hit.pick')], r = H[H.length >> 1].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } });
+        await p.touchscreen.tap(hit.x, hit.y); await p.waitForTimeout(700);
+        assert.notEqual(await cards(), before, `${name}: a quick tap on a column still filters to it`);
+      }
+      // the calendar: a swipe to the left is the next month, to the right the month before; a short drag springs back
+      const cal = await p.evaluate(() => { const c = document.querySelector('.cal'); c.scrollIntoView({ block: 'center' }); const b = c.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height } });
+      await p.waitForTimeout(300);
+      const month = () => p.evaluate(() => (document.querySelector('.cal').closest('.card').querySelector('button[aria-label="Next month"]').parentElement.textContent.match(/[A-Z][a-z]+ \d{4}/) || [''])[0]);
+      const m0 = await month(), cy = cal.y + cal.h / 2, d = new Date(m0 + ' 1'), m1 = new Date(d.getFullYear(), d.getMonth() + 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
+      await slide(cal.x + cal.w * .8, cy, -cal.w * .6, 8); await lift();
+      assert.equal(await month(), m1, `${name}: a swipe to the left shows the next month (from ${m0})`);
+      await slide(cal.x + cal.w * .5, cy, 30, 3); await lift();
+      assert.equal(await month(), m1, `${name}: a short drag springs back`);
+      assert.equal(await p.evaluate(() => document.querySelector('.cal').style.transform), '', `${name}: and leaves the calendar where it was`);
+      await slide(cal.x + cal.w * .2, cy, cal.w * .6, 8); await lift();
+      assert.equal(await month(), m0, `${name}: a swipe to the right goes back to ${m0}`);
+    }
+    // the edge under the phone header: blurred and faded enough that a card title under the buttons can't be read
+    const edge = await p.evaluate(() => { const e = document.querySelector('.ui-edge'), s = e && getComputedStyle(e); return s ? [s.display, s.backdropFilter || s.webkitBackdropFilter, parseFloat(s.height)] : null });
+    assert.ok(edge && edge[0] !== 'none' && /blur\((1[0-9]|[2-9]\d)px\)/.test(edge[1]) && edge[2] >= 70, `the header's edge blurs the page under it: ${edge}`);
+  });
+
   await check('Haptics (2ff): a main button and a choice tick, an everyday button does not, a delete ticks twice, nothing before the first touch; an iPhone ticks by its switch', async p => {
     const kit = '<div style="position:fixed;left:0;top:220px;z-index:99999;background:#fff"><button class="pri" id="h1">Save</button> <button id="h2">Export</button> <button id="h3" aria-pressed="false">Long</button></div>';
     // Android: navigator.vibrate, recorded. The page's "touched yet" is the test's: Playwright's evaluate counts as a touch

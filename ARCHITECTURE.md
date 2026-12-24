@@ -749,6 +749,30 @@ side), and each page reads like a feed (`F.list`, on the object `UI.filter` retu
 - **A summary line wraps only between its parts** (`UI.segs`: the parts as inline blocks joined by " · "), so "48 g
   fat", "mood 5.5 → 7" or "6684.75 → 6691.25" never break in two; a part longer than the line still wraps.
 
+**2hh. Touch: a chart read with a finger, a month swiped, a cleaner edge under the header.** Every chart column
+carried its date and value in a `<title>`, which a mouse shows on hover and a phone never does. Now (ui.js, on any
+`svg.chart` or `svg.radar` with titles, no app code):
+- **A chart read with a finger.** A press held still (350 ms) or a finger moved sideways (8 px) starts a reading: a
+  glass pill above the chart says what the column is and its value ("May 20, 2026" / "Equity +$14,127.50",
+  `UI.readout` splitting the title at its first ": " or " · " and dropping "— click to …"), the column lights up and
+  the other bars dim, and a line chart gets a dashed guide at that column with a dot on each line in the line's
+  colour. Sliding moves it column by column, with a tick (`haptic('select')`). Lifting the finger puts it away, and
+  the tap the browser makes from it is dropped, so reading never filters; a quick tap still filters as before. A
+  finger that moves up or down first scrolls the page (`touch-action: pan-y`). The pill sits under the chart's top
+  edge when the header would cover it. Mouse and pen keep the hover titles.
+- **Columns that stand for several days** (a long range drawn as one bar per 4 days) now say what the bar draws
+  (the average its caption names) instead of only the dates: JOURNAL "avg +$241.67" and "avg 3 trades", MEDITATE
+  "avg before 5.2 → after 5.7", TRAINING "avg 7,883 lb", REWIRE "avg 1.8 beaten · 0 slips" or "avg 3.2 over 5 urges".
+  NUTRITION and LEARN already did.
+- **A month calendar follows a sideways swipe**: it moves with the finger, inside its card, and past a quarter of
+  its width (or on a quick flick) it presses that side's month arrow (`aria-label` "Next month" or "Previous
+  month", so it works in every app), and the new month slides in from that side. A short drag springs back; an arrow
+  that is off (no month that way) lets it move only a third as far. Taps on days work as before, and the swipe's own
+  tap is dropped. Reduced motion skips the slide.
+- **The edge under the phone header is stronger** (`.ui-edge`: 12 px blur, not 4, over 76 px, with more of the
+  page's colour): a card title sliding under the logo and the buttons goes soft instead of staying half-readable
+  beside them ("ily minutes" next to MEDITATE's mark).
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the

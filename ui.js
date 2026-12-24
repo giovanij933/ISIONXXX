@@ -987,6 +987,161 @@
   ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
   document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault() }, { passive: false });
 
+  /* ---------- a chart read with a finger (ARCHITECTURE.md 2hh) ----------
+     Each column of a chart carries a <title> ("Dec 9, 2026: +$1,173.00 — click to show this day"): a mouse shows it on
+     hover, a phone never did. On a touch screen a sideways slide across a chart, or a press held still on it, reads the
+     column under the finger: its title, without the click hint, in a glass pill above the chart (what it is over what
+     it says: "Dec 9, 2026" over "+$1,173.00"), that column's bar lit and the others dimmed, a hairline down the column
+     and a dot where it crosses each line, and a tick for each new column. Lifting the finger puts it away, and the tap
+     the slide would end in is dropped, so reading never filters the page. A quick tap still does what it did (the
+     app's own click: show that day). The page still scrolls up and down from a chart (touch-action: pan-y) until the
+     chart is being read; then it holds still. A radar reads the label nearest the finger. A mouse keeps the titles.
+       UI.readout(title) → [what, says]: the title without its hint, split at its first ": " or " · " */
+  const RD_HINT = /\s+[—–]\s+(click|tap)\b.*$/i, RD_HOLD = 350, RD_SLOP = 8;
+  function readout(t) {
+    t = String(t || '').replace(RD_HINT, '').trim();
+    const i = [t.indexOf(': '), t.indexOf(' · ')].filter(j => j > 0).sort((a, b) => a - b)[0];
+    return i == null ? ['', t] : [t.slice(0, i).trim(), t.slice(i + (t[i] === ':' ? 2 : 3)).trim()];
+  }
+  let rd = null, rdEat = null, rdPop = null;
+  // the columns: whatever in the chart carries a title of its own (the apps' path.hit, a radar's labels)
+  const rdCols = svg => [...svg.querySelectorAll('title')].map(t => t.parentElement).filter(e => e !== svg && e.closest('svg') === svg);
+  function rdStart(s) {
+    if (!s.svg.isConnected) return rdEnd();
+    s.cols = rdCols(s.svg); if (!s.cols.length) return rdEnd();
+    s.box = s.svg.getBoundingClientRect(); s.boxes = s.cols.map(c => c.getBoundingClientRect());
+    // a chart's columns run its full height and are picked by x alone; a radar's labels by how near they are
+    s.byX = s.boxes.filter(b => b.height > s.box.height * .8).length > s.cols.length / 2;
+    s.on = true; s.i = -1; s.dots = []; s.svg.classList.add('ui-rd');
+    if (!rdPop) { rdPop = document.createElement('div'); rdPop.className = 'ui-rd-pop'; rdPop.setAttribute('aria-hidden', 'true'); rdPop.innerHTML = '<span class="ui-rd-k"></span><b class="ui-rd-v"></b>' }
+    if (!rdPop.isConnected) document.body.append(rdPop);
+    rdMove(s);
+    rdPop.classList.add('ui-rd-show');
+  }
+  function rdPick(s) {
+    let best = 0, bd = Infinity;
+    s.boxes.forEach((b, i) => {
+      const cx = (b.left + b.right) / 2, d = s.byX ? (s.x >= b.left && s.x < b.right ? -1 : Math.abs(s.x - cx)) : Math.hypot(s.x - cx, s.y - (b.top + b.bottom) / 2);
+      if (d < bd) { bd = d; best = i }
+    });
+    return best;
+  }
+  function rdClear(s) {
+    s.svg.querySelectorAll('.ui-rd-on,.ui-rd-bar').forEach(e => e.classList.remove('ui-rd-on', 'ui-rd-bar'));
+    s.svg.querySelectorAll('.ui-rd-x').forEach(e => e.remove()); (s.dots || []).forEach(d => d.remove()); s.dots = [];
+  }
+  function rdMove(s) {
+    if (!s.svg.isConnected) return rdEnd();
+    const i = rdPick(s); if (i === s.i) return;
+    s.i = i; const c = s.cols[i], [k, v] = readout(c.querySelector(':scope>title').textContent);
+    rdClear(s); c.classList.add('ui-rd-on');
+    // the column's bar (or a stack's bars): the rects drawn just before its column
+    for (let e = c.previousElementSibling; e && e.localName === 'rect' && !e.classList.contains('hit'); e = e.previousElementSibling) e.classList.add('ui-rd-bar');
+    // a line chart: a hairline down the column, and a dot where it crosses each line (a line has a point per column)
+    const L = s.byX ? [...s.svg.querySelectorAll('polyline')].filter(p => p.points.numberOfItems === s.cols.length) : [], m = L.length && s.svg.getScreenCTM();
+    if (m) {
+      const bb = c.getBBox(), x = (bb.x + bb.width / 2).toFixed(1), vb = s.svg.viewBox.baseVal;
+      s.svg.insertAdjacentHTML('beforeend', `<line class="ui-rd-x" x1="${x}" x2="${x}" y1="${vb ? vb.y : 0}" y2="${vb ? vb.y + vb.height : bb.height}" vector-effect="non-scaling-stroke"/>`);
+      L.forEach(p => {
+        const q = p.points.getItem(i), pt = new DOMPoint(q.x, q.y).matrixTransform(m), d = document.createElement('i');
+        d.className = 'ui-rd-dot'; d.setAttribute('aria-hidden', 'true'); d.style.left = pt.x + 'px'; d.style.top = pt.y + 'px';
+        const st = getComputedStyle(p).stroke; if (st && st !== 'none') d.style.background = st;
+        document.body.append(d); s.dots.push(d);
+      });
+    }
+    rdPop.querySelector('.ui-rd-k').textContent = k; rdPop.querySelector('.ui-rd-v').textContent = v; rdPop.classList.toggle('ui-rd-1', !k);
+    // above the chart, centred on the column and kept on screen; below it when the header would cover it
+    const b = s.boxes[i], w = rdPop.offsetWidth, h = rdPop.offsetHeight, hd = document.querySelector('header.top'), top = hd ? hd.getBoundingClientRect().bottom + 6 : 8;
+    rdPop.style.left = Math.round(Math.min(Math.max(8, (b.left + b.right) / 2 - w / 2), innerWidth - w - 8)) + 'px';
+    rdPop.style.top = Math.round(s.box.top - h - 10 >= top ? s.box.top - h - 10 : s.box.bottom + 10) + 'px';
+    haptic('select');
+  }
+  function rdEnd(eat) {
+    const s = rd; rd = null; if (!s) return; clearTimeout(s.tm); if (!s.on) return;
+    rdClear(s); s.svg.classList.remove('ui-rd'); if (rdPop) rdPop.classList.remove('ui-rd-show');
+    if (eat) rdEat = Date.now();
+  }
+  document.addEventListener('pointerdown', e => {
+    if (rd) rdEnd();
+    rdEat = swEat = null;   // a new touch: only the tap that ends a slide or a swipe is dropped, never the next one
+    if (e.pointerType === 'mouse' || !e.isPrimary) return;
+    const svg = e.target.closest?.('svg.chart,svg.radar'); if (!svg || !svg.querySelector('title')) return;
+    const s = rd = { svg, id: e.pointerId, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, on: false };
+    s.tm = setTimeout(() => { if (rd === s && !s.on) rdStart(s) }, RD_HOLD);   // held still: read where it is
+  }, true);
+  document.addEventListener('pointermove', e => {
+    const s = rd; if (!s || e.pointerId !== s.id) return;
+    s.x = e.clientX; s.y = e.clientY;
+    if (s.on) return rdMove(s);
+    const dx = Math.abs(s.x - s.x0), dy = Math.abs(s.y - s.y0);
+    if (dx > RD_SLOP && dx > dy) rdStart(s); else if (dy > RD_SLOP) rdEnd();   // up or down: the page scrolls
+  }, true);
+  document.addEventListener('pointerup', e => { if (rd && e.pointerId === rd.id) rdEnd(true) }, true);
+  document.addEventListener('pointercancel', e => { if (rd && e.pointerId === rd.id) rdEnd() }, true);
+  document.addEventListener('touchmove', e => { if ((rd && rd.on || sw && sw.on) && e.cancelable) e.preventDefault() }, { passive: false });
+  document.addEventListener('contextmenu', e => { if (rd || sw && sw.on) e.preventDefault() }, true);
+  // the tap a slide or a swipe ends in (if the browser makes one) is dropped: it read or turned the page, not chose.
+  // Only that one: a click on a chart (a calendar) with no touch since, within half a second. Any chart or calendar:
+  // the app may have drawn it again in between, and the browser's click lands on the new one
+  const eats = (t, e, sel) => t && Date.now() - t < 500 && e.target.closest?.(sel);
+  addEventListener('click', e => {
+    if (eats(rdEat, e, 'svg.chart,svg.radar')) rdEat = null; else if (eats(swEat, e, '.cal')) swEat = null; else return;
+    e.preventDefault(); e.stopImmediatePropagation();
+  }, true);
+
+  /* ---------- a month calendar follows a sideways swipe (ARCHITECTURE.md 2hh) ----------
+     A calendar (.cal) changed month only with the arrows in its bar. A sideways swipe on it does too: the month
+     follows the finger and, past a quarter of its width or on a flick, goes (a swipe to the left is the next month,
+     which slides in from the right), or springs back if not. The swipe presses the bar's own arrow ("Next month"), so
+     the app changes month as it always did; when that arrow is off, the month only gives a little. A tap on a day
+     still opens it, and the page still scrolls up and down from a calendar (touch-action: pan-y). */
+  let sw = null, swEat = null;
+  const swCard = cal => cal.closest('.card,.ui-card,section') || cal.parentElement;
+  const swBtn = (cal, next) => { const c = swCard(cal); return c && c.querySelector(`button[aria-label="${next ? 'Next' : 'Previous'} month"]`) };
+  // while a month moves, its card clips it (.ui-cal-sw), so it slides under the card's edge, not across the screen
+  const swClip = (cal, ms) => { const c = swCard(cal); if (!c) return; clearTimeout(c.uiSwT); c.classList.add('ui-cal-sw'); if (ms) c.uiSwT = setTimeout(() => c.classList.remove('ui-cal-sw'), ms) };
+  function swBack(cal) {
+    if (!cal.style.transform) return swClip(cal, 1);
+    cal.style.transition = 'transform .3s var(--ui-ease,ease-out),opacity .3s var(--ui-ease,ease-out)'; cal.style.transform = cal.style.opacity = '';
+    setTimeout(() => { cal.style.transition = '' }, 320); swClip(cal, 320);
+  }
+  document.addEventListener('pointerdown', e => {
+    if (sw) { swBack(sw.cal); sw = null }
+    if (e.pointerType === 'mouse' || !e.isPrimary) return;
+    const cal = e.target.closest?.('.cal'); if (!cal || !swBtn(cal, 1) && !swBtn(cal, 0)) return;
+    sw = { cal, id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, v: 0, lx: e.clientX, lt: e.timeStamp, on: false };
+  }, true);
+  document.addEventListener('pointermove', e => {
+    const s = sw; if (!s || e.pointerId !== s.id) return;
+    const dx = e.clientX - s.x0, dy = e.clientY - s.y0;
+    if (!s.on) {
+      if (Math.abs(dy) > 10 && Math.abs(dy) >= Math.abs(dx)) { sw = null; return }   // up or down: the page scrolls
+      if (Math.abs(dx) <= 10 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+      s.on = true; s.cal.style.transition = 'none'; swClip(s.cal);
+    }
+    const b = swBtn(s.cal, dx < 0);
+    s.dx = b && !b.disabled ? dx : dx / 3;
+    if (e.timeStamp > s.lt) { s.v = (e.clientX - s.lx) / (e.timeStamp - s.lt); s.lx = e.clientX; s.lt = e.timeStamp }
+    s.cal.style.transform = `translateX(${s.dx.toFixed(1)}px)`;
+    s.cal.style.opacity = String(1 - Math.min(.45, Math.abs(s.dx) / (s.cal.offsetWidth * 1.5)));
+  }, true);
+  function swEnd(e, up) {
+    const s = sw; if (!s || e.pointerId !== s.id) return; sw = null; if (!s.on) return;
+    const next = s.dx < 0, b = swBtn(s.cal, next), w = s.cal.offsetWidth || 1;
+    const go = up && b && !b.disabled && (Math.abs(s.dx) > w / 4 || Math.abs(s.dx) > 30 && Math.abs(s.v) > .45 && (s.v < 0) === next);
+    if (!go) { swEat = Date.now(); return swBack(s.cal) }
+    const i = [...document.querySelectorAll('.cal')].indexOf(s.cal);
+    s.cal.style.transition = s.cal.style.transform = s.cal.style.opacity = '';
+    b.click(); haptic('select'); swEat = Date.now();   // after the arrow's own click, which is never dropped
+    // the new month comes in from the side the finger came from (the app drew it again, or this one changed)
+    const n = document.querySelectorAll('.cal')[i] || s.cal;
+    if (!n.isConnected || matchMedia('(prefers-reduced-motion: reduce)').matches) return swClip(n, 1);
+    n.classList.remove('ui-cal-l', 'ui-cal-r'); void n.offsetWidth; n.classList.add(next ? 'ui-cal-r' : 'ui-cal-l'); swClip(n, 400);
+    setTimeout(() => n.classList.remove('ui-cal-l', 'ui-cal-r'), 400);
+  }
+  document.addEventListener('pointerup', e => swEnd(e, true), true);
+  document.addEventListener('pointercancel', e => swEnd(e, false), true);
+
   /* ---------- plans: what each app would start next, for TODAY's plan card ----------
      An app registers a builder once its data is loaded: UI.planner(app, srcKeys, build). build() returns the rows to
      show, [{title, sub, act, h0, h1}]: act is the app action that starts it (the same names TODAY's {isx:'do'} uses),
@@ -1528,5 +1683,5 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      filters above the one card that says what to do. */
   function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
 
-  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, version: '1.17.0' };
+  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, version: '1.18.0' };
 })();

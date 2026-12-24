@@ -237,6 +237,60 @@ t('list: a row whose time can\'t be read goes under "No date", and the list stil
 t('segs: parts joined by " · " in spans that keep each part whole; empty parts dropped, 0 kept',()=>{
   const s=html(`<p>${UI.segs(['9:14 PM','',null,0,false,'48 g fat'])}</p>`),P=[...s.querySelectorAll('.ui-part')];
   return P.length===3&&s.textContent==='9:14 PM · 0 · 48 g fat'&&P[2].textContent==='48 g fat'&&UI.segs([])===''&&/^\d{1,2}:\d{2} [AP]M$/.test(UI.tm(Date.now()))});
+// a chart read with a finger, a month calendar swiped (ARCHITECTURE.md 2hh): touches made here as pointer events
+t('readout: a chart column\'s title without its click hint, as what it is over what it says',()=>{
+  const eq=(s,a,b)=>{const r=UI.readout(s);return r[0]===a&&r[1]===b};
+  return eq('Dec 9, 2026: +$1,173.00 — click to show this day','Dec 9, 2026','+$1,173.00')&&eq('Dec 17, 2025 · Equity -$72.50 — click to show this day','Dec 17, 2025','Equity -$72.50')
+    &&eq('Dec 18 – Dec 19: avg 2,403 kcal · on target','Dec 18 – Dec 19','avg 2,403 kcal · on target')&&eq('Payoff (avg win ÷ avg loss): 1.07 · 53/100','Payoff (avg win ÷ avg loss)','1.07 · 53/100')
+    &&eq('Dec 17, 2025 – Dec 19, 2025','','Dec 17, 2025 – Dec 19, 2025')&&eq(null,'','')});
+const pe=(el,type,x,y)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerId:7,pointerType:'touch',isPrimary:true,clientX:x,clientY:y}));
+const tap=el=>el.dispatchEvent(new MouseEvent('click',{bubbles:true,cancelable:true}));
+t('chart: a sideways slide reads the column under the finger, and the tap it ends in is dropped; a quick tap still clicks',()=>{
+  const s=html(`<svg class="chart" viewBox="0 0 300 100" preserveAspectRatio="none" style="display:block;width:300px;height:100px">${[0,1,2].map(i=>`<rect x="${i*100+30}" y="20" width="40" height="80"/><path class="hit pick" data-i="${i}" d="M${i*100} 0h100v100h-100z"><title>Day ${i+1}: ${i*10} min — click to show this day</title></path>`).join('')}<polyline points="50,90 150,50 250,10"/></svg>`);
+  const svg=s.querySelector('svg'),P=svg.querySelectorAll('path.hit'),b=svg.getBoundingClientRect(),y=b.top+50,hits=[];
+  s.addEventListener('click',e=>{const h=e.target.closest('.hit');if(h)hits.push(h.dataset.i)});
+  pe(P[0],'pointerdown',b.left+20,y);pe(P[0],'pointermove',b.left+40,y+2);   // 20 px sideways: it reads
+  const pop=document.querySelector('.ui-rd-pop'),rk=()=>pop.querySelector('.ui-rd-k').textContent,rv=()=>pop.querySelector('.ui-rd-v').textContent;
+  const ok1=pop.classList.contains('ui-rd-show')&&rk()==='Day 1'&&rv()==='0 min'&&P[0].classList.contains('ui-rd-on')&&svg.querySelector('rect').classList.contains('ui-rd-bar')
+    &&svg.querySelectorAll('.ui-rd-x').length===1&&document.querySelectorAll('.ui-rd-dot').length===1;
+  pe(P[0],'pointermove',b.left+250,y);
+  const ok2=rv()==='20 min'&&P[2].classList.contains('ui-rd-on')&&!P[0].classList.contains('ui-rd-on')&&svg.querySelectorAll('.ui-rd-x').length===1;
+  pe(P[0],'pointerup',b.left+250,y);tap(P[2]);   // the tap the slide ends in: dropped, so it doesn't filter
+  const ok3=!pop.classList.contains('ui-rd-show')&&!svg.querySelector('.ui-rd-on,.ui-rd-x')&&!document.querySelector('.ui-rd-dot')&&!svg.classList.contains('ui-rd')&&!hits.length;
+  pe(P[1],'pointerdown',b.left+150,y);pe(P[1],'pointerup',b.left+150,y);tap(P[1]);   // a quick tap: no reading, the click goes on
+  pe(P[1],'pointerdown',b.left+150,y);pe(P[1],'pointermove',b.left+152,y+30);pe(P[1],'pointerup',b.left+152,y+30);   // up or down: the page's, not read
+  return ok1&&ok2&&ok3&&hits.join()==='1'&&!pop.classList.contains('ui-rd-show')});
+t('calendar: a sideways swipe presses its month arrow for that side; a short one springs back; a tap on a day still clicks',()=>{
+  const s=html(`<div class="card"><div class="cal" style="width:280px;height:120px"><button type="button" class="d">1</button></div><div><button type="button" class="pv" aria-label="Previous month">&lt;</button><button type="button" class="nx" aria-label="Next month">&gt;</button></div></div>`);
+  const cal=s.querySelector('.cal'),d=cal.querySelector('.d'),b=cal.getBoundingClientRect(),y=b.top+60,log=[];
+  s.addEventListener('click',e=>{const x=e.target.closest('button');if(x)log.push(x.className)});
+  pe(d,'pointerdown',b.left+200,y);pe(d,'pointermove',b.left+180,y);pe(d,'pointermove',b.left+100,y);   // 100 px to the left: the next month
+  const moved=/^translateX\(-100/.test(cal.style.transform);
+  pe(d,'pointerup',b.left+100,y);tap(d);   // the tap a swipe ends in is dropped
+  const ok1=log.join()==='nx'&&cal.classList.contains('ui-cal-r')&&!cal.style.transform;
+  pe(d,'pointerdown',b.left+100,y);pe(d,'pointermove',b.left+115,y);pe(d,'pointermove',b.left+120,y);pe(d,'pointerup',b.left+120,y);   // 20 px: springs back
+  const ok2=log.join()==='nx'&&!cal.style.transform;
+  pe(d,'pointerdown',b.left+100,y);pe(d,'pointerup',b.left+100,y);tap(d);   // a tap on a day
+  pe(d,'pointerdown',b.left+50,y);pe(d,'pointermove',b.left+70,y);pe(d,'pointermove',b.left+170,y);pe(d,'pointerup',b.left+170,y);   // to the right: the month before
+  s.querySelector('.pv').disabled=true;
+  pe(d,'pointerdown',b.left+50,y);pe(d,'pointermove',b.left+70,y);pe(d,'pointermove',b.left+170,y);   // no month that way: it only gives a little
+  const ok3=/^translateX\(40/.test(cal.style.transform);pe(d,'pointerup',b.left+170,y);
+  return moved&&ok1&&ok2&&ok3&&log.join()==='nx,d,pv'});
+t('calendar: the click a swipe ends in is dropped on the month the app drew again; an arrow inside the calendar still turns it',()=>{
+  const s=html(`<div class="card"><div class="cal" style="width:280px;height:120px"><button type="button" class="d">1</button></div><button type="button" class="pv" aria-label="Previous month">&lt;</button><button type="button" class="nx" aria-label="Next month">&gt;</button></div>`),log=[];
+  s.addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;log.push(x.className);   // the app draws the calendar again, as render() does
+    if(x.classList.contains('nx'))s.querySelector('.cal').outerHTML='<div class="cal" style="width:280px;height:120px"><button type="button" class="d">2</button></div>'});
+  const d=s.querySelector('.cal .d'),b=d.parentElement.getBoundingClientRect(),y=b.top+60;
+  pe(d,'pointerdown',b.left+200,y);pe(d,'pointermove',b.left+180,y);pe(d,'pointermove',b.left+100,y);pe(d,'pointerup',b.left+100,y);
+  const d2=s.querySelector('.cal .d');tap(d2);   // the browser's click lands on the new month: dropped all the same
+  const ok1=log.join()==='nx'&&d2!==d&&d2.textContent==='2'&&d2.parentElement.classList.contains('ui-cal-r');
+  pe(d2,'pointerdown',b.left+100,y);pe(d2,'pointerup',b.left+100,y);tap(d2);   // a new tap: it clicks
+  const ok2=log.join()==='nx,d';
+  const s2=html(`<div class="card"><div class="cal" style="width:280px;height:120px"><button type="button" class="d">1</button><button type="button" class="pv" aria-label="Previous month">&lt;</button><button type="button" class="nx" aria-label="Next month">&gt;</button></div></div>`),log2=[];
+  s2.addEventListener('click',e=>{const x=e.target.closest('button');if(x)log2.push(x.className)});
+  const e2=s2.querySelector('.cal .d'),b2=e2.parentElement.getBoundingClientRect(),y2=b2.top+60;
+  pe(e2,'pointerdown',b2.left+200,y2);pe(e2,'pointermove',b2.left+180,y2);pe(e2,'pointermove',b2.left+100,y2);pe(e2,'pointerup',b2.left+100,y2);   // its own press on the arrow is never dropped
+  return ok1&&ok2&&log2.join()==='nx'});
 window.UI_TEST={pass,fail};
 </script>
 </body>
