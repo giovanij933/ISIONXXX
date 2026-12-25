@@ -1385,7 +1385,9 @@
     cmRun = true; try { b.click() } finally { cmRun = false }
   }
   const cmStop = s => { clearTimeout(s.tm); clearTimeout(s.t2); s.tr.classList.remove('ui-cm-hold'); if (cmPress === s) cmPress = null };
-  // (on window: before the row swipe's own, which closes an open row first)
+  // (all on window: the press goes before the row swipe's own, which closes an open row first; and the lift is seen even
+  // when something stops it on its way into the page, as a test runner's check of what its tap hit does, or the press
+  // would run on and open the menu with no finger down)
   addEventListener('pointerdown', e => {
     const t = e.target;
     if (cm && !cm.pop.contains(t)) { cmClose(); if (e.button === 0) cmEat = Date.now(); return }   // a touch elsewhere only closes it
@@ -1396,7 +1398,7 @@
     s.tm = setTimeout(() => tr.classList.add('ui-cm-hold'), 150);   // (not at once: most touches are taps or scrolls)
     s.t2 = setTimeout(() => { lg = null; tr.classList.remove('ui-cm-hold'); s.held = true; cmOpen(tr, { how: 'touch', x: s.x, y: s.y }) }, CM_HOLD);
   }, true);
-  document.addEventListener('pointermove', e => {
+  addEventListener('pointermove', e => {
     const s = cmPress; if (!s || e.pointerId !== s.id) return;
     if (!s.held) { if (Math.hypot(e.clientX - s.x, e.clientY - s.y) > 8) cmStop(s); return }   // a swipe or a scroll, not a hold
     const it = document.elementFromPoint(e.clientX, e.clientY)?.closest?.('.ui-cm-pop [role=menuitem]') || null;
@@ -1408,8 +1410,8 @@
     cmEat = Date.now();   // the lift isn't a tap on the row
     const it = s.hot; it?.classList.remove('ui-cm-hot'); if (up && it && cm?.pop.contains(it)) it.click();
   };
-  document.addEventListener('pointerup', e => cmUp(e, true), true);
-  document.addEventListener('pointercancel', e => cmUp(e, false), true);
+  addEventListener('pointerup', e => cmUp(e, true), true);
+  addEventListener('pointercancel', e => cmUp(e, false), true);
   document.addEventListener('contextmenu', e => {
     if (cmPress) return;   // a held finger: its menu is the hold's
     const tr = cmRow(e.target); if (!tr || e.target.closest('input,select,textarea,[contenteditable],a[href]')) return;
@@ -2007,5 +2009,5 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      filters above the one card that says what to do. */
   function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
 
-  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, version: '1.20.0' };
+  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, version: '1.20.1' };
 })();
