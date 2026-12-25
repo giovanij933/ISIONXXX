@@ -806,6 +806,53 @@ carried its date and value in a `<title>`, which a mouse shows on hover and a ph
   NUTRITION and REWIRE (its own entries; rows another app owns have no delete) have it; LEARN's lessons can't be
   deleted, so they don't swipe.
 
+**2jj. Faster logging on a phone: the number pad, Log again, a row's menu.** Three ways a phone logs with fewer taps
+(ui.js and ui.css, one more hidden button in each app's log row, and each app's number fields and forms):
+- **The number pad on every number field.** A whole number's field stays `type=number` and says
+  `inputmode="numeric"` (the pad, digits only: no field here goes below 0, and the pad has no minus); one that takes a
+  fraction (a step of `any` or under 1, or a fractional min) becomes a text field with `inputmode="decimal"
+  autocomplete="off"`, keeping its min, max and step. Not a number field, because a phone's decimal pad types its own
+  decimal mark, a comma in much of the world, and a number field can't take one: it reads "7,5" as nothing, or as 75
+  (MEDITATE's minutes and TRAINING's load and distance already were such text fields, for that reason). ui.js turns a
+  comma typed in one (`input[inputmode=decimal]:not([type=number])`) into a point as it's typed, before the app's own
+  listeners read it, so the app gets "7.5" (and "1,200" is 1.2, as MEDITATE's minutes always read it). One with a
+  min, a max or a step is checked as a number field would be, by `setCustomValidity`: a number ("Enter a number, like
+  1.5"), in range ("Enter a number from 1 to 10", "Enter 0 or more"), on its step ("…in steps of 0.5, like 7 or 7.5";
+  `any` has none), again as it's left and as its form is sent, so the browser's own message stops Save. A field with
+  none of them keeps its own reading (MEDITATE's minutes take 12:30 too). NUTRITION, which has no forms (so no
+  browser check), also stops a save on a decimal field that isn't a number, with its own toast, and keeps its own
+  limits otherwise. The fields: JOURNAL's prices, $ per point, fees, commission and max loss; MEDITATE's three 1–10
+  ratings; TRAINING's RPE (also when a workout ends); NUTRITION's servings, a food's macros and the portion size;
+  REWIRE's amount, distance and cost. Numeric: TRAINING's sets and reps, NUTRITION's servings of a food, grocery days,
+  bowls a day, calories, protein and fish target, LEARN's daily goal and focus chime, REWIRE's sets, amounts, goals and
+  urge.
+- **Log again: a row swiped right.** A row the app can log again carries that in a hidden button too (`.ui-lgagain`,
+  `data-a="again"`; NUTRITION's `data-act="dup"`, its `again` being the quick form's chips, which log a recent food
+  at once). On a phone a swipe to the right slides the row over "Log again", in the app's colour on its left, with
+  2ii's rules mirrored: let go past half of its 88 px and the row stays open, it there to tap; past half the row it
+  runs at once. Either way the row slides back and the app's own form opens on a new entry like that one, for now,
+  to change and save, or close: a swipe never adds an entry by itself. Like it: JOURNAL's market, side, size,
+  account, costs and setup (prices and times new; $ per point from the market, as for any new trade); MEDITATE's
+  practice, technique and minutes; TRAINING's exercise and what was done (sets, reps, load, distance, time); a
+  NUTRITION bowl's servings, protein, milk, carb, veg and what was left out, or a food's name and macros; REWIRE's
+  event, habit and trigger, or a ticked-off habit's amount and what it stood in for. How it felt (a rating, an
+  urge, an RPE) and the note are the new entry's own. JOURNAL, MEDITATE, TRAINING, NUTRITION and REWIRE (its own
+  entries) have it; LEARN's lessons, which an app logs as they're done, don't.
+- **A row's menu.** A finger held still on a row with either button (450 ms; moving 8 px first makes it a swipe or
+  a scroll), a right-click on one, or the menu key (or Shift+F10) on its chevron opens a small menu by it: Edit, Log
+  again, Delete (what the row has; Delete in red, after a line), in the top layer, so above the header, the tab bar
+  or a dialog. A finger's opens below the row, or above it if there's no room, never under the finger; the row
+  shrinks a touch while held and stays lit while its menu is open. Still down, the finger can slide onto an item
+  (lit, with a tick) and lift there to pick it; lifted anywhere else, the menu stays, to tap. A mouse's opens at the
+  pointer, as a computer's menus do; the key's under the row, on Edit, with the arrow keys, Home and End to move,
+  and Escape or Tab to close back to the chevron (a finger's or a mouse's takes focus itself, so no item is lit
+  before one is chosen; the arrows start from there). An item runs the row's own button, as the swipes do (the app saves
+  and offers Undo as from its editor). A touch elsewhere (dropped, even on another row), a scroll that moves the
+  row (not the browser holding the page still while a card above is drawn), Escape or a resize closes it; the lift
+  that opened it is no tap. While a held finger is down the page holds still, the browser's own menu keeps away, and
+  on a touch screen these rows give the browser no text to select or callout to show; with a mouse, text selected in
+  a row still gets the browser's menu, to copy it. Rows another app owns, and LEARN's, have no menu.
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the

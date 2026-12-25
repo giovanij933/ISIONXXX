@@ -135,6 +135,24 @@ bar lit), a value too long shrinks to 13 px and ends in "…" inside the card, n
 card's markup back exactly; and that the swipe's hidden delete (`.ui-lgdel`) never shows, even under an app's button
 styles, while the editor's Delete (`.ui-del`) does.
 
+And touch (2jj): in JOURNAL, MEDITATE, TRAINING, NUTRITION and REWIRE a log row swiped part way to the right stays open
+over an 88 px Log again and opens nothing; a tap on it opens the app's form on a new entry like that row (a field
+carried over, checked per app: JOURNAL's market, MEDITATE's minutes, TRAINING's exercise, NUTRITION's servings or food
+name, REWIRE's event or amount), and closing it adds nothing; past half the row it says so and opens at once. A row
+held still opens its menu (Edit, Log again, Delete) by it and not under the finger, the row lit, and it stays open on
+the lift; its Log again opens a new entry like the row; the finger slid onto Edit and lifted there opens the entry;
+a tap beside the menu closes it and opens nothing; its Delete deletes, with Undo. A right-click opens it at the
+pointer and Escape closes it; the menu key on a row's chevron puts focus on Edit, the arrows and End move it, and
+Escape goes back to the chevron; a tap on a row still opens it. LEARN's lessons neither swipe right nor have a menu.
+Numbers (2jj): in every app's page source each number field opens a pad (`type=number` with `inputmode="numeric"`
+and a whole step; any other a text field with `inputmode="decimal"`); in MEDITATE a comma typed in a rating becomes a
+point, 7.3 (off its 0.5 step, the message naming 7 and 7.5), 11 and "abc" are caught and stop Save, and "7,5" saves as
+7.5; in NUTRITION a comma in a food's kcal becomes a point and a macro that isn't a number stops the save, focused.
+`ui.test.html` checks the menu on a made-up log (a right-click opens what the row has, lit, at the pointer, the menu
+focused; an item runs the row's own button; another app's row keeps the browser's menu; Escape closes it), a decimal
+field's comma and checks (and a field with no limits left alone), and that `.ui-lgagain`, like `.ui-lgdel`, never
+shows.
+
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
 Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its
 empty start used to wipe them everywhere) and keeps what it logged before joining.

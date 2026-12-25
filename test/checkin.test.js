@@ -961,6 +961,125 @@ async function main() {
     }
   });
 
+  await check('Touch (2jj): a log row swiped right opens a new entry like it (Log again), never adding one by itself; one held opens a menu by it (Edit, Log again, Delete), as do a right-click and the menu key; a tap still opens the entry', async p => {
+    await p.clock.install({ time: new Date('2026-12-16T15:00:00') });
+    const cdp = await p.context().newCDPSession(p), T = (type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts });
+    const slide = async (x0, y, dx, steps) => { await T('touchStart', [{ x: x0, y }]); for (let k = 1; k <= steps; k++) { await T('touchMove', [{ x: x0 + dx * k / steps, y: y + (k % 2) }]); await p.waitForTimeout(16) } };
+    const lift = async (ms = 450) => { await T('touchEnd', []); await p.waitForTimeout(ms) };
+    const hold = async b => { await T('touchStart', [{ x: b.x + b.w * .4, y: b.y + b.h / 2 }]); await p.waitForTimeout(650) };
+    // what a new entry "like it" carries over, per app: [the form's field, the entry's own]
+    const LIKE = {
+      JOURNAL: id => [document.querySelector('#tf [name=contract]')?.value, S.trades.find(x => x.id === id).contract],
+      MEDITATE: id => [document.querySelector('#tf [name=mins]')?.value, String(S.log.find(x => x.id === id).mins)],
+      TRAINING: id => [document.querySelector('#tf [name=ex]')?.value, S.log.find(x => x.id === id).ex],
+      nutrition: id => { const m = meals.find(x => x.id === id); return m.kind === 'bowl' ? [document.querySelector('#f_servings')?.value, String(m.servings)] : [document.querySelector('#q_name')?.value, m.name] },
+      rewire: id => { const e = S.log.find(x => x.id === id), f = document.querySelector('#ef,#df'); return e.t === 'done' ? [f?.elements.amt?.value, String(e.amt ?? '')] : [f?.elements.t?.value, e.t] },
+    };
+    for (const name of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'data-analytics', 'rewire']) {
+      await p.goto(app(name));
+      if (name === 'nutrition') await p.evaluate(() => doAct('demo'));
+      else { await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render() }) }
+      await p.waitForSelector('table.ui-lg>tbody>tr:not(.ui-dh)', { state: 'attached' }); await p.waitForTimeout(1200);
+      const ROWS = 'table.ui-lg>tbody>tr:has(.ui-lgagain)';
+      const row = (i = 0) => p.evaluate(([S, i]) => { const tr = document.querySelectorAll(S)[i] || document.querySelector('table.ui-lg>tbody>tr:not(.ui-dh)'); tr.scrollIntoView({ block: 'center' }); const r = tr.getBoundingClientRect(), a = tr.querySelector('.ui-lgagain'); return { x: r.x, y: r.y, w: r.width, h: r.height, id: a ? a.dataset.v || a.dataset.id : null } }, [ROWS, i]);
+      const state = () => p.evaluate(() => { const a = document.querySelector('.ui-lg-lead'), pop = document.querySelector('.ui-cm-pop'), its = pop ? [...pop.querySelectorAll('[role=menuitem]')] : [], r = pop?.getBoundingClientRect();
+        return { lead: a ? Math.round(parseFloat(a.style.width)) : null, go: !!a && a.classList.contains('ui-lg-go'), ed: !!document.querySelector('dialog[open],#modal:not(.hidden)'),
+          title: document.querySelector('dialog[open] h3,#modal:not(.hidden) h3')?.textContent || '', n: typeof meals !== 'undefined' ? meals.length : (S.trades || S.log || []).length,
+          menu: its.map(b => b.textContent).join(), at: its.map(b => { const q = b.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2] }), box: r && [r.x, r.y, r.width, r.height].map(Math.round),
+          lit: !!document.querySelector('tr.ui-cm-row'), undo: !!document.querySelector('.ui-undo.ui-on'), focus: document.activeElement?.textContent.trim() } });
+      const close = () => p.evaluate(() => { const d = document.querySelector('dialog[open]'); if (d) d.close(); else if (typeof closeModal === 'function') closeModal() }).then(() => p.waitForTimeout(400));
+      await p.waitForTimeout(200);
+      let b = await row(); await p.waitForTimeout(200); b = await row();
+      if (name === 'data-analytics') {   // LEARN's lessons: neither logged again nor deleted, so no swipe right and no menu
+        assert.equal(b.id, null, 'LEARN: a lesson has no Log again of its own');
+        await slide(b.x + b.w * .2, b.y + b.h / 2, 140, 8); await lift(300); await hold(b); const s = await state(); await lift(300);
+        assert.ok(s.lead === null && !s.menu, `LEARN: a lesson doesn't swipe right, and a hold opens no menu: ${JSON.stringify({ lead: s.lead, menu: s.menu })}`);
+        continue;
+      }
+      const n0 = (await state()).n;
+      // a partial swipe right: the row stays open over Log again (88 px), and opens nothing
+      await slide(b.x + b.w * .2, b.y + b.h / 2, 70, 8); await lift(); let s = await state();
+      assert.ok(s.lead === 88 && !s.ed, `${name}: a partial swipe right leaves the row open over Log again: ${JSON.stringify({ lead: s.lead, ed: s.ed })}`);
+      // a tap on it: the row slides back, and the app's own form opens on a new entry like that one, for now
+      await p.touchscreen.tap(b.x + 40, b.y + b.h / 2); await p.waitForTimeout(700); s = await state();
+      let [got, want] = await p.evaluate(LIKE[name], b.id);
+      assert.ok(s.ed && s.lead === null && got === want && !/^Edit/.test(s.title), `${name}: Log again opens a new entry like it: ${JSON.stringify({ title: s.title, got, want, lead: s.lead })}`);
+      await close(); assert.equal((await state()).n, n0, `${name}: Log again, closed, adds nothing`);
+      // a full swipe right opens it at once
+      b = await row(1); await slide(b.x + b.w * .2, b.y + b.h / 2, b.w * .7, 10); s = await state();
+      assert.ok(s.go, `${name}: past half the row, Log again says it will open`);
+      await lift(700); s = await state(); [got, want] = await p.evaluate(LIKE[name], b.id);
+      assert.ok(s.ed && got === want, `${name}: a full swipe right opens a new entry like it at once: ${JSON.stringify({ got, want })}`);
+      await close();
+      // held still: its menu, by the row and not under the finger, the row lit; it stays open when the finger lifts
+      b = await row(0); await hold(b); s = await state(); await lift(300); const s2 = await state();
+      assert.ok(s.menu === 'Edit,Log again,Delete' && s.lit && s2.menu && !s2.ed && (s.box[1] >= b.y + b.h || s.box[1] + s.box[3] <= b.y),
+        `${name}: a held row opens its menu by it, and lifting keeps it open: ${JSON.stringify({ menu: s.menu, lit: s.lit, after: s2.menu, ed: s2.ed, box: s.box, row: [b.y, b.h] })}`);
+      // Log again from it
+      await p.touchscreen.tap(...s2.at[1]); await p.waitForTimeout(700); s = await state(); [got, want] = await p.evaluate(LIKE[name], b.id);
+      assert.ok(s.ed && !s.menu && got === want && !/^Edit/.test(s.title), `${name}: the menu's Log again opens a new entry like it: ${JSON.stringify({ title: s.title, got, want })}`);
+      await close();
+      // held, then the finger slid onto Edit and lifted there: the entry opens to edit
+      b = await row(1); await hold(b); s = await state(); const [ex, ey] = s.at[0], fx = b.x + b.w * .4, fy = b.y + b.h / 2;
+      for (let k = 1; k <= 6; k++) { await T('touchMove', [{ x: fx + (ex - fx) * k / 6, y: fy + (ey - fy) * k / 6 }]); await p.waitForTimeout(20) }
+      await lift(700); s = await state();
+      assert.ok(s.ed && !s.menu && !/^New|^Log /.test(s.title), `${name}: sliding onto Edit and lifting opens the entry: ${JSON.stringify({ title: s.title, menu: s.menu })}`);
+      await close();
+      // a tap beside it closes it, and opens nothing (even on another row)
+      b = await row(0); await hold(b); await lift(300); s = await state();
+      await p.touchscreen.tap(Math.min(395, s.box[0] + s.box[2] + 30), s.box[1] + 30); await p.waitForTimeout(500); s = await state();
+      assert.ok(!s.menu && !s.lit && !s.ed, `${name}: a tap beside the menu closes it and opens nothing: ${JSON.stringify({ menu: s.menu, ed: s.ed })}`);
+      // Delete from it: the entry goes, with Undo
+      b = await row(0); await hold(b); await lift(300); s = await state(); await p.touchscreen.tap(...s.at[2]); await p.waitForTimeout(600); s = await state();
+      assert.ok(s.n === n0 - 1 && s.undo && !s.ed, `${name}: the menu's Delete deletes, with Undo: ${JSON.stringify({ n: s.n, n0, undo: s.undo })}`);
+      await p.locator('.ui-undo.ui-on .ui-undo-b').tap(); await p.waitForTimeout(500);
+      assert.equal((await state()).n, n0, `${name}: Undo brings it back`);
+      // a right-click opens it at the pointer; Escape closes it
+      b = await row(0); await p.mouse.click(b.x + 150, b.y + b.h / 2, { button: 'right' }); await p.waitForTimeout(300); s = await state();
+      assert.ok(s.menu === 'Edit,Log again,Delete' && Math.abs(s.box[0] - (b.x + 150)) <= 1 && Math.abs(s.box[1] - (b.y + b.h / 2)) <= 1 && !s.ed, `${name}: a right-click opens the menu at the pointer: ${JSON.stringify({ box: s.box, at: [b.x + 150, b.y + b.h / 2] })}`);
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+      assert.equal((await state()).menu, '', `${name}: Escape closes it`);
+      // the menu key on a row's chevron: focus on Edit, the arrows move it, Escape goes back to the chevron
+      await p.evaluate(S => document.querySelector(S + ' .ui-open').focus(), ROWS); await p.keyboard.press('ContextMenu'); await p.waitForTimeout(300);
+      const f1 = (await state()).focus; await p.keyboard.press('ArrowDown'); const f2 = (await state()).focus; await p.keyboard.press('End'); const f3 = (await state()).focus;
+      await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+      const back = await p.evaluate(() => document.activeElement.classList.contains('ui-open'));
+      assert.ok(f1 === 'Edit' && f2 === 'Log again' && f3 === 'Delete' && back, `${name}: the menu key opens it on the row, arrows move, Escape goes back: ${JSON.stringify({ f1, f2, f3, back })}`);
+      // a quick tap on a row still opens its entry
+      b = await row(1); await p.touchscreen.tap(b.x + 60, b.y + b.h / 2); await p.waitForTimeout(500);
+      assert.ok((await state()).ed, `${name}: a tap on a row still opens its entry`);
+    }
+  });
+
+  await check('Numbers (2jj): every number field opens a number pad (numeric for whole numbers, decimal for the rest, as a text field); a comma typed in a decimal one becomes a point, one out of range or off its step stops Save, and NUTRITION catches one that is no number', async p => {
+    for (const name of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'data-analytics', 'rewire']) {
+      const src = await (await p.request.get(app(name))).text(), tags = src.match(/<input[^>]*>/g).filter(t => /type="number"|inputmode="decimal"/.test(t));
+      const bad = tags.filter(t => /type="number"/.test(t) ? !/inputmode="numeric"/.test(t) || /step="(any|\d*\.\d+)"|min="\d*\.\d+"/.test(t) : /type="(?!text")/.test(t));
+      assert.deepEqual(bad, [], `${name}: a number field without its pad, or a decimal one a phone's comma can't type in`);
+    }
+    await p.clock.install({ time: new Date('2026-12-16T15:00:00') });
+    await p.goto(app('MEDITATE')); await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render(); entryForm() });
+    const f = p.locator('#tf [name=pre]'), msg = () => p.evaluate(() => document.querySelector('#tf [name=pre]').validationMessage);
+    await f.click(); await f.pressSequentially('7,5');
+    assert.equal(await f.inputValue(), '7.5', 'MEDITATE: a comma typed in a rating becomes a point');
+    assert.equal(await msg(), '', 'MEDITATE: 7.5 is a rating');
+    for (const [v, m] of [['7,3', 'steps of 0.5, like 7 or 7.5'], ['11', 'from 1 to 10'], ['abc', 'Enter a number']]) {
+      await f.fill(''); await f.pressSequentially(v);
+      assert.ok((await msg()).includes(m), `MEDITATE: "${v}" is caught: ${await msg()}`);
+    }
+    await p.locator('#tf [name=mins]').fill('20'); const n0 = await p.evaluate(() => S.log.length);
+    await f.fill(''); await f.pressSequentially('7,3'); await p.locator('#tf button:not([type=button])').last().click(); await p.waitForTimeout(300);
+    assert.equal(await p.evaluate(() => S.log.length), n0, 'MEDITATE: a rating off its step stops Save');
+    await f.fill(''); await f.pressSequentially('7,5'); await p.locator('#tf button:not([type=button])').last().click(); await p.waitForTimeout(300);
+    assert.deepEqual(await p.evaluate(() => [S.log.length, S.log.at(-1).pre]), [n0 + 1, 7.5], 'MEDITATE: "7,5" saves as 7.5');
+    await p.goto(app('nutrition')); await p.evaluate(() => { doAct('demo'); quickForm() }); await p.waitForTimeout(300);
+    await p.locator('#q_name').fill('Test food'); await p.locator('#q_kcal').click(); await p.locator('#q_kcal').pressSequentially('120,5');
+    assert.equal(await p.locator('#q_kcal').inputValue(), '120.5', 'NUTRITION: a comma typed in kcal becomes a point');
+    await p.locator('#q_p').fill('abc'); const m0 = await p.evaluate(() => meals.length);
+    await p.evaluate(() => saveQuick('')); await p.waitForTimeout(300);
+    assert.ok(await p.evaluate(m0 => meals.length === m0 && document.activeElement?.id === 'q_p', m0), 'NUTRITION: a number that can\'t be read stops Save, and is focused');
+  });
+
   await check('Haptics (2ff): a main button and a choice tick, an everyday button does not, a delete ticks twice, nothing before the first touch; an iPhone ticks by its switch', async p => {
     const kit = '<div style="position:fixed;left:0;top:220px;z-index:99999;background:#fff"><button class="pri" id="h1">Save</button> <button id="h2">Export</button> <button id="h3" aria-pressed="false">Long</button></div>';
     // Android: navigator.vibrate, recorded. The page's "touched yet" is the test's: Playwright's evaluate counts as a touch

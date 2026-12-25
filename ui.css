@@ -1057,9 +1057,9 @@ html body .cal.ui-cal-l{animation:ui-cal-l .28s var(--ui-ease) both}
 /* a log row swiped to delete (2ii), on phones, where a log row is a two-line grid: the app's own delete rides in each
    row, hidden (.ui-lgdel); while a row slides it clips what slides off (.ui-lg-sw), and a red Delete widens on its right
    (td.ui-lg-act, out of the row's flow); past the point where letting go deletes, its label keeps to its left edge */
-html body .ui-lgdel{display:none!important}
+html body :is(.ui-lgdel,.ui-lgagain){display:none!important}
 @media (max-width:640px){
-  html body table.ui-lg>tbody>tr:has(.ui-lgdel){touch-action:pan-y}
+  html body table.ui-lg>tbody>tr:has(.ui-lgdel,.ui-lgagain){touch-action:pan-y}
   html body table.ui-lg>tbody>tr.ui-lg-sw{position:relative;overflow:hidden;overflow:clip}
   html body table.ui-lg>tbody>tr>td.ui-lg-act{position:absolute;top:4px;bottom:4px;right:0;width:0;box-sizing:border-box;display:flex!important;align-items:center;justify-content:center;
     padding:0!important;border:0;border-radius:12px;background:var(--error);color:#fff;overflow:hidden;white-space:nowrap;cursor:pointer}
@@ -1067,4 +1067,34 @@ html body .ui-lgdel{display:none!important}
   html body td.ui-lg-act svg{flex:none;width:20px;height:20px}
   html body td.ui-lg-act b{font-size:12px;font-weight:600;line-height:1.2;letter-spacing:0}
   html body table.ui-lg>tbody>tr>td.ui-lg-act.ui-lg-go{justify-content:flex-start}
+  /* Log again (2jj), on the row's left in the app's colour: past half the row its label moves to the row's side too */
+  html body table.ui-lg>tbody>tr>td.ui-lg-act.ui-lg-lead{right:auto;left:0;background:var(--accent);color:var(--on-accent)}
+  html body table.ui-lg>tbody>tr>td.ui-lg-act.ui-lg-lead.ui-lg-go{justify-content:flex-end}
 }
+/* a log row's menu (2jj): a finger held on a row, a right-click or the menu key. While held the row shrinks a touch, and
+   it stays lit while its menu is open; on a touch screen these rows give the browser's text callout no hold to take */
+html body .ui-cm-pop{position:fixed;inset:auto;margin:0;z-index:70;box-sizing:border-box;min-width:208px;max-width:calc(100vw - 16px);padding:8px;
+  display:flex;flex-direction:column;gap:2px;color:var(--ui-tx);
+  /* a thicker glass than a list's: it always sits over a log's text */
+  background:var(--glass-sheen),color-mix(in srgb,var(--float-solid) 80%,transparent);-webkit-backdrop-filter:blur(20px) saturate(180%);backdrop-filter:blur(20px) saturate(180%);
+  border:1px solid var(--glass-edge);border-radius:28px;box-shadow:var(--shadow-pop);animation:ui-cm-in .2s cubic-bezier(.2,.8,.2,1)}
+html body .ui-cm-pop:focus{outline:none}
+html body .ui-cm-pop>.ui-cm-it{all:unset;box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:24px;width:100%;
+  padding:12px 14px;border-radius:20px;cursor:pointer;font:500 15px var(--ui-f);color:var(--ui-tx);-webkit-tap-highlight-color:transparent}
+html body .ui-cm-pop>.ui-cm-it svg{flex:none;width:20px;height:20px}
+html body .ui-cm-pop>.ui-cm-del{color:var(--error-text)}
+html body .ui-cm-pop>.ui-cm-it:is(:focus-visible,.ui-cm-hot){background:var(--hover)}
+@media (hover:hover){html body .ui-cm-pop>.ui-cm-it:hover{background:var(--hover)}}
+html body .ui-cm-pop>.ui-cm-it:focus-visible{outline:1px solid var(--accent);outline-offset:-1px}
+html body .ui-cm-pop>.ui-cm-sep{flex:none;height:1px;margin:4px 12px;background:var(--ui-line)}
+@keyframes ui-cm-in{from{opacity:0;transform:scale(.92)}}
+html body table.ui-lg>tbody>tr.ui-cm-row>td{background-color:color-mix(in srgb,var(--text-muted) 13%,transparent)}
+@media (max-width:640px){
+  html body table.ui-lg>tbody>tr.ui-cm-row{background-color:color-mix(in srgb,var(--text-muted) 13%,transparent)}
+  html body table.ui-lg>tbody>tr.ui-cm-row>td{background-color:transparent}
+  html body table.ui-lg>tbody>tr:has(.ui-lgdel,.ui-lgagain){transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+  html body table.ui-lg>tbody>tr.ui-cm-hold{transform:scale(.97);transition-duration:.3s}
+}
+@media (hover:none){html body table.ui-lg>tbody>tr:has(.ui-lgdel,.ui-lgagain){-webkit-touch-callout:none;-webkit-user-select:none;user-select:none}}
+@media (prefers-reduced-motion:reduce){html body .ui-cm-pop{animation:none}html body table.ui-lg>tbody>tr.ui-cm-hold{transform:none}}
+@media (prefers-reduced-transparency:reduce){html body .ui-cm-pop{background:var(--float-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
