@@ -301,6 +301,15 @@ t('log rows: a right-click opens a row\'s menu (what it has: Edit, Log again, De
   cm(s.querySelector('#r3').cells[0],x,y);const ok4=its().map(i=>i.textContent).join()==='Delete'&&!pop().querySelector('[role=separator]');
   document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));
   return ok1&&ok2&&ok3&&ok4&&!pop()&&!s.querySelector('.ui-cm-row')});
+// a touch's lift that something stops at the window (a test runner checking what its tap hit does) still ends the press
+t('log rows: a touch press ends at its lift even when something at the window stops the lift going on into the page (no menu with no finger down)',()=>{
+  const s=html(`<table class="ui-lg"><tbody><tr id="r1"><td class="lm">Run</td><td class="la"><button type="button" class="ui-lgdel" data-a="del" data-v="1" hidden>Delete</button><button class="ui-open" data-a="edit" data-v="1" aria-label="Edit"></button></td></tr></tbody></table>`);
+  const c=s.querySelector('#r1').cells[0],b=c.getBoundingClientRect(),x=b.left+10,y=b.top+5,stop=e=>e.stopImmediatePropagation();
+  addEventListener('pointerup',stop,true);pe(c,'pointerdown',x,y);pe(c,'pointerup',x,y);removeEventListener('pointerup',stop,true);
+  // a press still running keeps a right-click's menu away (the menu is the hold's) and its own opens later; ended, a right-click opens one
+  const opened=!c.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true,clientX:x,clientY:y,button:2}))&&!!document.querySelector('.ui-cm-pop');
+  document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true,cancelable:true}));pe(c,'pointercancel',x,y);   // (and nothing left running for the tests after)
+  return opened&&!document.querySelector('.ui-cm-pop')});
 // a decimal field (2jj) is a text field, so a phone's pad can type its decimal mark; ui.js reads a comma as the point
 t('decimal fields: a comma typed becomes a point; one with a min, max or step is checked as a number field is (naming the nearest values off its step); one with none isn\'t',()=>{
   const s=html(`<input id="d1" inputmode="decimal" min="1" max="10" step="0.5"><input id="d2" inputmode="decimal"><input id="d3" type="text" inputmode="decimal" min="0" step="any"><input id="d4" type="number" inputmode="numeric" min="1">`);

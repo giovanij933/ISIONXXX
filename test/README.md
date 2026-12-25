@@ -150,8 +150,11 @@ point, 7.3 (off its 0.5 step, the message naming 7 and 7.5), 11 and "abc" are ca
 7.5; in NUTRITION a comma in a food's kcal becomes a point and a macro that isn't a number stops the save, focused.
 `ui.test.html` checks the menu on a made-up log (a right-click opens what the row has, lit, at the pointer, the menu
 focused; an item runs the row's own button; another app's row keeps the browser's menu; Escape closes it), a decimal
-field's comma and checks (and a field with no limits left alone), and that `.ui-lgagain`, like `.ui-lgdel`, never
-shows.
+field's comma and checks (and a field with no limits left alone), that `.ui-lgagain`, like `.ui-lgdel`, never
+shows, and that a touch press ends at its lift even when something at the window stops the lift going on into the
+page. Playwright does that when a tap hits something other than it aimed at, then taps again: in CI's headless shell
+the first tap's press ran on, its menu opened with no finger down, and the second tap only closed it, so the 2ff check
+timed out on about one run in four.
 
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
 Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its

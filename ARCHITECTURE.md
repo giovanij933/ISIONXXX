@@ -849,9 +849,12 @@ carried its date and value in a `<title>`, which a mouse shows on hover and a ph
   before one is chosen; the arrows start from there). An item runs the row's own button, as the swipes do (the app saves
   and offers Undo as from its editor). A touch elsewhere (dropped, even on another row), a scroll that moves the
   row (not the browser holding the page still while a card above is drawn), Escape or a resize closes it; the lift
-  that opened it is no tap. While a held finger is down the page holds still, the browser's own menu keeps away, and
-  on a touch screen these rows give the browser no text to select or callout to show; with a mouse, text selected in
-  a row still gets the browser's menu, to copy it. Rows another app owns, and LEARN's, have no menu.
+  that opened it is no tap. The press, its moves and its lift are all read on the window, ahead of the page: a lift
+  stopped on its way in (as Playwright does when its tap hits something other than it aimed at, before tapping again)
+  still ends the press, where the menu would otherwise open with no finger down and the next tap only close it.
+  While a held finger is down the page holds still, the browser's own menu keeps away, and on a touch screen these
+  rows give the browser no text to select or callout to show; with a mouse, text selected in a row still gets the
+  browser's menu, to copy it. Rows another app owns, and LEARN's, have no menu.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
