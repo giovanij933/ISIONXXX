@@ -449,6 +449,23 @@
      them and reports the ones that turned done). UI.paint.flush() finishes what is pending; so do printing and Tab.
      UI.animate(root), called afterwards as before, moves only what was just replaced on screen.               */
   const PAINT = new WeakMap(), LATER = new Set();   // root → its cards; the roots with cards still to replace
+  /* UI.held(draw, key): a form's Save saves, closes its dialog and draws the page, all in one run of code. Closing a
+     modal dialog makes the browser restyle every element of the page (it is no longer inert), and the draw works out
+     and lays out what changed, so the form stood still until both were done: 300-470 ms with the CPU 4x slower. Called
+     first thing in an app's render(), this tells it whether a dialog has just closed in this run of code; if one has,
+     the draw is kept (the latest one for its key) and made right after the next frame, the same call with the same
+     result. That frame comes first and shows the form leaving, its exit copy sliding away on a layer of its own while
+     the page is drawn under it. Not while the page is hidden (no frames come then), and never later than 1 s.
+     UI.paint.flush() makes a kept draw at once. (ARCHITECTURE.md 2b)                                              */
+  let closing = false, heldT = 0;
+  const HELD = new Map();
+  function runHeld() { if (!HELD.size) return; const h = [...HELD.values()]; HELD.clear(); clearTimeout(heldT); heldT = 0; h.forEach(f => f()) }
+  function held(draw, key = draw) {
+    if (!closing || document.hidden || typeof draw !== 'function') return false;
+    HELD.delete(key); HELD.set(key, draw);
+    if (!heldT) { heldT = setTimeout(runHeld, 1000); requestAnimationFrame(() => setTimeout(runHeld, 0)) }
+    return true;
+  }
   const ROW = 'section,.g,.grid';
   const looseText = n => { for (const k of n.childNodes) if (k.nodeType === 3 && k.data.trim()) return true; return false };
   function cardsOf(parent) {
@@ -530,7 +547,7 @@
   let paintT = 0;
   // after the next frame has been drawn: a task queued from inside the frame runs once that frame is on screen
   const paintSoon = () => { if (!paintT) paintT = requestAnimationFrame(() => setTimeout(() => { paintT = 0; paintMore() }, 0)) };
-  paint.flush = () => { if (LATER.size) paintMore('all') };
+  paint.flush = () => { runHeld(); if (LATER.size) paintMore('all') };
   addEventListener('scroll', () => { if (LATER.size) paintMore('near') }, { capture: true, passive: true });
   addEventListener('beforeprint', paint.flush);
   document.addEventListener('keydown', e => { if (e.key === 'Tab') paint.flush() }, true);
@@ -542,23 +559,33 @@
        sheets (.ss: a live session), never once you've typed in it, and never if the app cancels it ('cancel' event).
      All of it is skipped under Reduce Motion.                                                                      */
   const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
-  function ghost(el, rect, { sheet, dy = 0, cls = '' } = {}) {
+  // what the exit copy takes from the element: its background and how far it was scrolled. A dialog's is read while
+  // it is still open (close() below), where its style and layout are already worked out: read after close(), it made
+  // the browser restyle the whole page then and there (no longer inert), on top of the restyle the next frame does
+  const lookOf = el => ({ bg: getComputedStyle(el).backgroundColor, top: el.scrollTop });
+  function ghost(el, rect, { sheet, dy = 0, cls = '', look } = {}) {
     if (calm() || !rect.width || !rect.height) return;
-    const g = el.cloneNode(true), cs = getComputedStyle(el);
+    const g = el.cloneNode(true), lk = look || lookOf(el);
     g.querySelectorAll('[id]').forEach(x => x.removeAttribute('id')); g.removeAttribute('id');
     g.setAttribute('aria-hidden', 'true'); g.inert = true;
     if (g.tagName === 'DIALOG') g.setAttribute('open', '');
-    Object.assign(g.style, { position: 'fixed', inset: 'auto', left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px', margin: '0', maxHeight: 'none', maxWidth: 'none', zIndex: 2147483646, pointerEvents: 'none', background: cs.backgroundColor, overflow: 'hidden', transform: `translateY(${dy}px)`, animation: 'none' });
+    Object.assign(g.style, { position: 'fixed', inset: 'auto', left: rect.left + 'px', top: rect.top + 'px', width: rect.width + 'px', height: rect.height + 'px', margin: '0', maxHeight: 'none', maxWidth: 'none', zIndex: 2147483646, pointerEvents: 'none', background: lk.bg, overflow: 'hidden', transform: `translateY(${dy}px)`, animation: 'none' });
     g.classList.add('ui-ghost', sheet ? 'ui-ghost-sheet' : 'ui-ghost-box'); if (cls) g.classList.add(cls);
     const bd = document.createElement('div'); bd.className = 'ui-ghost-bd'; bd.setAttribute('aria-hidden', 'true');
-    document.body.append(bd, g); g.scrollTop = el.scrollTop;
+    // scrolled as the element was: set in the next frame's own layout pass (setting it here would lay the page out now)
+    document.body.append(bd, g); if (lk.top) requestAnimationFrame(() => { g.scrollTop = lk.top });
     setTimeout(() => { g.remove(); bd.remove() }, 320);
   }
   function installFluid() {
     if (window.__uiFluid || typeof HTMLDialogElement === 'undefined') return; window.__uiFluid = true;
     const close = HTMLDialogElement.prototype.close;
     HTMLDialogElement.prototype.close = function (v) {
-      if (this.open) { const r = this.getBoundingClientRect(), dy = this.__dy || 0; this.__dy = 0; this.style.transform = ''; close.call(this, v); ghost(this, r, { sheet: this.classList.contains('ss'), dy }) }
+      if (this.open) {
+        const r = this.getBoundingClientRect(), look = calm() ? null : lookOf(this), dy = this.__dy || 0; this.__dy = 0; this.style.transform = '';
+        close.call(this, v); ghost(this, r, { sheet: this.classList.contains('ss'), dy, look });
+        // a draw in the rest of this run of code waits for the next frame (UI.held)
+        closing = true; queueMicrotask(() => { closing = false });
+      }
       else close.call(this, v);
     };
     // the apps' .modal overlays (NUTRITION, LEARN) close by gaining .hidden. The exit copy needs the box's last
@@ -2009,5 +2036,5 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      filters above the one card that says what to do. */
   function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
 
-  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, version: '1.20.1' };
+  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, held, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, version: '1.21.0' };
 })();
