@@ -321,6 +321,10 @@ html body #today .hero .nx{border-radius:18px}
   #today .pl-l{column-gap:46px}
 }
 body.app-on #isx-sync{display:none}
+/* TODAY's Settings sheet is the apps' width (their dialogs: 560 px at most). A confirm sheet (.ui-cf) is 400 px, under the
+   440 px its rows need (.ui-set, ui.css), so on a wide screen it scrolled sideways with every button on the right cut off.
+   Phones keep the full-width sheet from the bottom (ui.css) */
+dialog.ui-cf.tsd{width:min(560px,calc(100vw - 24px))}
 /* TODAY's ··· (Settings): the apps' ··· button (ui.css), opening the sheet straight away since it is the only item */
 #today .th .tset{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:44px;height:40px;margin:0;padding:0 10px;
   border-radius:999px;color:var(--text-primary);background:var(--background);border:1px solid var(--border);cursor:pointer}
