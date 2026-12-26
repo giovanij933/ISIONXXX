@@ -870,6 +870,7 @@ by side from one local origin the way GitHub Pages serves them:
 - offline, after the service worker installs;
 - with each saved key corrupted.
 
-The run fails on any high-severity issue, including drift between the copies of the shared files. `ui.js`'s unit
+The run fails on any high-severity issue, including drift between the copies of the shared files, or TODAY and the
+apps not lining up at 1440 px (switching pages from the bar at the bottom must not move the page). `ui.js`'s unit
 tests (`test/ui.test.html`) run as part of the shell's check. Feature work is also checked with one-off behaviour
 and A/B performance scripts. Those aren't kept.
