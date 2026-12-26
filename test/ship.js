@@ -127,6 +127,14 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
         const T=JSON.parse(await b.stopTracing()).traceEvents,n=await p.evaluate(()=>document.querySelectorAll('*').length);
         const full=T.filter(e=>e.name==='UpdateLayoutTree'&&(e.args?.elementCount||0)>n*.5).length;
         if(full>=3)I('high','perf',`moving the mouse restyles the whole page: ${full} frames recomputed over half of its ${n} elements`)}
+      // Settings fits its sheet: opened from the page's ··· (TODAY's own button, an app's menu item), nothing in it is wider
+      // than the sheet. TODAY's once was: a 400 px sheet around 440 px rows, scrolling sideways with its buttons cut off
+      {const sx=await p.evaluate(async()=>{const o=document.querySelector('#today .tset')||[...document.querySelectorAll('button[data-more]')].find(b=>b.textContent.trim()==='Settings');
+          if(!o)return 'no Settings button';o.click();await new Promise(r=>setTimeout(r,600));
+          const d=[...document.querySelectorAll('dialog[open],.modal:not(.hidden)>.box')].find(x=>x.querySelector('.ui-set'));if(!d)return 'Settings did not open';
+          const out=d.scrollWidth>d.clientWidth+1?`Settings scrolls sideways: ${d.scrollWidth} px of rows in a ${d.clientWidth} px sheet`:'';
+          if(d.tagName==='DIALOG')d.close();else if(typeof closeModal==='function')closeModal();return out});
+        if(sx)I('high','layout',`@${w}: ${sx}`)}
       p._errs.forEach(e=>I('high','js',`@${w}: ${e}`));[...new Set(p._bad)].forEach(u=>I('high','network',`@${w}: ${u}`));
       await c.close()}
     // 2. manifest, icons and the service worker's precache list point at files that exist
