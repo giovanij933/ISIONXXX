@@ -352,7 +352,28 @@ t('calendar: the click a swipe ends in is dropped on the month the app drew agai
   const e2=s2.querySelector('.cal .d'),b2=e2.parentElement.getBoundingClientRect(),y2=b2.top+60;
   pe(e2,'pointerdown',b2.left+200,y2);pe(e2,'pointermove',b2.left+180,y2);pe(e2,'pointermove',b2.left+100,y2);pe(e2,'pointerup',b2.left+100,y2);   // its own press on the arrow is never dropped
   return ok1&&ok2&&log2.join()==='nx'});
-window.UI_TEST={pass,fail};
+// UI.held: a draw made in the run of code that closed a dialog waits for the next frame. These wait, so they come last:
+// closing a dialog marks only the run of code it happens in, and the kept draw is made after a frame. UI_TEST is set
+// when they are done
+async function ta(name,fn){let ok,msg='';try{ok=(await fn())!==false}catch(e){ok=false;msg=' — '+e.message}ok?pass++:fail++;
+  const li=document.createElement('li');li.className=ok?'ok':'no';li.textContent=(ok?'✓ ':'✗ ')+name+msg;out.appendChild(li)}
+(async()=>{
+  const task=()=>new Promise(r=>setTimeout(r,0)),frame=()=>new Promise(r=>requestAnimationFrame(()=>setTimeout(r,0)));
+  const dlg=document.createElement('dialog');document.body.appendChild(dlg);
+  const shut=()=>{dlg.showModal();dlg.close()};   // a dialog closing, in this run of code
+  await task();   // past DOMContentLoaded: the dialog motion is installed, and with it the watch on close() UI.held reads
+  await ta('held: with no dialog closing, the caller draws now and nothing is kept',async()=>{let n=0;const h=UI.held(()=>n++,'a');UI.paint.flush();await frame();return h===false&&n===0});
+  await ta('held: in the run of code that closed a dialog, the draw is kept, then made once after the next frame',async()=>{
+    let n=0;shut();const h=UI.held(()=>n++,'a'),was=n;await frame();await frame();return h===true&&was===0&&n===1});
+  await ta('held: the latest draw for a key is the one made, and flush() makes the kept draws now',async()=>{
+    const log=[];shut();UI.held(()=>log.push(1),'a');UI.held(()=>log.push(2),'a');UI.held(()=>log.push('b'),'b');UI.paint.flush();const now=log.join();await frame();return now==='2,b'&&log.join()==='2,b'});
+  await ta('held: a draw made normally drops the one still waiting for its key (made after it, the old one would undo it)',async()=>{
+    const log=[];shut();UI.held(()=>log.push('old'),'a');await task();if(UI.held(()=>log.push('kept'),'a')===false)log.push('now');await frame();await frame();return log.join()==='now'});
+  await ta('held: after a dropped draw, the next kept one still comes after the next frame, not up to a second later',async()=>{
+    const log=[];shut();UI.held(()=>log.push('old'),'a');await task();UI.held(()=>{},'a');await frame();await frame();
+    shut();UI.held(()=>log.push('kept'),'a');await frame();await frame();return log.join()==='kept'});
+  dlg.remove();window.UI_TEST={pass,fail};
+})().catch(e=>{const li=document.createElement('li');li.className='no';li.textContent='✗ the held tests stopped: '+e.message;out.appendChild(li);window.UI_TEST={pass,fail:fail+1}});
 </script>
 </body>
 </html>
