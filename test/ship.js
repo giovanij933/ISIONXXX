@@ -39,7 +39,7 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
   fs.mkdirSync(OUT,{recursive:true});
   const srv=await serve(SITE),BASE=`http://127.0.0.1:${srv.address().port}/`;
   const b=await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{});
-  const all=[];
+  const all=[],EDGES={};   // EDGES: each page's header, left and right, at 1440 px (the page width check, below)
   // the shared files must be byte-identical in every app (ARCHITECTURE.md: a copy that drifts is a bug)
   {const R={app:'shared files',issues:[],notes:[]};all.push(R);const have=Object.keys(APPS).filter(a=>fs.existsSync(path.join(SITE,a)));
     if(have.length<Object.keys(APPS).length)R.notes.push('not in the site: '+Object.keys(APPS).filter(a=>!have.includes(a)).join(', '));
@@ -95,6 +95,7 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
       if(app==='ISIONXXX'){await loadSamples(p);await p.goto(URL+'#today');await settle(p,2000)}
       else if(cfg.sample){try{await p.evaluate(cfg.sample)}catch(e){I('high','sample',`sample loader failed: ${e.message.slice(0,120)}`)}await settle(p,1200)}
       await st('sample');
+      if(w===1440)EDGES[app]=await p.evaluate(()=>{const r=document.querySelector('header.top')?.getBoundingClientRect();return r&&r.width?Math.round(r.left)+'–'+Math.round(r.right)+' px':'no header'});
       // opening the app with its data must not jump: nothing moves after the first frame (ui.css keeps the page hidden
       // until the app has drawn itself). CPU 4x slower, where a slow load shows it; timing varies, so it is reported, not failed
       if(w<700){await p.addInitScript(()=>{window.__cls=0;try{new PerformanceObserver(l=>{for(const e of l.getEntries())if(!e.hadRecentInput)window.__cls+=e.value}).observe({type:'layout-shift',buffered:true})}catch(e){}});
@@ -182,6 +183,11 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
       await c.close()}
     fs.writeFileSync(path.join(OUT,app+'.json'),JSON.stringify(R,null,1));
   }
+  // TODAY and the apps are one width: at 1440 px every page's header has the same edges, or switching pages from the
+  // bar at the bottom moves the page under you (TODAY's column once stopped at 1120 px, the apps' at 1408 px)
+  {const by={};for(const [a,e] of Object.entries(EDGES))(by[e]??=[]).push(a);const g=Object.entries(by).sort((x,y)=>y[1].length-x[1].length);
+    if(g.length>1)all.push({app:'page width',issues:[{sev:'high',area:'layout',msg:`at 1440 px the pages don't line up: ${g.map(([e,a])=>`${a.join(', ')} ${e}`).join(' vs ')}; switching pages from the bar at the bottom moves the page`}],notes:[]});
+    else if(g.length>0&&g[0][1].length>1)all.push({app:'page width',issues:[],notes:[`${g[0][1].length} pages line up at 1440 px (${g[0][0]})`]})}
   await b.close();srv.close();
   // report: a line per app, every issue under it; on GitHub, annotations and a job summary too
   const n=(R,s)=>R.issues.filter(i=>i.sev===s).length,line=R=>`${R.app}: ${n(R,'high')} high, ${n(R,'medium')} medium, ${n(R,'low')} low${R.notes.length?' · '+R.notes.join('; '):''}`;

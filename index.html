@@ -68,7 +68,7 @@ nav button:focus-visible{outline:1px solid var(--accent);outline-offset:-4px}
 /* TODAY */
 #today{overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior-y:contain;padding:0 16px calc(var(--isx-tabs,96px) + 20px);font-size:13px;line-height:1.45;font-variant-numeric:tabular-nums}
 /* same frame as the apps: 1440 px wide at most (16 px sides), 10 px sides on phones */
-#today .in{max-width:1120px;margin:0 auto}   /* a wide screen: lines the length of a reading column, not 1,400 px */
+#today .in{max-width:1408px;margin:0 auto}   /* 1440 less the sides, as the apps' body: the header and cards stay put when the bar below switches pages */
 @media(max-width:560px){#today{padding-left:10px;padding-right:10px}}
 #today .th{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:12px 0 10px;border-bottom:1px solid var(--line);margin-bottom:12px}
 #today .brand{font-weight:600;font-size:14px;letter-spacing:.06em}#today .dt{color:var(--dim);font-size:11px;letter-spacing:.06em;white-space:nowrap}
