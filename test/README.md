@@ -26,8 +26,11 @@ For each app, in Chromium at 390 px and 1440 px (and on an iPhone-sized screen i
    that every element inherits from the root does that: the background glow's `--gx`/`--gy` once did, and so did a
    `::selection` rule that also matched `<html>`. The check counts the elements restyled, not milliseconds, so it
    gives the same answer on any machine.
-9. **Settings fits** (390 px and 1440 px, sample data). Each page's Settings sheet opens from its ··· and nothing in
-   it is wider than the sheet. TODAY's once scrolled sideways on a wide screen, its buttons cut off on the right.
+9. **Sheets open where they should** (390 px and 1440 px, sample data). On each page: Settings (from its ···), the
+   confirm its red button asks (answered Cancel), and the sheet the Week button opens. Each is in the middle of the
+   window at 1440 px and rises from the bottom at 390 px, and nothing in Settings is wider than its sheet. A red button
+   that doesn't ask first fails too. TODAY's Settings once scrolled sideways, its buttons cut off on the right;
+   NUTRITION's and LEARN's confirm and weekly review opened in the top-left corner of a wide screen.
 
 Each app's files are also read, without a browser:
 - **Appearance (Settings: Auto, Light, Dark).** Each page's head sets it before the first paint, each app's Settings

@@ -80,6 +80,7 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
     const URL=BASE+app+'/';
     // 0. the shell carries ui.js's unit tests
     if(app==='ISIONXXX'&&fs.existsSync(path.join(DIR,'test/ui.test.html'))){const {c,p}=await mk(1440);await p.goto(URL+'test/ui.test.html');await settle(p,300);
+      await p.waitForFunction(()=>window.UI_TEST,null,{timeout:5000}).catch(()=>{});   // the last tests wait for frames
       const u=await p.evaluate(()=>({r:window.UI_TEST,no:[...document.querySelectorAll('#out li.no')].map(li=>li.textContent.slice(0,160))}));
       if(!u.r)I('high','unit','ui.test.html did not finish');else{u.no.forEach(t=>I('high','unit',t));R.notes.push(`ui.js unit tests: ${u.r.pass} passed, ${u.r.fail} failed`)}
       p._errs.forEach(e=>I('high','unit',e));await c.close()}
@@ -127,14 +128,32 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
         const T=JSON.parse(await b.stopTracing()).traceEvents,n=await p.evaluate(()=>document.querySelectorAll('*').length);
         const full=T.filter(e=>e.name==='UpdateLayoutTree'&&(e.args?.elementCount||0)>n*.5).length;
         if(full>=3)I('high','perf',`moving the mouse restyles the whole page: ${full} frames recomputed over half of its ${n} elements`)}
-      // Settings fits its sheet: opened from the page's ··· (TODAY's own button, an app's menu item), nothing in it is wider
-      // than the sheet. TODAY's once was: a 400 px sheet around 440 px rows, scrolling sideways with its buttons cut off
-      {const sx=await p.evaluate(async()=>{const o=document.querySelector('#today .tset')||[...document.querySelectorAll('button[data-more]')].find(b=>b.textContent.trim()==='Settings');
-          if(!o)return 'no Settings button';o.click();await new Promise(r=>setTimeout(r,600));
-          const d=[...document.querySelectorAll('dialog[open],.modal:not(.hidden)>.box')].find(x=>x.querySelector('.ui-set'));if(!d)return 'Settings did not open';
-          const out=d.scrollWidth>d.clientWidth+1?`Settings scrolls sideways: ${d.scrollWidth} px of rows in a ${d.clientWidth} px sheet`:'';
-          if(d.tagName==='DIALOG')d.close();else if(typeof closeModal==='function')closeModal();return out});
-        if(sx)I('high','layout',`@${w}: ${sx}`)}
+      // the sheets: Settings, opened from the page's ··· (TODAY's own button, an app's menu item), the confirm its red button
+      // asks (then Cancel), and what the Week button opens. Each opens in the middle of a wide screen and from the bottom on a
+      // phone, and nothing in Settings is wider than its sheet. TODAY's Settings once scrolled sideways, its buttons cut off
+      // (a 400 px sheet around 440 px rows); NUTRITION's and LEARN's confirm and weekly review opened in the top-left corner
+      // of a wide screen (the CSS reset that zeroes every margin had taken the browser's centring from <dialog>)
+      {const sx=await p.evaluate(async()=>{const wait=ms=>new Promise(r=>setTimeout(r,ms)),out=[];
+          const open=()=>[...document.querySelectorAll('dialog[open],.modal:not(.hidden)>.box')].pop();
+          const shut=x=>{if(!x)return;if(x.tagName==='DIALOG')x.close();else if(typeof closeModal==='function')closeModal()};
+          const at=(name,x)=>{const b=x.getBoundingClientRect(),wide=innerWidth>640;
+            if(wide?Math.abs(b.left+b.right-innerWidth)>4||Math.abs(b.top+b.bottom-innerHeight)>4:Math.abs(b.bottom-innerHeight)>2)
+              out.push(`${name} opens at ${Math.round(b.left)},${Math.round(b.top)} (${Math.round(b.width)}×${Math.round(b.height)} px), not ${wide?'in the middle of the window':'as a sheet from the bottom'}`)};
+          const o=document.querySelector('#today .tset')||[...document.querySelectorAll('button[data-more]')].find(b=>b.textContent.trim()==='Settings');
+          if(!o)return ['no Settings button'];o.click();await wait(600);
+          const d=[...document.querySelectorAll('dialog[open],.modal:not(.hidden)>.box')].find(x=>x.querySelector('.ui-set'));if(!d)return ['Settings did not open'];
+          if(d.scrollWidth>d.clientWidth+1)out.push(`Settings scrolls sideways: ${d.scrollWidth} px of rows in a ${d.clientWidth} px sheet`);
+          at('Settings',d);
+          const red=d.querySelector('button.ui-danger:not([disabled])');
+          if(red){const t=red.textContent.trim();red.click();await wait(600);const cf=[...document.querySelectorAll('dialog.ui-cf[open]')].pop();
+            if(!cf)out.push(`Settings' ${t} did not ask first`);else{at(`${t}'s confirm`,cf);cf.querySelector('[data-cf=no]')?.click();await wait(400)}}
+          shut(open());await wait(400);
+          // the apps' Week button (under the calendar), by its label: TODAY's Your week rows (weekends) are data-act=week
+          // too, and each opens an app's review in that app
+          const wk=[...document.querySelectorAll('button[data-a=week],button[data-act=week]')].find(b=>b.textContent.trim()==='Week');
+          if(wk){wk.click();await wait(700);const s=open();if(!s)out.push('the Week button opened nothing');else{at('the Week sheet',s);shut(s);await wait(300)}}
+          return out});
+        sx.forEach(m=>I('high','layout',`@${w}: ${m}`))}
       p._errs.forEach(e=>I('high','js',`@${w}: ${e}`));[...new Set(p._bad)].forEach(u=>I('high','network',`@${w}: ${u}`));
       await c.close()}
     // 2. manifest, icons and the service worker's precache list point at files that exist

@@ -186,6 +186,31 @@ over the taps that redraw the page (range tiles, cross-filters, calendar, paging
 Opening a dialog is unchanged (80–160 ms): `showModal()` makes the browser restyle every element of the page to
 mark it inert, which the apps can't avoid without giving up real dialogs.
 
+**Saving a form.** A Save saves, closes its dialog and draws the page in one run of code. Closing a modal dialog makes
+the browser restyle every element of the page again (it stops being inert), so the form stood still until that and the
+draw were both done. The apps' `render()` now asks `UI.held` first: in the run of code that closed a dialog, the draw is
+kept and made right after the next frame, the one that shows the form leaving (its exit copy slides away on a layer of
+its own). The latest draw is the one made, a draw made normally drops one still waiting, and none waits more than a
+second, or at all while the page is hidden. The exit copy also reads the form's background and scroll before it
+closes: read after, they made the browser restyle the page there and then.
+
+It is a trade, not a saving: the form answers sooner and the new entry lands later, while the form is still sliding
+away (two frames do the work one did). Medians of 5 runs, as above, from the tap on Save:
+
+| | Form leaves, before | after | Entry at the top, before | after |
+|---|---|---|---|---|
+| JOURNAL | 328 ms | 224 ms | 333 ms | 372 ms |
+| MIND | 272 ms | 184 ms | 309 ms | 341 ms |
+| TRAINING | 312 ms | 184 ms | 318 ms | 415 ms |
+| REWIRE | 256 ms | 184 ms | 253 ms | 336 ms |
+
+The first column is the tap's delay to the next frame, Chrome's measure of responsiveness (INP: 200 ms or less is
+good). NUTRITION's and LEARN's forms are `.modal` boxes, not dialogs, so `UI.held` doesn't see them close and their Save
+is as it was (NUTRITION 288 ms, 280 after).
+
+JOURNAL's log drew the whole page again about 0.3 s after it opened, once the thumbnails it had asked for were loaded,
+replacing a row under a finger included. The thumbnails now go into their rows as they load.
+
 The pages themselves are the same: for 42–50 states of each app, at 390 and 1440 px, the HTML left by the old and
 the new code is identical. The release check guards both halves (README, check 7).
 
@@ -367,6 +392,12 @@ two (2c's glass on the header pills, tab bar, menus, sheets, toasts, cards and f
   edges with rounder corners; that was tried here and the flush sheet was preferred, so it stays. Desktop dialogs are
   28 px. Settings rows sit on the sheet itself, divided by lines: an inset group (iOS's own Settings) was tried, and
   its second grey on the sheet's own read as two shades.
+- **On a wide screen a sheet opens in the middle**, 560 px wide (a confirm 400 px, the weekly review 680 px). NUTRITION's
+  and LEARN's CSS starts with a reset that zeroes every margin (`*{margin:0}`), which also took `margin:auto` from
+  `<dialog>`, the browser's own centring: their confirm, weekly review and `#gd` sheets opened in the top-left corner.
+  Both put `dialog{margin:auto}` back right under the reset. TODAY's Settings is a confirm-type sheet (`.ui-cf`) made
+  560 px, as the apps' Settings: at 400 px its rows scrolled sideways. The release check opens Settings, its red
+  button's confirm and the Week sheet on every page, at 390 and 1440 px.
 - **A session isn't a sheet.** MIND's, TRAINING's and REWIRE's sessions (`dialog.ss`) fill the screen on the page's own
   colour, not glass: through glass the page behind showed as a grey haze, and the pinned Pause and Finish sat on a band
   of the page colour above it. Content, not a layer over it, so flat (Apple's own rule).
