@@ -156,6 +156,38 @@ async function main() {
       pass('without IndexedDB everything stays in localStorage');
       await c.close();
     }
+    {
+      // 8. TODAY's storage card measures the real limit. A year of data in every app, with 3.45 M characters no app owns
+      // in localStorage too: 84% of its ~5 M, as on a phone that showed "Storage 84% full" and named only NUTRITION,
+      // TRAINING and JOURNAL, 0.6 MB of the 4.2. With the database on, past the localStorage copy a key lives in the
+      // database alone and saves as before (4. above), so there is no card
+      const other = n => `if (!localStorage.getItem('zz.other')) __raw.set.call(localStorage, 'zz.other', 'x'.repeat(${n}))`;
+      const year = { JOURNAL: 'sample()', MEDITATE: 'sample()', TRAINING: 'sample()', nutrition: "doAct('demo')", 'data-analytics': 'sample(true)', rewire: 'sample()' };
+      const card = t => t.evaluate(() => document.querySelector('.ins.sto')?.textContent.replace(/\s+/g, ' ').trim() || null);
+      const today = async c => { const t = await open(c, 'ISIONXXX'); await t.waitForTimeout(600); return t };
+      const c = await fresh(other(3450000));
+      for (const [app, load] of Object.entries(year)) { const p = await open(c, app); await p.evaluate(load); await p.waitForTimeout(800); await settle(p); await p.close() }
+      let t = await today(c);
+      const st = await t.evaluate(() => ISXSync.storage());
+      assert.ok(st.ratio >= .8 && st.ratio < .97, `localStorage is ${Math.round(st.ratio * 100)}% full, as on the phone`);
+      assert.ok(['NUTRITION', 'TRAINING', 'JOURNAL'].every(a => st.apps.find(x => x.app === a)?.chars > 120000), 'a year of data in the apps');
+      assert.equal(await card(t), null, 'no storage card with the database on');
+      pass('a year of data in every app, with localStorage 84% full, shows no storage card: the database holds what doesn\'t fit');
+      await c.close();
+      // the site's real room running low (the browser's own count) does show it
+      const c2 = await fresh(`navigator.storage.estimate = () => Promise.resolve({ usage: 900 * 1048576, quota: 1000 * 1048576 })`);
+      t = await today(c2);
+      assert.match(await card(t) || '', /^Storage 90% full ?900\.0 MB of 1000\.0 MB All apps share this space/);
+      pass('the storage card speaks when the room the browser gives the site runs low');
+      await c2.close();
+      // without a database, localStorage is the limit: the card names the biggest, whatever it is
+      const c3 = await fresh(`Object.defineProperty(window, 'indexedDB', { value: undefined });` + other(4200000));
+      const m = await open(c3, 'MEDITATE'); await m.evaluate(sample.MEDITATE); await m.waitForTimeout(500); await m.close();
+      t = await today(c3);
+      assert.match(await card(t) || '', /^Storage 8\d% full ?.* Biggest: other data on this site 4\.0 MB · MIND \d+ KB/);
+      pass('without a database the storage card names what fills localStorage, whatever it is');
+      await c3.close();
+    }
     assert.deepEqual(errors, [], 'no page errors');
     pass('no browser JavaScript errors');
     console.log(`PASS: ${checks} database checks`);

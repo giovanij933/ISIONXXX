@@ -80,7 +80,10 @@ They cover:
 - writes by an app that hasn't updated being taken in;
 - a key outgrowing localStorage and living in the database alone, read back on open and by the other apps;
 - other tabs hearing about changes, including a key moving mid-read;
-- a browser without IndexedDB.
+- a browser without IndexedDB;
+- TODAY's storage card measuring the real limit: no card for a year of data in every app with localStorage 84% full
+  (the database holds what doesn't fit), a card when the room the browser gives the site runs low, and, without a
+  database, a card naming whatever fills localStorage, data that is none of the apps' included.
 
 Every run also runs `checkin.test.js`, the tests for TODAY's sleep (ARCHITECTURE.md 2q), on a clock the test sets:
 Check out saving the bedtime in one tap and opening the night screen (the day's rating, Still up, Not yet with Undo);
