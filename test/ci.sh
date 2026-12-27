@@ -25,7 +25,8 @@ node "$T/db.test.js" || rc=$?
 node "$T/checkin.test.js" || rc=$?
 # sync between devices, through a gist faked in the test (ARCHITECTURE.md, after Storage keys)
 node "$T/sync.test.js" || rc=$?
-# LEARN's lessons: every figure they quote from the apps' data, worked out again from the apps' sample years
+# LEARN's lessons: every figure they quote from the apps' data, worked out again from the apps' sample years; and what
+# LEARN keeps of what you do (a lesson open inside TODAY, a done lesson's quiz, a key that can't be saved)
 node "$T/learn.test.js" || rc=$?
 # saved data is never markup: a marker in every saved value, every app and TODAY opened (ARCHITECTURE.md 2u)
 node "$T/stored.test.js" || rc=$?

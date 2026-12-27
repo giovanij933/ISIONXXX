@@ -86,6 +86,15 @@ They cover:
 - a key outgrowing localStorage and living in the database alone, read back on open and by the other apps;
 - other tabs hearing about changes, including a key moving mid-read;
 - a browser without IndexedDB;
+- what an app saves reaching the database whatever the browser does (ARCHITECTURE.md 2kk): a save made after it closed
+  the connection (iOS does, in an app left in the background), a save made as the page goes away, and a database that
+  answers after the app started without it (its empty copy never saved over the data; the page starts again with it);
+- TODAY's Settings › Sample data on a phone-sized TODAY with localStorage nearly full (ARCHITECTURE.md 2kk): after
+  every page's database connection was dropped (iOS does), the year of sleep, written last and kept in the database
+  alone, and every app's year are there when TODAY opens again (before, the sleep and REWIRE's were gone); loaded
+  twice, it leaves one year in every app, as TODAY says (before, a second year was added, and the list of keys kept in
+  the database lost some, which the next page deleted: MIND's and TRAINING's); and a save the page reloads straight
+  after (sync does after a merge) is kept on a slow device, where each write takes 400 ms to land;
 - TODAY's storage card measuring the real limit: no card for a year of data in every app with localStorage 84% full
   (the database holds what doesn't fit), a card when the room the browser gives the site runs low, and, without a
   database, a card naming whatever fills localStorage, data that is none of the apps' included.
@@ -103,6 +112,8 @@ review (Next up opening it, the review closing the ring, a weekday keeping the d
 app's plan row does (REWIRE's Pick a swap, not Urge), and Your week's best day (5 of 5 before 4 of 4); and REWIRE's danger hour through the day (ARCHITECTURE.md 2y):
 Ready, Now, then how it went (through it, an urge beaten, the swap, a slip) and TODAY's "habits left".
 And the sleep history (2z): Today, Week, Month and Year from the Sleep card, each range's bars, rows and figures.
+And a check-out, or Sample data's year of sleep, that can't be saved saying why (2kk): "Not saved: …" and "…but not
+your sleep: …", where Check out did nothing and Sample data said everything had loaded.
 And five ways the sleep screens failed (2q, *Later*): their dark sky lost to the sheets' glass (white on white in the
 light appearance), and the ratings and a weight typed readable on it once it is back; Good night left open overnight giving way to the check-in in the
 morning (and not at 3 AM); a late check-in (2:30 PM after a check-out; 4 PM, or Add at 9 PM, without one) starting from
@@ -187,6 +198,14 @@ timed out on about one run in four.
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
 Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its
 empty start used to wipe them everywhere) and keeps what it logged before joining.
+And LEARN's progress kept through what a phone does to sync (ARCHITECTURE.md 2kk): an upload that fails, then one that
+works (the lesson done and the goal changed in between stay, there and on a device joining); a database connection the
+browser closed; a merge the device can't save (not uploaded, and no reload loop: it was 77 opens in 12 s); and a
+database that never answers (the cloud says so).
+Then TODAY on a second device, which takes what sync brings without reloading: Undo on a check-out sync brought, the
+same night checked out again, and Delete check-ins all work, there and on the other device (before, none did); a
+device that lost an app's data gets it back and its next entry deletes nothing (before, every record went, on every
+device); and two entries the same in all but id, logged in the same minute, are both kept.
 
 Every run also runs `learn.test.js`: LEARN's Tableau lessons quote figures from "the apps' data", the other apps'
 sample years as LEARN's tables show them. On a clock the test sets it loads every sample, works each figure out again
@@ -194,6 +213,9 @@ from LEARN's own tables (the trades, the joins, the contracts' ratios, the green
 it against the number the lesson's answer gives, within the lesson's rounding ("about"). A sample that changes, or a
 figure edited without working it out, fails here. The samples run a year back from the day, so a figure that names a
 contract or a third place is said as a pattern instead; `DATES=2026-12-28T18:00:00,2027-03-15T18:00:00` tries other days.
+Then what LEARN keeps of what you do: inside TODAY, an open lesson's minutes reach TODAY when you go to another tab
+(it got no visibilitychange there) and the time in another app isn't counted; a done lesson's quiz is recorded; and a
+key that can't be saved doesn't stop the others (the lesson just done stays your last one).
 
 Every page carries a Content Security Policy (ARCHITECTURE.md 2v) naming each of its inline scripts by SHA-256.
 After editing a page's own script, bring the fingerprints up to date with `node csp.js --fix <the app's checkout>`

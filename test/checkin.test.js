@@ -1238,6 +1238,20 @@ async function main() {
     assert.ok(await p.locator('#tf [name=account]').evaluate(i => i.value === 'LIVE-6513891' && i.scrollWidth <= i.clientWidth), 'LIVE-6513891 shows whole');
   });
 
+  await check('A check-out, or Sample data\'s year of sleep, that can\'t be saved says why: before, Check out did nothing and Sample data said it had all loaded', async p => {
+    await open(p, '2026-12-26T22:30:00');
+    // the check-ins live in the database alone and it has stopped answering (db.js refuses the save, and says why)
+    await p.evaluate(() => { const s = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) {
+      if (this === localStorage && k === 'isx.checkin.v1') throw new Error('The database stopped answering; close the app and open it again'); return s.call(this, k, v) } });
+    await p.evaluate(() => { document.querySelectorAll('dialog[open]').forEach(d => d.close()); drawToday() });
+    await tap(p, '#today [data-ci=out]');
+    assert.equal(await screen(p), null, 'no night screen: nothing was saved');
+    assert.match(await p.evaluate(() => document.querySelector('.ui-toast')?.textContent || ''), /^Not saved: The database stopped answering/, 'and it says why');
+    await tap(p, '#today [data-tset]'); await tap(p, 'dialog.tsd [data-ts=sample]'); await p.click('dialog.ui-cf:not(.tsd) [data-cf=yes]');
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 60000 });
+    assert.match(await p.evaluate(() => document.querySelector('.ui-toast').textContent), /, but not your sleep: The database stopped answering/, 'Sample data says the sleep wasn\'t saved');
+  });
+
   await browser.close(); server.close();
   if (errs.length) { failed++; console.log('FAIL browser JavaScript errors\n  ' + errs.slice(0, 5).join('\n  ')); } else { passed++; console.log('PASS no browser JavaScript errors'); }
   console.log(failed ? `\nFAIL: ${failed} sleep check${failed === 1 ? '' : 's'} failed` : `\nPASS: ${passed} sleep checks`);

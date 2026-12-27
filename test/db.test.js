@@ -188,6 +188,125 @@ async function main() {
       pass('without a database the storage card names what fills localStorage, whatever it is');
       await c3.close();
     }
+    {
+      // 9. what an app saves reaches the database whatever the browser does to the connection: iOS closes it in an app
+      // left in the background, and a page going away has a moment at most. MIND's data lives in the database alone
+      // here (localStorage full, 4. above), so the database is the only place it is kept
+      const conns = `window.__conns = []; { const o = IDBFactory.prototype.open; Object.defineProperty(IDBFactory.prototype, 'open', { configurable: true,
+        value: function (...a) { const r = o.apply(this, a); r.addEventListener('success', () => __conns.push(r.result)); return r } }) }`;
+      // the database answers 10 s late, once (the first open of the session): the app starts without it at 8 s
+      const slow = `if ((() => { try { return document.cookie.includes('slow=1') } catch (e) { return false } })() && !sessionStorage.slowed) { sessionStorage.slowed = 1; const o = IDBFactory.prototype.open;
+        Object.defineProperty(IDBFactory.prototype, 'open', { configurable: true, value: function (...a) { const r = o.apply(this, a), w = { result: null, error: null };
+          r.onupgradeneeded = e => w.onupgradeneeded && (w.result = r.result, w.onupgradeneeded(e));
+          r.onsuccess = () => setTimeout(() => { w.result = r.result; w.onsuccess && w.onsuccess() }, 10000); r.onerror = () => { w.error = r.error; w.onerror && w.onerror() }; return w } }) }`;
+      // settle, where a flush that throws (a closed connection, before this was fixed) fails the check, not the run
+      const settle = p => p.evaluate(() => new Promise(r => setTimeout(() => { try { ISXDB.flush() } catch (e) {} setTimeout(r, 150) }, 50)));
+      const c = await fresh(conns + ';' + slow);
+      let p = await open(c, 'MEDITATE'); await fill(p, 60000);
+      await p.evaluate(sample.MEDITATE); await settle(p);
+      const mark = (p, m) => p.evaluate(m => localStorage.setItem('isx.mind.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('isx.mind.v1')), mark: m })), m);
+      assert.deepEqual((await p.evaluate(() => ISXDB.info())).only, ['isx.mind.v1'], 'MIND lives in the database alone');
+      // the connection closed under the page, then a save: it waits, the database is opened again, and it lands
+      await p.evaluate(() => __conns.forEach(x => x.close()));
+      await mark(p, 'after the connection closed'); await p.waitForTimeout(300); await settle(p);
+      await p.close(); p = await open(c, 'MEDITATE');
+      assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('isx.mind.v1')).mark), 'after the connection closed', 'the save made after the connection closed');
+      pass('a save made after the browser closed the database connection is kept');
+      // a save the app makes as the page goes away (after db.js's own pagehide): sent at once, and committed
+      await p.evaluate(() => addEventListener('pagehide', () => localStorage.setItem('isx.mind.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('isx.mind.v1')), mark: 'pagehide' }))));
+      await p.goto('about:blank'); await p.close();
+      p = await open(c, 'MEDITATE');
+      assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('isx.mind.v1')).mark), 'pagehide', 'the save made in pagehide');
+      pass('a save made as the page goes away is kept');
+      await p.close();
+      // the database answering after the app started without it: the empty copy the app started with is never saved
+      // over it, and the page starts again, once, with its data
+      await c.addCookies([{ name: 'slow', value: '1', url: BASE }]);
+      p = await c.newPage(); p.on('pageerror', e => errors.push(`MEDITATE: ${e.message}`));
+      await p.goto(BASE + 'MEDITATE/'); await p.waitForFunction(() => document.documentElement.classList.contains('ui-ready'), null, { timeout: 15000 });
+      assert.equal(await p.evaluate(() => S.log.length), 0, 'MIND started without its data (the database not answering yet)');
+      assert.match(await p.evaluate(() => { try { localStorage.setItem('isx.mind.v1', '{"log":[]}'); return 'saved' } catch (e) { return e.message } }), /still opening/, 'its empty copy can\'t be saved');
+      await p.waitForEvent('load', { timeout: 8000 }).catch(() => assert.fail('the page did not start again once the database answered'));
+      await p.waitForFunction(() => document.documentElement.classList.contains('ui-ready') && typeof S === 'object' && S.log.length > 300, null, { timeout: 10000 });
+      assert.equal((JSON.parse((await p.evaluate(dump))['isx.mind.v1'])).log.length > 300, true, 'the database still holds the year');
+      pass('a database that answers after the app started without it is never overwritten by its empty copy, and the page starts again with it');
+      await c.close();
+    }
+    {
+      // 10. TODAY's Settings › Sample data on a phone with localStorage nearly full: each app's year, and TODAY's year of
+      // sleep last, moves into the database alone as it stops fitting (4. above). A phone-sized TODAY, its six apps in
+      // their frames, and 4.4 M characters no app owns (Chromium's limit is 5.2 M)
+      const conns = `window.__conns = []; { const o = IDBFactory.prototype.open; Object.defineProperty(IDBFactory.prototype, 'open', { configurable: true,
+        value: function (...a) { const r = o.apply(this, a); r.addEventListener('success', () => __conns.push(r.result)); return r } }) }`;
+      const phone = async init => {
+        const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true });
+        await c.route(/fonts\.g|gstatic|cdnjs|jsdelivr|youtube|ytimg|googleapis/, r => r.abort());
+        await c.addInitScript(RAW + `;if (!localStorage.getItem('zz.other')) __raw.set.call(localStorage, 'zz.other', 'x'.repeat(4400000));` + init);
+        return c;
+      };
+      const today = async c => {
+        const t = await c.newPage(); t.on('pageerror', e => errors.push(`TODAY: ${e.message}`)); t.on('dialog', d => d.accept());
+        await t.goto(BASE + 'ISIONXXX/#today'); await t.waitForFunction(() => typeof drawToday === 'function' && document.querySelector('#today .slpc') && window.ISXDB);
+        await t.evaluate(() => ISXDB.ready); await t.waitForTimeout(1500); return t;
+      };
+      const sampleAll = async t => {
+        await t.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+        await t.click('#today [data-tset]'); await t.waitForTimeout(400); await t.click('dialog.tsd [data-ts=sample]'); await t.waitForTimeout(400);
+        await t.click('dialog.ui-cf:not(.tsd) [data-cf=yes]');
+        await t.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 60000 });
+        await t.waitForTimeout(3000);
+        return t.evaluate(() => document.querySelector('.ui-toast')?.textContent);
+      };
+      // how many records each app and TODAY hold, as a page opening now reads them
+      const years = t => t.evaluate(() => { const n = (k, f) => { try { return f(JSON.parse(localStorage.getItem(k))) ?? 0 } catch (e) { return 0 } };
+        return { sleep: UI.checkins().log.length, MIND: n('isx.mind.v1', s => s.log.length), TRAINING: n('isx.training.v1', s => s.log.length), JOURNAL: n('isx.journal.v1', s => s.trades.length),
+          REWIRE: n('isx.rewire.v1', s => s.log.length), NUTRITION: n('nj.meals.v1', s => s.length) } });
+      // the year of sleep after iOS dropped every page's connection (an app left in the background): the sample's
+      // check-ins are written last, don't fit, and live in the database alone. Before, the write the closed connection
+      // refused was forgotten: the history showed until the app was opened again, and then there was none
+      let c = await phone(conns);
+      let t = await today(c);
+      await t.evaluate(() => TABS.filter(x => !x.pane).forEach(x => preload(x.id)));
+      await t.waitForFunction(() => TABS.filter(x => !x.pane).every(x => document.getElementById('f-' + x.id)?.dataset.ready), null, { timeout: 30000 });
+      await t.waitForTimeout(1500);
+      for (const f of t.frames()) await f.evaluate(() => (window.__conns || []).forEach(x => x.close())).catch(() => {});
+      await sampleAll(t); await t.close();
+      t = await today(c);
+      let y = await years(t);
+      assert.ok(Object.values(y).every(n => n > 300), `every year is there when the app opens again: ${JSON.stringify(y)}`);
+      assert.ok(await t.$('#today [data-ci=hist]'), 'and the Sleep card has its week and History');
+      pass('Sample data on a nearly full phone whose database connections iOS dropped: the year of sleep, and every app\'s, is there when TODAY opens again');
+      await c.close();
+      // loaded twice: the same year as once, in every app. Before, the apps added a second year where TODAY says the
+      // sample replaces what's there, and pages moving keys into the database at the same moment each saved the list
+      // of those keys without the others': the next page to open deleted what had dropped off it (MIND and TRAINING)
+      c = await phone('');
+      t = await today(c); await sampleAll(t); await t.close();
+      t = await today(c); const once = await years(t);
+      assert.ok(Object.values(once).every(n => n > 300), `a year everywhere: ${JSON.stringify(once)}`);
+      await sampleAll(t); await t.close();
+      for (let i = 0; i < 2; i++) { t = await today(c); if (i === 0) await t.close() }
+      y = await years(t);
+      // the same year again (MIND's own sample varies by a few sessions from one load to the next): not two, and none gone
+      for (const [k, n] of Object.entries(y)) assert.ok(Math.abs(n - once[k]) <= once[k] * .03, `${k}: ${n} after the second load, ${once[k]} after the first`);
+      pass('Sample data loaded twice on a nearly full phone leaves one year in every app, and deletes nothing');
+      await c.close();
+      // a save to a key in the database alone, then a reload straight after it (sync.js reloads a page after a merge,
+      // db.js after a late start), on a slow device where a write takes 400 ms to land (its transaction kept busy), as a
+      // year's save can on a phone: the reload waits for it. Before, the reload cut the write short and it was lost
+      const slowTx = `{ const o = IDBDatabase.prototype.transaction; IDBDatabase.prototype.transaction = function (...a) { const t = o.apply(this, a);
+        if (a[1] === 'readwrite') { const s = t.objectStore('kv'), end = Date.now() + 400, spin = () => { if (Date.now() < end) s.get('').onsuccess = spin }; spin(); t.commit = () => {} }
+        return t } }`;
+      c = await fresh(slowTx);
+      let p = await open(c, 'MEDITATE'); await fill(p, 60000); await p.evaluate(sample.MEDITATE); await p.waitForTimeout(1500);
+      assert.deepEqual((await p.evaluate(() => ISXDB.info())).only, ['isx.mind.v1'], 'MIND lives in the database alone');
+      const loaded = p.waitForEvent('load');
+      await p.evaluate(() => { localStorage.setItem('isx.mind.v1', JSON.stringify({ ...JSON.parse(localStorage.getItem('isx.mind.v1')), mark: 'reload' })); Promise.resolve(ISXDB.flush()).then(() => location.reload()) });
+      await loaded; await p.close(); p = await open(c, 'MEDITATE');
+      assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('isx.mind.v1') || '{}')?.mark), 'reload', 'the save made just before the reload');
+      pass('a save the page reloads straight after is kept, for a key that lives in the database alone');
+      await c.close();
+    }
     assert.deepEqual(errors, [], 'no page errors');
     pass('no browser JavaScript errors');
     console.log(`PASS: ${checks} database checks`);

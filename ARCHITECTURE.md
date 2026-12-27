@@ -930,6 +930,63 @@ carried its date and value in a `<title>`, which a mouse shows on hover and a ph
   rows give the browser no text to select or callout to show; with a mouse, text selected in a row still gets the
   browser's menu, to copy it. Rows another app owns, and LEARN's, have no menu.
 
+**2kk. What you record is kept.** "Nothing records in LEARN and Sleep", and then "sleep history does not load with
+the samples", were several faults, each found by reproducing what a phone does to a web app: the browser closes an
+app's database connections when it has been in the background (iOS does), suspends it mid-upload, or opens its
+database late or not at all; and a phone's localStorage is nearly full with a year in every app.
+- *The year of sleep from Sample data.* TODAY writes it last, once the six apps have theirs, so on a nearly full phone
+  it is the write that doesn't fit and lives in the database alone (`db.js`, 4.). With the connections iOS had dropped,
+  the database refused it and `db.js` forgot it: the history showed until TODAY was opened again, and then there was
+  none (REWIRE's year went the same way). The database part below is the fix; a check-in or a sample that still can't
+  be saved now says why ("Not saved: …", "…but not your sleep: …") where Check out did nothing and Sample data said all
+  had loaded.
+- *Sync undid what was recorded.* `sync.js` kept the last synced copy before the upload, so an upload that failed (the
+  app suspended mid-way, GitHub saying no) left a copy that already held the new values, and the next sync read them as
+  unchanged here and took the gist's older ones: a lesson done, a goal changed, a check-in's rating, gone everywhere. The
+  copy is now kept only once the upload has worked. And a connection the browser had closed made the copy unreadable,
+  which sync took for "never synced", where the gist wins: the same loss with "Synced just now" on the cloud. A closed
+  connection is now opened again; a copy that still can't be read stops the sync with an error (for a key this device
+  has synced before) instead of merging without it. New records were never lost this way (they merge by id); changes
+  to anything else were.
+- *A merge that couldn't be saved* (no room, no database) was still counted as a change, so the page reloaded to show
+  it, synced again on opening, and so on: 77 opens in 12 s, each a request to GitHub. It is skipped instead: not saved,
+  not uploaded, and the "storage is full" note says why.
+- *The database.* `db.js` sent its writes in a transaction a moment later and forgot them whatever happened, so with
+  a closed connection a key that lives in the database alone (4. in its file) lost every save until the next open. A
+  write the database refuses now goes back in the queue and the database is opened again (three times, then the page
+  says it stopped answering). What an app saves as the page goes away (LEARN keeps its study session then) is sent at
+  once and committed, where a timer set then never fired. A database that answers after the app started without it (8 s)
+  used to let the app's empty copy be saved over it; those keys stay unwritable and the page starts again, once, with
+  them. And a database that never answers is said on the cloud, where sync waited without a word. WebKit can leave the
+  first open unanswered or fail it: a second is sent after 3 s, a failed first open is tried again, and a connection the
+  browser closes under the page is let go at once, so the next write opens a new one. A page that reloads itself (sync
+  after a merge, `db.js` after a late start) waits for what it queued to land: on a slow device the reload used to cut
+  the write short.
+- *The list of keys in the database alone* was saved by each page from its own copy, so pages moving keys there at the
+  same moment (every app at once, with Sample data) each dropped the others': the next page to open took a key missing
+  from the list and from localStorage for deleted, and deleted a year of MIND and of TRAINING. A page now adds to the
+  list as saved, and takes off only the keys it removed.
+- *Sync and a missing key.* A device whose copy of a key was gone (any of the above) counted every record of its last
+  synced copy as deleted: the sync on opening brought the gist's back, but uploaded all of them as deleted with it,
+  and the next merge on every device applied that. Nothing here now deletes nothing. And TODAY, which takes what sync
+  brings without reloading, kept the copy from before that sync for good: every later save was merged against it, so
+  Undo and Delete check-ins did nothing for what sync had brought, and a day or night deleted once could never be
+  recorded again (its id stayed among the deleted). A page that doesn't reload keeps no such copy (it reads the store
+  on every save).
+- *Sample data replaces what's there*, as TODAY says: the apps added a second year to the first, which doubled each
+  app (and its room in localStorage) on every load. And two entries the same in all but id, logged in the same minute
+  (a lift or an urge logged twice), were taken by sync for one entry made on two devices, and one was deleted
+  everywhere; MIND, TRAINING and REWIRE now move the later one on a millisecond, as NUTRITION did.
+- *LEARN inside TODAY* got no visibilitychange when another tab hid its pane (`visibility: hidden` hides the frame, not
+  the page), so an open lesson's minutes reached TODAY only when it was closed, and the time spent in another app was
+  counted as study. The lesson now pauses and is kept while its pane is hidden. A done lesson's quiz answered outside a
+  review was not recorded at all (after Sample data, 81 of the 96 lessons are done); it is logged as study now, like a
+  code check on a done lesson, with no XP or attempt. And one key that couldn't be saved stopped `save()` from writing
+  the rest (the lesson just done, the plan).
+`sync.test.js`, `db.test.js`, `checkin.test.js` and `learn.test.js` check each one, and fail on the code before.
+None of it was seen on an iPhone: the iOS behaviour is reproduced in Chromium (a closed connection, an open that
+answers late or never, a full localStorage), so a pass makes these losses unlikely there, not impossible.
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the
