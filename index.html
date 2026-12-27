@@ -125,7 +125,13 @@ button.yw-r:active{opacity:.6}button.yw-r:focus-visible{outline:2px solid var(--
 .ins button.in1{display:block;width:100%;box-sizing:border-box;text-align:left;background:none;border:0;color:inherit;font-family:inherit;padding:0 20px 0 14px;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .ins button.in1:active{opacity:.6}.ins button.in1:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:6px}
 .ins .in-go{position:absolute;right:2px;top:50%;transform:translateY(-50%);font-size:18px;line-height:1;color:var(--text-muted)}
-dialog.dd{max-height:min(86vh,760px);overflow:auto;overscroll-behavior:contain}
+dialog.dd{max-height:min(calc(100dvh - 24px),760px);overflow:auto;overscroll-behavior:contain}
+/* the detail sheets are confirm-type sheets (.ui-cf, 400 px), which left them narrow and long on a wide screen. An
+   insight's sheet is 720 px there, its two sides next to each other, one against the other; Sleep is the apps' 560 px.
+   Phones keep the full-width sheet from the bottom, one column (ui.css) */
+dialog.ui-cf.dd{width:min(720px,calc(100vw - 48px))}dialog.ui-cf.dd.slh{width:min(560px,calc(100vw - 24px))}
+@media (min-width:641px){dialog.dd:not(.slh)>form{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:28px;align-items:start}
+  dialog.dd:not(.slh)>form>:not(.dd-s){grid-column:1/-1}}
 .dd .ui-cf-t{font-size:14px;line-height:1.45;letter-spacing:0}.dd .ui-cf-t b.pos{color:var(--success-text)}.dd .ui-cf-t b.neg{color:var(--error-text)}
 .dd-s{border-top:1px solid var(--line);padding:12px 0 4px}.dd-s h4{margin:0;font-size:13px;font-weight:600}
 .dd-k{margin:2px 0 8px;font-size:13px;color:var(--text-secondary)}.dd-k b{color:var(--text-primary);font-weight:600}

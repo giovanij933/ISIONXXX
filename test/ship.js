@@ -129,20 +129,37 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
         const full=T.filter(e=>e.name==='UpdateLayoutTree'&&(e.args?.elementCount||0)>n*.5).length;
         if(full>=3)I('high','perf',`moving the mouse restyles the whole page: ${full} frames recomputed over half of its ${n} elements`)}
       // the sheets: Settings, opened from the page's ··· (TODAY's own button, an app's menu item), the confirm its red button
-      // asks (then Cancel), and what the Week button opens. Each opens in the middle of a wide screen and from the bottom on a
-      // phone, and nothing in Settings is wider than its sheet. TODAY's Settings once scrolled sideways, its buttons cut off
-      // (a 400 px sheet around 440 px rows); NUTRITION's and LEARN's confirm and weekly review opened in the top-left corner
-      // of a wide screen (the CSS reset that zeroes every margin had taken the browser's centring from <dialog>)
-      {const sx=await p.evaluate(async()=>{const wait=ms=>new Promise(r=>setTimeout(r,ms)),out=[];
+      // asks (then Cancel), what the Week button opens, and each page's long sheets (SHEETS below). Each opens in the middle
+      // of a wide screen and from the bottom on a phone (a session over the whole screen: a phone, or a window under 600 px
+      // tall), nothing in it reaches past its edges, and on a wide screen none is a narrow column more than 1.5 screens long
+      // and none as narrow as a confirm scrolls.
+      // What this has caught: TODAY's Settings scrolled sideways (a 400 px sheet around 440 px rows); NUTRITION's and LEARN's
+      // confirm and weekly review opened in the top-left corner of a wide screen (the CSS reset that zeroes every margin had
+      // taken the browser's centring from <dialog>); TODAY's insight sheet was 400 px wide and three screens long on a
+      // computer; JOURNAL's Closed field and LEARN's Rosetta code ran past their sheets' edges (1fr columns don't shrink
+      // below their content); NUTRITION's cook-along was a sheet with a gap at the top on a phone, not the whole screen
+      {const sx=await p.evaluate(async(app)=>{const wait=ms=>new Promise(r=>setTimeout(r,ms)),out=[];
           const open=()=>[...document.querySelectorAll('dialog[open],.modal:not(.hidden)>.box')].pop();
           const shut=x=>{if(!x)return;if(x.tagName==='DIALOG')x.close();else if(typeof closeModal==='function')closeModal()};
-          const at=(name,x)=>{const b=x.getBoundingClientRect(),wide=innerWidth>640;
-            if(wide?Math.abs(b.left+b.right-innerWidth)>4||Math.abs(b.top+b.bottom-innerHeight)>4:Math.abs(b.bottom-innerHeight)>2)
-              out.push(`${name} opens at ${Math.round(b.left)},${Math.round(b.top)} (${Math.round(b.width)}×${Math.round(b.height)} px), not ${wide?'in the middle of the window':'as a sheet from the bottom'}`)};
+          const seen=e=>{const s=getComputedStyle(e);return s.visibility!=='hidden'&&+s.opacity>.05&&!e.closest('[hidden],[inert],[aria-hidden=true]')};
+          const at=(name,x)=>{const b=x.getBoundingClientRect(),wide=innerWidth>640,full=x.matches('.ss,.slp')&&(!wide||innerHeight<600);
+            if(full?b.top>12||b.height<innerHeight-12:wide?Math.abs(b.left+b.right-innerWidth)>4||Math.abs(b.top+b.bottom-innerHeight)>4:Math.abs(b.bottom-innerHeight)>2)
+              out.push(`${name} opens at ${Math.round(b.left)},${Math.round(b.top)} (${Math.round(b.width)}×${Math.round(b.height)} px), not ${full?'over the whole screen':wide?'in the middle of the window':'as a sheet from the bottom'}`);
+            if(x.scrollWidth>x.clientWidth+1)out.push(`${name} scrolls sideways: ${x.scrollWidth} px of content in a ${x.clientWidth} px sheet`);
+            // anything wider than the sheet (not inside a block that scrolls sideways on purpose, like code)
+            let o=0,oe='';for(const e of x.querySelectorAll('*')){const r=e.getBoundingClientRect();if(r.width<1||!seen(e))continue;const d=Math.max(r.right-b.right,b.left-r.left);if(d<=o+1)continue;
+              let q=e.parentElement,sc=false;while(q&&q!==x){const t=getComputedStyle(q);if(/(auto|scroll|hidden|clip)/.test(t.overflowX)&&q.scrollWidth>q.clientWidth+1){sc=true;break}q=q.parentElement}
+              if(!sc){o=d;oe=e.tagName.toLowerCase()+(typeof e.className==='string'&&e.className?'.'+e.className.split(' ')[0]:'')}}
+            if(o>1)out.push(`${name}: ${oe} reaches ${Math.round(o)} px past the sheet's edge`);
+            if(innerWidth>=1024&&b.width<600){let sc=x,best=x.scrollHeight-x.clientHeight;
+              x.querySelectorAll('*').forEach(e=>{const t=getComputedStyle(e);if(/(auto|scroll)/.test(t.overflowY)&&e.scrollHeight-e.clientHeight>best+4&&e.clientHeight>80){sc=e;best=e.scrollHeight-e.clientHeight}});
+              if(sc.scrollHeight>1.5*sc.clientHeight)out.push(`${name} is ${Math.round(b.width)} px wide and ${(sc.scrollHeight/sc.clientHeight).toFixed(1)} screens long in a ${innerWidth} px window`);
+              // a sheet as narrow as a confirm holds a sentence and two buttons: if it scrolls on a computer, its content
+              // needed a wider sheet (TODAY's insight and Sleep were 400 px confirm-type sheets)
+              else if(b.width<=440&&sc.scrollHeight>sc.clientHeight+8)out.push(`${name} is a ${Math.round(b.width)} px sheet that scrolls (${sc.scrollHeight} px in ${sc.clientHeight}) in a ${innerWidth} px window`)}};
           const o=document.querySelector('#today .tset')||[...document.querySelectorAll('button[data-more]')].find(b=>b.textContent.trim()==='Settings');
           if(!o)return ['no Settings button'];o.click();await wait(600);
           const d=[...document.querySelectorAll('dialog[open],.modal:not(.hidden)>.box')].find(x=>x.querySelector('.ui-set'));if(!d)return ['Settings did not open'];
-          if(d.scrollWidth>d.clientWidth+1)out.push(`Settings scrolls sideways: ${d.scrollWidth} px of rows in a ${d.clientWidth} px sheet`);
           at('Settings',d);
           const red=d.querySelector('button.ui-danger:not([disabled])');
           if(red){const t=red.textContent.trim();red.click();await wait(600);const cf=[...document.querySelectorAll('dialog.ui-cf[open]')].pop();
@@ -152,7 +169,19 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
           // too, and each opens an app's review in that app
           const wk=[...document.querySelectorAll('button[data-a=week],button[data-act=week]')].find(b=>b.textContent.trim()==='Week');
           if(wk){wk.click();await wait(700);const s=open();if(!s)out.push('the Week button opened nothing');else{at('the Week sheet',s);shut(s);await wait(300)}}
-          return out});
+          // each page's long sheets, by the button that opens them (a ··· menu item opens hidden too). TODAY's insight and Sleep
+          // need its own sample of check-ins, the one Settings › Sample data adds
+          if(app==='ISIONXXX'&&typeof ciSample==='function'){ciSample();drawToday();await wait(500)}
+          const SHEETS={ISIONXXX:[['an insight’s sheet','[data-ins]'],['Sleep','[data-ci=hist]']],JOURNAL:[['the trade form','button[data-a=add]']],
+            MEDITATE:[['the session','button[data-a=go]']],TRAINING:[['the workout','button[data-a=go]']],nutrition:[['the cook-along','button[data-act=cook]']],
+            'data-analytics':[['Rosetta','button[data-act=rosetta]']],rewire:[['Habits','button[data-a=habits]'],['the urge session','button[data-a=urge]']]}[app]||[];
+          // an app's forms share one <dialog>, still open while the last one plays its closing animation: wait it out
+          const gone=async()=>{for(let i=0;i<30&&document.querySelector('dialog[open],.modal:not(.hidden)>.box');i++)await wait(100)};
+          for(const [name,sel] of SHEETS){const btn=document.querySelector(sel);if(!btn){out.push(`no button for ${name} (${sel})`);continue}
+            await gone();const n0=document.querySelectorAll('dialog[open],.modal:not(.hidden)>.box').length;btn.click();await wait(700);
+            const s=open();if(!s||document.querySelectorAll('dialog[open],.modal:not(.hidden)>.box').length<=n0){out.push(`${name} did not open`);continue}
+            at(name,s);shut(s);await wait(400)}
+          return out},app);
         sx.forEach(m=>I('high','layout',`@${w}: ${m}`))}
       p._errs.forEach(e=>I('high','js',`@${w}: ${e}`));[...new Set(p._bad)].forEach(u=>I('high','network',`@${w}: ${u}`));
       await c.close()}

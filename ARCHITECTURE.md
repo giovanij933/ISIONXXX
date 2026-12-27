@@ -398,6 +398,21 @@ two (2c's glass on the header pills, tab bar, menus, sheets, toasts, cards and f
   Both put `dialog{margin:auto}` back right under the reset. TODAY's Settings is a confirm-type sheet (`.ui-cf`) made
   560 px, as the apps' Settings: at 400 px its rows scrolled sideways. The release check opens Settings, its red
   button's confirm and the Week sheet on every page, at 390 and 1440 px.
+- **Each sheet is as big as what's in it.** A phone (640 px and under) has every sheet rise from the bottom, full width
+  and at most the window less 24 px; a session fills the screen. On a tablet or a computer a sheet sits in the middle
+  at its content's width: a confirm 400 px, Sync 460, a form, Settings, notes or a guide 560, JOURNAL's trade form 680
+  (its two times, to the second, need about 290 px each: side by side at 680, one a line on a phone), a review 680
+  (prose: a longer line reads worse, so a long review scrolls rather than widens), TODAY's insight 720 with its two
+  sides next to each other (it was a 400 px confirm-type sheet, three screens long on a computer), Sleep 560, REWIRE's
+  Habits 1040 from 1024 px wide with what you break beside what you build (two screens down at 560), LEARN's lessons
+  and Rosetta 900, JOURNAL's picture 1080. A session is a 620 × 900 card where the window is 700 px wide and 600 px
+  tall, else the whole screen: a phone on its side (390 px tall) had it in a 342 px card. NUTRITION's cook-along
+  (`.box.ss`) asked for the whole phone screen, but ui.css's phone sheet (`html body .modal>.box`, more specific)
+  capped it 24 px short; it says `max-height:none` at that weight now. A grid column of `1fr` doesn't shrink below its
+  content: JOURNAL's Closed field and LEARN's Rosetta code ran past their sheets' edges, cut off. Their columns are
+  `minmax(0,1fr)` and the code scrolls inside its own block. Measured by opening every sheet on all seven pages (70)
+  at ten sizes, from a 360 × 740 phone to a 1920 × 1000 desktop, phones and iPads both ways up; the release check keeps
+  the rules on each page's Settings, confirm, Week sheet and long sheets at 390 and 1440 px.
 - **A session isn't a sheet.** MIND's, TRAINING's and REWIRE's sessions (`dialog.ss`) fill the screen on the page's own
   colour, not glass: through glass the page behind showed as a grey haze, and the pinned Pause and Finish sat on a band
   of the page colour above it. Content, not a layer over it, so flat (Apple's own rule).
