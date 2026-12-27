@@ -43,6 +43,11 @@ Each app's files are also read, without a browser:
   offers it (`UI.appearance()`), and the two copies of the dark colours in `ui.css` (a dark device, and Dark picked
   in Settings) stay identical. `ui.test.html` checks the choice, the row, its keys and the browser's bar colour.
 - **No forced capitals.** No page or shared stylesheet sets `text-transform: uppercase` (medium). See ARCHITECTURE.md, 2l.
+- **No tag in a script for the preload scanner to fetch.** An inline script that writes an `img` (or `source`, `video`,
+  `link`…) with a `${…}` address in it plainly fails (high): now and then, as the page arrives, Chromium's preload
+  scanner reads the middle of a long script as HTML and fetches the placeholder as written. JOURNAL's pictures did, one
+  open in twenty: a 404 that failed TODAY's run now and then. Written `\x3cimg`, it is the same to JavaScript and no tag
+  to the scanner.
 - **Colours come from the palette.** A page, `sync.js` or the personal site must not hold a colour of its own
   (a hex or `rgb()` value): every colour is a token from the top of `ui.css`, which is what gives it a dark form
   and keeps the seven apps the same. White and black are allowed (medium). See ARCHITECTURE.md, decision 2c.
@@ -98,6 +103,13 @@ review (Next up opening it, the review closing the ring, a weekday keeping the d
 app's plan row does (REWIRE's Pick a swap, not Urge), and Your week's best day (5 of 5 before 4 of 4); and REWIRE's danger hour through the day (ARCHITECTURE.md 2y):
 Ready, Now, then how it went (through it, an urge beaten, the swap, a slip) and TODAY's "habits left".
 And the sleep history (2z): Today, Week, Month and Year from the Sleep card, each range's bars, rows and figures.
+And five ways the sleep screens failed (2q, *Later*): their dark sky lost to the sheets' glass (white on white in the
+light appearance), and the ratings and a weight typed readable on it once it is back; Good night left open overnight giving way to the check-in in the
+morning (and not at 3 AM); a late check-in (2:30 PM after a check-out; 4 PM, or Add at 9 PM, without one) starting from
+your usual wake time, marked as a guess, never "Invalid Date", and a picked time counting; after midnight the card still
+on the day (this morning's check-in shown and edited; Add saving the day that is ending, so the coming morning still
+asks); and the wake screen fitting a phone in Safari (390 × 664) and an iPhone SE whole, with Start my day on screen
+on a shorter one.
 And REWIRE's Training session "+ Done" (2aa; saved as "Workout" before, it takes the new name with its history): TRAINING's workout like last time, logged once, counted in REWIRE and TODAY.
 And REWIRE's log: values under their headings on a wide screen, the swap and the note in a phone's summary line.
 And NUTRITION's ring closing on protein, not the first meal; and the lifting insight weighing each exercise against

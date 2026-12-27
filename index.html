@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-oPPiujyZCimZUSTXeHLSLTYUf7lRsfiLvUijiVIjcxA='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-rKpNOvlwItgkxr0Kw1Q1i2WBHJIje/YpHo/RCGqDOH0='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -214,9 +214,18 @@ html body .slpc-out.ui-primary{background:linear-gradient(135deg,var(--accent),c
 html body dialog.slp{color-scheme:dark;--sk1:color-mix(in srgb,var(--accent) 14%,#000);--sk2:#000;color:#fff;background:radial-gradient(120% 70% at 50% 0%,var(--sk1),var(--sk2) 70%);border:1px solid color-mix(in srgb,#fff 8%,transparent);
   width:min(440px,calc(100vw - 24px));max-height:calc(100dvh - 24px);padding:0;overflow:auto;overscroll-behavior:contain;-webkit-backdrop-filter:none;backdrop-filter:none}
 html body dialog.slp-wake{--sk1:color-mix(in srgb,var(--accent) 9%,#000)}
+/* the night sky wins over the glass every other sheet wears: that rule (ui.css) carries an id through :is(#isx-sd), so
+   without one here the screens were white glass under white text in the light appearance (grey in the dark) */
+html body dialog.slp:not(#isx-sd){background:radial-gradient(120% 70% at 50% 0%,var(--sk1),var(--sk2) 70%);-webkit-backdrop-filter:none;backdrop-filter:none;border-color:color-mix(in srgb,#fff 8%,transparent)}
+/* inside, the dark appearance's colours whatever the page's: the ratings (ui.css) take their text, track and thumb from
+   these, as the weight field does its background, so in the light appearance the numbers not picked were dark on the
+   dark track and a weight typed was white on white */
+html body dialog.slp{--text-primary:color-mix(in srgb,#fff 96%,#000);--text-secondary:color-mix(in srgb,#fff 64%,#000);--ui-tx:var(--text-primary);--ui-dim:var(--text-secondary);
+  --fill:color-mix(in srgb,#fff 14%,transparent);--fill-2:color-mix(in srgb,#fff 20%,transparent);--thumb:color-mix(in srgb,#fff 39%,#000);--hover:color-mix(in srgb,#fff 8%,transparent);
+  --border:color-mix(in srgb,#fff 26%,#000);--border-soft:color-mix(in srgb,#fff 17%,#000);--raised:color-mix(in srgb,#fff 17%,#000);--g-line2:var(--border)}
 html body dialog.slp::backdrop{background:color-mix(in srgb,#000 72%,transparent)}
 @media (max-width:640px){html body dialog.slp[open]:not(#isx-sd){height:calc(100dvh - 12px);max-height:calc(100dvh - 12px);padding:0}}
-.slp-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;min-height:100%;padding:40px 22px calc(26px + env(safe-area-inset-bottom));text-align:center}
+.slp-in{position:relative;display:flex;flex-direction:column;align-items:center;gap:18px;min-height:100%;padding:40px 22px 0;text-align:center}
 .slp-sky{position:absolute;inset:0 0 auto 0;height:260px;pointer-events:none;opacity:.9;
   background-image:radial-gradient(1.2px 1.2px at 12% 18%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 28% 42%,color-mix(in srgb,#fff 80%,transparent) 50%,transparent 51%),radial-gradient(1.4px 1.4px at 66% 12%,#fff 50%,transparent 51%),
   radial-gradient(1px 1px at 82% 34%,color-mix(in srgb,#fff 85%,transparent) 50%,transparent 51%),radial-gradient(1px 1px at 47% 26%,#fff 50%,transparent 51%),radial-gradient(1.2px 1.2px at 90% 8%,#fff 50%,transparent 51%),radial-gradient(1px 1px at 6% 48%,color-mix(in srgb,#fff 80%,transparent) 50%,transparent 51%);
@@ -238,7 +247,7 @@ html body dialog.slp::backdrop{background:color-mix(in srgb,#000 72%,transparent
 .slp-w input{width:84px;text-align:right;background:color-mix(in srgb,#fff 8%,transparent);border:1px solid color-mix(in srgb,#fff 12%,transparent);color:#fff;font:16px var(--f);padding:8px 10px;border-radius:12px}
 .slp-ring{position:relative;width:208px;height:208px;margin:4px 0 2px}
 .slp-rs{display:block}.slp-rt{fill:none;stroke:color-mix(in srgb,#fff 9%,transparent);stroke-width:12}
-.slp-rf{fill:none;stroke-width:12;stroke-linecap:round;transition:stroke-dasharray .9s var(--g-spring,ease)}.slp-rf.full{filter:drop-shadow(0 0 6px color-mix(in srgb,var(--info) 60%,transparent))}
+.slp-rf{fill:none;stroke-width:12;stroke-linecap:round;transition:stroke-dasharray .9s var(--g-spring,ease)}.slp-rs:has(.slp-rf.full){filter:drop-shadow(0 0 6px color-mix(in srgb,var(--info) 60%,transparent))}
 .slpc-ring .slp-rt,.slpc-ring .slp-rf{stroke-width:11}.slpc .slp-rt{stroke:color-mix(in srgb,var(--text-muted) 25%,transparent)}
 .slp-rv{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
 .slp-rv b{font-size:32px;font-weight:600;letter-spacing:-.03em;font-variant-numeric:tabular-nums}.slp-rv b.bad{font-size:16px;color:var(--warning)}
@@ -252,6 +261,14 @@ html body dialog.slp::backdrop{background:color-mix(in srgb,#000 72%,transparent
 .slp-t-wake .slp-i{background:color-mix(in srgb,var(--warning) 18%,transparent);color:var(--warning)}.slp-i svg{width:18px;height:18px}
 .slp-tv{display:flex;flex-direction:column}.slp-tv small{font-size:11px;color:color-mix(in srgb,#fff 60%,transparent)}.slp-tv b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
 .slp-a{width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:auto;padding-top:6px}
+/* the main button stays on screen: on a screen shorter than the sheet (a phone in Safari, an iPhone SE) it sits over the
+   end of what scrolls, on the sheet's own black; where everything fits it is just the last thing on it */
+.slp-in>.slp-a{position:sticky;bottom:0;z-index:1;align-self:stretch;width:auto;margin:auto -22px 0;padding:14px 22px calc(26px + env(safe-area-inset-bottom));
+  background:linear-gradient(to bottom,transparent,var(--sk2) 14px)}
+/* a short screen: a smaller ring and less air, so the wake screen fits a phone in Safari whole */
+@media (max-height:800px){.slp-in{gap:12px;padding-top:20px}.slp-ring,.slp-ring .slp-rs{width:156px;height:156px}.slp-rv b{font-size:27px}.slp h2{font-size:26px}
+  .slp-card{gap:10px;padding:12px 14px}.slp-moon{width:60px;height:60px}.slp-clock b{font-size:64px}
+  .slp-in>.slp-a{padding-top:12px;padding-bottom:calc(16px + env(safe-area-inset-bottom))}html body .slp-go.ui-btn{min-height:50px}}
 html body .slp-go.ui-btn{width:100%;min-height:54px;font-size:17px;font-weight:600;border-radius:999px}
 html body .slp-night .slp-go.ui-btn{background:#fff;color:#000;border-color:transparent}
 .slp-link{all:unset;cursor:pointer;padding:8px 12px;border-radius:999px;font-size:15px;color:color-mix(in srgb,#fff 70%,transparent)}.slp-link:focus-visible{outline:2px solid var(--accent)}
@@ -609,7 +626,9 @@ const EMPTY={mind:'Meditate, breathe or journal',training:'Log a workout',nutrit
    log: one check-in a day: hours slept, sleep quality, energy, weight; and the bedtime and wake time the hours were
    worked out from (bed, wake). Every app that reads check-ins reads this list, so its shape stays.
    outs: one check-out a night ({id 'co-<night>', night, at, day}): when you went to bed, and how the day went (1–5,
-   optional). A night is named by its evening: before 4 AM it is still last night.
+   optional). A night is named by its evening: before 4 AM it is still last night, and the Sleep card stays on the day
+   until then too: after midnight it still shows this morning's check-in, and Add or a tap on it is that day's (it once
+   moved to the new date at midnight, so Add at 12:30 AM saved a half-hour night for the coming morning).
    TODAY shows one Sleep card. It changes with the day: in the morning it asks how you slept; once you've checked in
    it shows last night (a ring against 8 h, bed to wake) and the week; from 7 PM it adds Check out; checked out, it says
    since when. The check-in and the check-out are two full screens (a sheet on phones):
@@ -617,8 +636,10 @@ const EMPTY={mind:'Meditate, breathe or journal',training:'Log a workout',nutrit
      well, and Not yet to take it back;
    - wake: a ring with the hours, the bedtime and wake time it comes from (tap either to change it), sleep quality,
      energy and weight from your last answers, and Start my day. After a check-out it opens by itself the first time
-     TODAY shows that morning. Without one, bedtime is your usual one, marked as a guess. Opened from a saved check-in
-     it has Clear (with Undo). */
+     TODAY shows that morning, and a night screen left open overnight gives way to it. Without one, bedtime is your
+     usual one, marked as a guess. More than 12 h after bedtime (a check-in in the afternoon, or Add in the evening)
+     you didn't just wake, so the wake time is your usual one, marked as a guess too (it was now, and past 16 h the
+     times were left out: "Invalid Date"). Opened from a saved check-in it has Clear (with Undo). */
 const CIK='isx.checkin.v1',QW=['','Poor','Restless','OK','Good','Great'],EW=['','Drained','Low','Steady','Good','Charged'],DWD=['','Rough','Meh','OK','Good','Great'];
 // read through UI.checkins (ui.js): every record rebuilt with its own types, so nothing stored reaches the page as it is
 const ciLog=()=>UI.checkins().log,ciOuts=()=>UI.checkins().outs;
@@ -638,6 +659,13 @@ function ciUsualBed(){
   const B=ciLog().filter(e=>e.bed).sort((a,b)=>a.day<b.day?1:-1).slice(0,14).map(e=>{const d=new Date(e.bed);return ((d.getHours()+12)%24)*60+d.getMinutes()});
   return B.length?Math.round(avg(B)):660;
 }
+// and your usual wake time as minutes after midnight (6:45 AM = 405); 7 AM before there are any
+function ciUsualWake(){
+  const W=ciLog().filter(e=>e.wake).sort((a,b)=>a.day<b.day?1:-1).slice(0,14).map(e=>{const d=new Date(e.wake);return d.getHours()*60+d.getMinutes()});
+  return W.length?Math.round(avg(W)):420;
+}
+// the day the Sleep card is on: today, but before 4 AM still yesterday, as for a check-out
+const ciToday=()=>ciNight(Date.now());
 let CI=null;   // the check-in being filled in (null when not editing)
 function ciDraft(t){
   const L=ciLog(),saved=L.find(e=>e.day===t),b=saved||L.filter(e=>e.day<t).sort((a,c)=>a.day<c.day?1:-1)[0]||{};
@@ -647,15 +675,22 @@ function ciDraft(t){
   // saved); a new one counts from last night's check-out to now, or from your usual bedtime, as a guess
   let bed,wake;
   if(saved){wake=saved.wake||saved.at;bed=saved.bed||wake-(saved.sleep||0)*36e5}
-  else{wake=Date.now();bed=o?.at;if(!bed){const[y,m,dd]=ciPrev(t).split('-').map(Number),u=ciUsualBed();bed=new Date(y,m-1,dd,12,u).getTime();d.est=1}}
-  if(ciSpan(bed,wake)){d.bed=bed;d.wake=wake;d.sleep=r1(ciSpan(bed,wake))}
+  else{
+    const now=Date.now();wake=now;bed=o?.at;if(!bed){const[y,m,dd]=ciPrev(t).split('-').map(Number),u=ciUsualBed();bed=new Date(y,m-1,dd,12,u).getTime();d.est=1}
+    // more than 12 h in bed: you woke a while ago, so the wake time is your usual one that day (if it falls between),
+    // and failing that the hours of your last answers from bedtime
+    if(wake-bed>12*36e5){const[y,m,dd]=t.split('-').map(Number),w=new Date(y,m-1,dd,0,ciUsualWake()).getTime();if(w>bed&&w<now){wake=w;d.estW=1}}
+    if(!ciSpan(bed,wake)&&bed<now){wake=Math.min(now,bed+(d.sleep||7.5)*36e5);d.estW=1}
+  }
+  // the times as they are, so the screen can show them (and "Check the times" if they don't make a night)
+  if(Number.isFinite(bed)&&Number.isFinite(wake)){d.bed=bed;d.wake=wake;const h=ciSpan(bed,wake);if(h)d.sleep=r1(h)}
   return d;
 }
 const ciStore=()=>{let s=null;try{s=JSON.parse(localStorage.getItem(CIK))}catch(e){}if(!s||typeof s!=='object')s={};if(!Array.isArray(s.log))s.log=[];if(!Array.isArray(s.outs))s.outs=[];return s};
 // a full disk: sync.js says so, and nothing is lost on screen (the sheet keeps your answers)
 const ciPut=s=>{try{localStorage.setItem(CIK,JSON.stringify(s));return true}catch(x){return false}};
 function ciSave(){
-  if(CI.bed&&!ciSpan(CI.bed,CI.wake)){UI.toast('Bedtime has to be before the time you woke');return false}
+  if(CI.bed&&!ciSpan(CI.bed,CI.wake)){UI.toast(CI.wake>CI.bed?'A night can be 16 hours at most':'Bedtime has to be before the time you woke');return false}
   const s=ciStore(),i=s.log.findIndex(e=>e.day===CI.day);
   // one id per day, so the same day checked in on two devices merges instead of doubling
   const e={id:'ci-'+CI.day,day:CI.day,at:Date.now(),sleep:CI.sleep,q:CI.q,energy:CI.energy,w:CI.w,u:wUnit()};
@@ -692,12 +727,13 @@ function slpRing(h,size){
   return `<svg class="slp-rs" viewBox="0 0 120 120" width="${size}" height="${size}" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--accent)"/><stop offset="1" style="stop-color:var(--info)"/></linearGradient></defs>
     <circle cx="60" cy="60" r="50" class="slp-rt"/><circle cx="60" cy="60" r="50" class="slp-rf${f>=1?' full':''}" stroke="url(#${id})" pathLength="100" stroke-dasharray="${(f*100).toFixed(1)} 100" transform="rotate(-90 60 60)"/></svg>`;
 }
-let SLP=null;   // the open sleep screen: {d: its <dialog>, mode: 'wake' | 'night'}
+let SLP=null;   // the open sleep screen: {d: its <dialog>, mode: 'wake' | 'night', day: the day or night it is for}
+const slpGuess=c=>c.est&&c.estW?'times guessed':c.est?'bedtime guessed':c.estW?'wake time guessed':`of ${SLP_GOAL} h`;
 function slpClose(){if(SLP?.d?.open)SLP.d.close()}
 function slpOpen(mode){
   slpClose();
   const d=document.createElement('dialog');d.className='slp slp-'+mode;d.setAttribute('aria-label',mode==='night'?'Good night':'Good morning');
-  document.body.appendChild(d);UI.mount(d);SLP={d,mode};
+  document.body.appendChild(d);UI.mount(d);SLP={d,mode,day:mode==='wake'?CI.day:ciToday()};
   d.addEventListener('close',()=>{if(SLP?.d===d){SLP=null;if(mode==='wake')CI=null;drawToday()}setTimeout(()=>d.remove(),400)});
   d.addEventListener('click',e=>{const b=e.target.closest('[data-slp]');if(b)slpAct(b.dataset.slp)});
   d.addEventListener('ui-change',e=>{const n=e.detail.name,v=e.detail.value;
@@ -718,7 +754,7 @@ function slpDraw(first){
 }
 function slpNight(){
   const o=ciOuts().find(x=>x.night===ciNight(Date.now())),at=o?.at||Date.now(),[clock,ap]=ciClock(at).split(' ');
-  const t=ymd(new Date()),C=[tMind(t),tTrain(t),tFuel(t),tExtract(t),tJournal(),tRewire(t)].filter(c=>c&&c.done!=null),won=C.filter(c=>c.done).length;
+  const t=ciToday(),C=[tMind(t),tTrain(t),tFuel(t),tExtract(t),tJournal(),tRewire(t)].filter(c=>c&&c.done!=null),won=C.filter(c=>c.done).length;
   return `<div class="slp-in"><div class="slp-sky" aria-hidden="true"></div>
     <div class="slp-moon">${SLP_MOON}</div>
     <p class="slp-clock" aria-label="Bedtime ${ciClock(at)}"><b>${clock}</b><span>${ap}</span></p>
@@ -732,13 +768,15 @@ function slpNight(){
 function slpWake(){
   const d=CI,t=d.day,h=ciSpan(d.bed,d.wake),ed=ciLog().some(e=>e.day===t);
   const date=pd(t).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),hr=new Date().getHours();
-  const tm=(k,lab,ms,ic)=>`<label class="slp-t slp-t-${k}"><span class="slp-i">${ic}</span><span class="slp-tv"><small>${lab}</small><b>${ciClock(ms)}</b></span>
-    <input type="time" data-ci-t="${k}" value="${ciHHMM(ms)}" aria-label="${k==='bed'?'Went to bed at':'Woke up at'}"></label>`;
+  const tm=(k,lab,ms,ic)=>`<label class="slp-t slp-t-${k}"><span class="slp-i">${ic}</span><span class="slp-tv"><small>${lab}</small><b>${ms?ciClock(ms):'—'}</b></span>
+    <input type="time" data-ci-t="${k}" value="${ms?ciHHMM(ms):''}" aria-label="${k==='bed'?'Went to bed at':'Woke up at'}"></label>`;
+  const hint=d.est&&d.estW?'No check-out last night and a late check-in, so these are your usual times. Tap one to change.'
+    :d.est?'No check-out last night, so this is your usual bedtime. Tap it to change.':d.estW?'A late check-in, so this is your usual wake time. Tap it to change.':'';
   return `<div class="slp-in"><div class="slp-sky" aria-hidden="true"></div>
-    <header class="slp-hd"><p class="slp-k">${esc(date)}</p><h2 tabindex="-1">${ed?'Last night':hr<12?'Good morning':hr<18?'Good afternoon':'Good evening'}</h2></header>
-    <div class="slp-ring">${slpRing(h,208)}<div class="slp-rv"><b class="slp-dur" aria-live="polite">${h?ciHM(h):'Check the times'}</b><span>${d.est?'bedtime guessed':`of ${SLP_GOAL} h`}</span></div></div>
+    <header class="slp-hd"><p class="slp-k">${esc(date)}</p><h2 tabindex="-1">${ed?'Last night':hr>=4&&hr<12?'Good morning':hr>=4&&hr<18?'Good afternoon':'Good evening'}</h2></header>
+    <div class="slp-ring">${slpRing(h,208)}<div class="slp-rv"><b class="slp-dur${h?'':' bad'}" aria-live="polite">${h?ciHM(h):'Check the times'}</b><span>${slpGuess(d)}</span></div></div>
     <div class="slp-tl">${tm('bed','In bed',d.bed,SLP_MOON)}<span class="slp-ln" aria-hidden="true"></span>${tm('wake','Woke',d.wake,SLP_SUN)}</div>
-    ${d.est?'<p class="slp-hint">No check-out last night, so this is your usual bedtime. Tap it to change.</p>':''}
+    ${hint?`<p class="slp-hint">${hint}</p>`:''}
     <div class="slp-card">${UI.rating({name:'ci-q',label:'Sleep quality',value:d.q,words:QW})}${UI.rating({name:'ci-energy',label:'Energy',value:d.energy,words:EW})}
       <div class="slp-w"><label for="slpw">Weight <em>optional</em></label><span><input id="slpw" type="text" inputmode="decimal" autocomplete="off" value="${esc(d.w??'')}" placeholder="—"> ${esc(wUnit())}</span></div></div>
     <div class="slp-a"><button type="button" class="ui-btn ui-primary slp-go" data-slp="save">${ed?'Update':'Start my day'}</button>
@@ -749,15 +787,15 @@ function slpWake(){
 function slpTime(k,v){
   if(!CI||!/^\d\d:\d\d$/.test(v))return;
   const[H,M]=v.split(':').map(Number),[y,m,dd]=(k==='bed'&&H>=12?ciPrev(CI.day):CI.day).split('-').map(Number);
-  CI[k]=new Date(y,m-1,dd,H,M).getTime();if(k==='bed')CI.est=0;
+  CI[k]=new Date(y,m-1,dd,H,M).getTime();if(k==='bed')CI.est=0;else CI.estW=0;
   const h=ciSpan(CI.bed,CI.wake),d=SLP?.d;if(h)CI.sleep=r1(h);if(!d)return;
   const o=d.querySelector('.slp-dur');if(o){o.textContent=h?ciHM(h):'Check the times';o.classList.toggle('bad',!h)}
   const f=d.querySelector('.slp-rf');if(f){const x=Math.max(0,Math.min(1,(h||0)/SLP_GOAL));f.setAttribute('stroke-dasharray',`${(x*100).toFixed(1)} 100`);f.classList.toggle('full',x>=1)}
   d.querySelector(`.slp-t-${k} b`).textContent=ciClock(CI[k]);
-  const s=d.querySelector('.slp-rv span');if(s)s.textContent=CI.est?'bedtime guessed':`of ${SLP_GOAL} h`;d.querySelector('.slp-hint')?.remove();
+  const s=d.querySelector('.slp-rv span');if(s)s.textContent=slpGuess(CI);d.querySelector('.slp-hint')?.remove();
 }
 function slpAct(k){
-  const t=ymd(new Date());
+  const t=CI?.day||ciToday();
   if(k==='close')slpClose();
   else if(k==='save'){if(ciSave()){CI=null;slpClose();UI.toast('Checked in · have a good day')}}
   else if(k==='clear'){CI=null;slpClose();ciClear(t);drawToday()}
@@ -765,7 +803,7 @@ function slpAct(k){
 }
 // the Sleep card's buttons on TODAY
 function ciAct(k){
-  const t=ymd(new Date());if(k==='hist')return slpHist(document.querySelector('#today [data-ci=hist]'));
+  const t=ciToday();if(k==='hist')return slpHist(document.querySelector('#today [data-ci=hist]'));
   if(k==='wake'||k==='edit'){CI=ciDraft(t);slpOpen('wake')}
   else if(k==='out'){if(ciOut())slpOpen('night')}
   else if(k==='still'){const o=ciOut();drawToday();if(o)UI.toast(`Bedtime moved to ${ciClock(o.at)}`)}
@@ -809,7 +847,7 @@ const shBars=(B,cls='')=>`<div class="slh-ch${cls}" role="img" aria-label="${esc
   <div class="slh-bars" style="grid-template-columns:repeat(${B.length},1fr)"><i class="slh-7" aria-hidden="true"><span>7 h</span></i>${B.map(b=>`<span class="slh-b${b[1]>=7?' ok':''}"><i style="height:${b[1]==null?0:Math.max(4,Math.min(100,b[1]*10)).toFixed(0)}%"></i></span>`).join('')}</div>
   <div class="slh-lab" style="grid-template-columns:repeat(${B.length},1fr)" aria-hidden="true">${B.map(b=>`<span>${b[0]}</span>`).join('')}</div></div>`;
 function shBody(r){
-  const L=ciLog().filter(e=>e.sleep>0),t=ymd(new Date()),by=Object.fromEntries(L.map(e=>[e.day,e])),day=k=>{const d=pd(t);d.setDate(d.getDate()-k);return ymd(d)};
+  const L=ciLog().filter(e=>e.sleep>0),t=ciToday(),by=Object.fromEntries(L.map(e=>[e.day,e])),day=k=>{const d=pd(t);d.setDate(d.getDate()-k);return ymd(d)};
   const fd=(k,o={weekday:'short',month:'short',day:'numeric'})=>pd(k).toLocaleDateString('en-US',o),lw=w=>w==='OK'?w:w.toLowerCase();
   const row=e=>`<li><span>${fd(e.day)}</span><span class="slh-tm">${e.bed&&e.wake?`${ciClock(e.bed)} → ${ciClock(e.wake)}`:''}</span><b class="${e.sleep>=7?'ok':''}">${ciSl(e)}</b></li>`;
   if(r==='day'){
@@ -845,9 +883,9 @@ function slpHist(from){
   d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)d.close()});
   document.body.appendChild(d);UI.mount(d);d.showModal();d.querySelector('.slh-seg [aria-checked=true]')?.focus({preventScroll:true});d.scrollTop=0;
 }
-// TODAY's Sleep card, under the hero
-function slpCard(t){
-  const now=new Date(),h=now.getHours(),L=ciLog(),ci=L.find(e=>e.day===t),eve=ciEve(h),out=eve&&ciOuts().find(o=>o.night===ciNight(+now));
+// TODAY's Sleep card, under the hero; on its own day (ciToday), so from midnight to 4 AM it is still the evening
+function slpCard(){
+  const now=new Date(),h=now.getHours(),t=ciToday(),L=ciLog(),ci=L.find(e=>e.day===t),eve=ciEve(h),out=eve&&ciOuts().find(o=>o.night===ciNight(+now));
   const lw=w=>w==='OK'?w:w.toLowerCase(),lastOut=!ci&&!eve&&ciOuts().find(o=>o.night===ciPrev(t));
   let top='';
   if(out)top=`<div class="slpc-row slpc-night"><span class="slpc-ic">${SLP_MOON}</span><div><b>Sleeping since ${ciClock(out.at)}</b><small>Check in when you wake up</small></div>
@@ -863,8 +901,10 @@ function slpCard(t){
   return `<section class="slpc${eve?' eve':''}" aria-labelledby="slpc-h"><div class="tch"><h2 class="h" id="slpc-h">Sleep</h2><span class="st">${out?'Checked out':ci?'✓ Checked in':eve?'Tonight':'Not yet'}</span></div>
     ${top}${slpWeek(t)}${co}</section>`;
 }
-// the morning after a check-out, the wake screen opens by itself the first time TODAY shows (once a day)
+// the morning after a check-out, the wake screen opens by itself the first time TODAY shows (once a day). A sleep
+// screen still open from an earlier day or night (Good night, left up when the phone was put down) closes first
 function slpAuto(t){
+  if(SLP&&SLP.day!==ciToday()){const d=SLP.d;SLP=null;CI=null;d.close()}
   const h=new Date().getHours();if(SLP||h<4||h>=14||ciLog().some(e=>e.day===t)||!ciOuts().some(o=>o.night===ciPrev(t)))return;
   let seen='';try{seen=sessionStorage.getItem('isx.slp.auto')}catch(e){}if(seen===t)return;
   try{sessionStorage.setItem('isx.slp.auto',t)}catch(e){}
@@ -1370,7 +1410,7 @@ function drawToday(){
   const plan=planHTML(t,C,next);   // first: it picks the row Next up follows (planNx)
   const d=new Date(),date=d.toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short'});
   const html=`<div class="ui-edge" aria-hidden="true"></div><div class="in"><header class="th top"><h1 class="brand"><a class="ui-brand-a" href="personal/" title="ISIONXXX homepage"><span class="ui-brand-mark" role="img" aria-label="ISIONXXX"></span><span class="ui-sr">TODAY</span></a></h1><div class="acts"><span class="dt"><i>${date.split(',')[0]}, </i>${date.split(', ').slice(1).join(', ')}</span><button type="button" class="tset" data-tset aria-haspopup="dialog" aria-label="Settings" title="Settings"><span class="ui-more-h"></span><span class="ui-more-v"></span></button></div></header>
-    ${stoHTML()}${heroHTML(wins,next,t)}${slpCard(t)}${plan}
+    ${stoHTML()}${heroHTML(wins,next,t)}${slpCard()}${plan}
     ${weekHTML()}${insHTML()}</div>`;
   // only touch the page when something changed
   if(html!==lastToday){

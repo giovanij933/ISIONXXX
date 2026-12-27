@@ -207,6 +207,12 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
     // (TODAY names the key CIK; its one raw read is ciStore, the writer's, which keeps every record as stored)
     {const raw=(html.match(/(?:getItem|read|get)\(\s*(?:['"]isx\.checkin\.v1['"]|CIK)\s*\)/g)||[]).length,own=app==='ISIONXXX'?1:0;
       if(raw>own)I('high','data',`reads TODAY's check-ins (isx.checkin.v1) ${raw-own} time${raw-own>1?'s':''} without UI.checkins()`)}
+    // 2b''. no tag the browser fetches from written out plainly in an inline script with a placeholder for its address:
+    // now and then, as a page arrives, Chromium's preload scanner reads the middle of a long script as HTML and fetches
+    // the placeholder as written (JOURNAL's pictures did, one open in twenty, a 404). Written \x3cimg, it isn't a tag to it
+    {const n=[];for(const m of html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g))
+        for(const x of m[1].matchAll(/<(?:img|source|video|audio|input|link|script|track|embed)\b[^>]{0,200}?\b(?:src|srcset|href|poster)\s*=\s*["']?[^"'>\s]*\$\{/gi))n.push(x[0].slice(0,48));
+      if(n.length)I('high','network',`an inline script writes ${n.length} tag${n.length>1?'s':''} with a \${…} address, which the preload scanner can fetch as written (write its < as \\x3c): ${n.slice(0,3).join(' · ')}`)}
     // 2c. no forced capitals (ARCHITECTURE.md, 2l: Apple's headers are title-style, never all caps)
     {const css=(html.match(/<style[^>]*>[\s\S]*?<\/style>/g)||[]).join('\n')+(app==='ISIONXXX'&&fs.existsSync(path.join(DIR,'ui.css'))?fs.readFileSync(path.join(DIR,'ui.css'),'utf8'):'');
       const n=(css.match(/text-transform:\s*uppercase/g)||[]).length;if(n)I('medium','type',`${n} rule${n>1?'s':''} set text in capitals (text-transform: uppercase)`)}
