@@ -534,6 +534,24 @@ them. Reading never writes (a record that doesn't read is skipped, not deleted, 
 and sync the deletion); `ship.js` flags any page that reads `isx.checkin.v1` itself.
 `isx.checkin.v1` keeps its `log` of check-ins, now with `bed` and `wake` (`sleep` stays hours, to a tenth, for every app
 that reads it), and adds `outs`: one record a night, `co-<night>`.
+*Later:* five ways the sleep screens let you down, found by walking real nights on a set clock. (1) Good night left up
+when the phone was put down was still there in the morning, over the check-in, until Sleep well was tapped: a sleep
+screen from an earlier night or day now closes when TODAY shows again, and the morning's check-in opens as usual.
+(2) A check-in more than 16 h after bedtime had no times at all ("Invalid Date" on both, "Check the times" on the
+ring): Check in after about 3 PM without a check-out, Add in the evening, or 2:30 PM after a 10:30 PM check-out. The
+wake time was always now; more than 12 h after bedtime it is your usual wake time that day (from your last 14
+check-ins; 7 AM before there are any), marked as a guess like the bedtime, and failing that your last answers' hours
+from bedtime. (3) At midnight the card moved to the new date: it said "No check-in this morning", and Add saved a
+half-hour night for the coming morning, which then stood in for the real one. The card, its buttons, the night
+screen's "done today" and the history now go by the night's day, like a check-out: until 4 AM it is still the evening.
+(4) The wake screen is about 770 px tall, so on a phone in Safari (about 660 px with its bars) or an iPhone SE, Start
+my day was below the fold. Under 800 px the ring is smaller and there is less air (it fits 390 × 664 whole), and the
+button stays on screen on anything shorter. And (5) the screens had lost their night sky: the glass every sheet wears
+(ui.css) carries an id through `:is(#isx-sd)`, which outranked `dialog.slp`, so in the light appearance they were white
+glass under white text, hard to read (grey in the dark). Their background now carries `:not(#isx-sd)` too, and inside
+them the dark appearance's colours are set whatever the page's (the ratings' numbers not picked were dark on the dark
+track, and a weight typed was white on a white field). The full ring's glow sits on the ring's `<svg>`, not its circle,
+where SVG's filter region cut it off in a square. `checkin.test.js` checks all five.
 
 **2r. Premium: big confident figures, full rings, more air, fewer grey lines.** The sleep screens' look, in every
 app and TODAY. Most of it is the last block of `ui.css`, so the seven stay identical:

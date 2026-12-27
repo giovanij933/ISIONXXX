@@ -142,6 +142,104 @@ async function main() {
     assert.equal((await store(p)).outs.length, 0, 'the card\'s Undo clears it');
   });
 
+  // four ways the sleep screens failed (ARCHITECTURE.md 2q, Later), each walked on the clock
+  const wakeF = p => p.evaluate(() => { const d = document.querySelector('dialog.slp[open]');
+    return d && { dur: d.querySelector('.slp-dur').textContent, sub: d.querySelector('.slp-rv span').textContent, bed: d.querySelector('[data-ci-t=bed]').value,
+      wake: d.querySelector('[data-ci-t=wake]').value, day: d.querySelector('.slp-k').textContent, text: d.textContent.replace(/\s+/g, ' ') } });
+  // three mornings: in bed by 11:30 PM, up at 6:40 AM
+  const U = ['2026-11-22', '2026-11-23', '2026-11-24'].map(d => ({ id: 'ci-' + d, day: d, at: ms(`${d}T06:40:00`), sleep: 7.2, q: 3, energy: 3, w: null, u: 'lb',
+    bed: ms(`${d}T00:00:00`) - 30 * 60e3, wake: ms(`${d}T06:40:00`) }));
+
+  await check('Good night left open overnight gives way to the wake screen in the morning, once TODAY shows again', async p => {
+    await open(p, '2026-11-25T22:45:00', { log: [], outs: [] });
+    await tap(p, '#today [data-ci=out]');
+    assert.equal(await screen(p), 'night');
+    const back = async t => { await p.clock.setSystemTime(new Date(t)); await p.evaluate(() => document.dispatchEvent(new Event('visibilitychange'))); await p.waitForTimeout(500) };
+    await back('2026-11-26T03:00:00');
+    assert.equal(await screen(p), 'night', 'at 3 AM it is still the night');
+    await back('2026-11-26T07:05:00');
+    assert.equal(await screen(p), 'wake', 'the morning: the check-in, not Good night');
+    assert.equal(await p.evaluate(() => document.querySelectorAll('dialog.slp[open]').length), 1, 'one screen open');
+    assert.equal((await wakeF(p)).dur, '8 h 20 m');
+  });
+
+  await check('a late check-in (2:30 PM after a check-out) starts from your usual wake time, marked as a guess; a picked one counts', async p => {
+    await open(p, '2026-11-26T14:30:00', { log: U, outs: [{ id: 'co-2026-11-25', night: '2026-11-25', at: ms('2026-11-25T22:30:00'), day: null }] });
+    assert.equal(await screen(p), null, 'past 2 PM it waits to be asked');
+    await tap(p, '#today [data-ci=wake]');
+    let f = await wakeF(p);
+    assert.deepEqual([f.dur, f.sub, f.bed, f.wake], ['8 h 10 m', 'wake time guessed', '22:30', '06:40'], 'not 16 h: bed 10:30 PM to your usual 6:40 AM');
+    assert.match(f.text, /A late check-in, so this is your usual wake time/);
+    await p.fill('[data-ci-t=wake]', '07:00'); await p.waitForTimeout(100);
+    f = await wakeF(p);
+    assert.deepEqual([f.dur, f.sub], ['8 h 30 m', 'of 8 h'], 'a picked wake time is no longer a guess');
+    await tap(p, 'dialog.slp [data-slp=save]');
+    const e = (await store(p)).log.find(x => x.day === '2026-11-26');
+    assert.deepEqual([e.bed, e.wake, e.sleep], [ms('2026-11-25T22:30:00'), ms('2026-11-26T07:00:00'), 8.5]);
+  });
+
+  await check('without a check-out, Check in at 4 PM and Add at 9 PM start from your usual times, both marked; never "Invalid Date"', async p => {
+    await open(p, '2026-11-26T16:00:00', { log: U, outs: [] });
+    await tap(p, '#today [data-ci=wake]');
+    let f = await wakeF(p);
+    assert.deepEqual([f.dur, f.sub, f.bed, f.wake], ['7 h 10 m', 'times guessed', '23:30', '06:40']);
+    assert.match(f.text, /these are your usual times/);
+    assert.doesNotMatch(f.text, /Invalid/);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+    await at(p, '2026-11-26T21:00:00');
+    assert.match(await card(p), /No check-in this morning/);
+    await tap(p, '#today [data-ci=wake]');
+    f = await wakeF(p);
+    assert.deepEqual([f.dur, f.bed, f.wake], ['7 h 10 m', '23:30', '06:40'], 'Add in the evening: the same night, not 21 h');
+    await tap(p, 'dialog.slp [data-slp=save]');
+    const e = (await store(p)).log.find(x => x.day === '2026-11-26');
+    assert.deepEqual([e.bed, e.wake, e.sleep], [ms('2026-11-25T23:30:00'), ms('2026-11-26T06:40:00'), 7.2]);
+  });
+
+  await check("after midnight the Sleep card is still on the day: this morning's check-in shows and a tap edits it", async p => {
+    const e = { id: 'ci-2026-11-26', day: '2026-11-26', at: ms('2026-11-26T07:10:00'), sleep: 7.2, q: 4, energy: 4, w: null, u: 'lb', bed: ms('2026-11-25T23:58:00'), wake: ms('2026-11-26T07:10:00') };
+    await open(p, '2026-11-27T00:30:00', { log: [e], outs: [] });
+    assert.match(await card(p), /✓ Checked in.*7 h 12 m.*Check out/, 'not "No check-in this morning"');
+    assert.equal(await p.$('#today [data-ci=wake]'), null, 'nothing to add');
+    await tap(p, '#today [data-ci=edit]');
+    const f = await wakeF(p);
+    assert.deepEqual([f.day, f.bed, f.wake], ['Thursday, November 26', '23:58', '07:10'], "that morning's check-in");
+  });
+
+  await check('after midnight Add saves the day that is ending, from your usual times, and the coming morning still asks', async p => {
+    await open(p, '2026-11-27T00:30:00', { log: U, outs: [] });
+    assert.match(await card(p), /No check-in this morning/);
+    await tap(p, '#today [data-ci=wake]');
+    const f = await wakeF(p);
+    assert.deepEqual([f.day, f.dur, f.bed, f.wake], ['Thursday, November 26', '7 h 10 m', '23:30', '06:40'], 'not a half-hour night for November 27');
+    await tap(p, 'dialog.slp [data-slp=save]');
+    const L = (await store(p)).log;
+    assert.deepEqual(L.map(x => x.day).filter(d => d > '2026-11-24'), ['2026-11-26']);
+    await at(p, '2026-11-27T07:30:00');
+    assert.match(await card(p), /How did you sleep\?/, 'the morning of the 27th is still to check in');
+  });
+
+  await check('the wake screen is dark in the light appearance, fits a phone in Safari (390 × 664) whole, and on a shorter screen Start my day stays on it', async p => {
+    await open(p, '2026-11-26T07:10:00', { log: [], outs: [{ id: 'co-2026-11-25', night: '2026-11-25', at: ms('2026-11-25T23:30:00'), day: null }] });
+    assert.equal(await screen(p), 'wake');
+    // the night sky, not the glass every other sheet wears (white glass under white text in the light appearance)
+    const look = await p.evaluate(() => { const c = getComputedStyle(document.querySelector('dialog.slp[open]')); return { img: c.backgroundImage, blur: c.backdropFilter } });
+    assert.match(look.img, /^radial-gradient/, 'its own background'); assert.equal(look.blur, 'none');
+    // and its ratings in the dark appearance's colours: a number not picked is light on the dark track
+    // a computed colour as 0-255 channels, whether the browser writes rgb(…) or, for a color-mix(), color(srgb …)
+    const rgb = c => { const m = c.match(/color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)/); return m ? m.slice(1, 4).map(v => Math.round(v * 255)) : c.match(/[\d.]+/g).slice(0, 3).map(Number) };
+    const num = rgb(await p.evaluate(() => getComputedStyle(document.querySelector('dialog.slp [data-name=ci-q] [aria-checked=false]')).color));
+    assert.ok(num.every(v => v > 200), `a number not picked is light (${num})`);
+    const field = rgb(await p.evaluate(() => getComputedStyle(document.querySelector('#slpw')).backgroundColor));
+    assert.ok(field.every(v => v < 80), `the weight field is dark under its white text (${field})`);
+    for (const [w, h, whole] of [[390, 664, true], [375, 667, true], [375, 553, false]]) {
+      await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(500);
+      const r = await p.evaluate(() => { const d = document.querySelector('dialog.slp[open]'); return { over: d.scrollHeight - d.clientHeight, go: Math.round(d.querySelector('.slp-go').getBoundingClientRect().bottom) } });
+      assert.ok(r.go <= h, `${w} × ${h}: Start my day ends at ${r.go}, past the screen`);
+      if (whole) assert.ok(r.over <= 1, `${w} × ${h}: ${r.over} px to scroll`);
+    }
+  });
+
   // TODAY's Settings (the ··· in the header): its own data, the check-ins, can be backed up, restored and deleted
   const L3 = ['2026-11-23', '2026-11-24', '2026-11-25'].map(d => ({ id: 'ci-' + d, day: d, at: ms(`${d}T07:00:00`), sleep: 7.5, q: 4, energy: 4, w: null, u: 'lb',
     bed: ms(`${d}T00:00:00`) - 30 * 60e3, wake: ms(`${d}T07:00:00`) }));
