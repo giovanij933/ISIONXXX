@@ -103,6 +103,16 @@ Apps also wrap their own `save()`, so a full disk never aborts a click handler h
 
 *Later:* app data moved to IndexedDB (decision 1b), so the warning above now only appears on a browser without one.
 
+*Later still:* TODAY's 80% notice went on measuring localStorage, which by then only held copies. On a phone it said
+"Storage 84% full: when it fills up, new entries can't be saved" and named NUTRITION, TRAINING and JOURNAL. A year of
+data in every app is about 1 M characters (0.95 M, measured with every app's sample), and those three were 0.6 M of
+the 4.2 M there: the rest was data the notice left out (it skipped Sync and anything that isn't an app's). Nothing
+was at risk: past the copy, a key lives in the database alone and saves as before. So the notice now measures what
+can fill up. With the database, that is the room the browser gives the site (`navigator.storage.estimate()`, about
+1 GB in Chrome, where a year of data in every app is about 2 MB). Without one, it is localStorage, as before, and the
+notice names the biggest groups whatever they are: an app, Sync's own records, or "other data on this site".
+`db.test.js` checks all three cases.
+
 **1b. Every app's data lives in IndexedDB; localStorage keeps a copy while it fits.**
 IndexedDB is the browser's database for a site, with room for hundreds of MB. But every app reads its state
 synchronously at start-up, and IndexedDB only answers asynchronously. `db.js` (shared, loaded first) bridges the two

@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-xtIDC3swVt81NLOrRCays9m3NPy4YNxQhWT5g8ORlQo='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-oPPiujyZCimZUSTXeHLSLTYUf7lRsfiLvUijiVIjcxA='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -1203,14 +1203,25 @@ function weekHTML(){
     ${big&&Math.abs(big.chg.v)>=10?`<p class="yw-n">Biggest change: <b>${big.label}</b>, ${big.chg.v>0?'up':'down'} ${Math.abs(big.chg.v)}% on the same days last week.</p>`:''}
     <div class="sub ft">A dot is a ring closed that day; a light one, a rest day or a clean day with habits left. Changes compare Monday to ${wn(wd)} with the same days last week.</div></section>`;
 }
-// all apps share one storage quota (sync.js keeps count); speak up well before a save can fail
+/* The storage card. Nearly every browser keeps the apps' data in its database (db.js), with room for hundreds of MB or
+   more. localStorage, about 5 M characters shared by everything on this web address, only holds a quick copy of each
+   key while it fits; a key past that lives in the database alone and saves as before (db.test.js). So with the
+   database the card measures the room the browser gives the site (navigator.storage.estimate): a year of data in
+   every app is about 2 MB of it. The card used to measure localStorage, and said "84% full: new entries can't be
+   saved" on a phone where a year of data was 1 MB of the 4.2 MB there and data it didn't name held the rest. Without
+   a database, localStorage is the limit, as before, and the card names what fills it, whatever that is */
+let STO=null,STODB=null;   // the browser's count for the site, {used, quota}; whether the database is on (null: opening)
 function stoHTML(){
-  const s=window.ISXSync?.storage?.();if(!s||s.ratio<.8)return'';
-  const kb=n=>n<1048576?Math.round(n/1024)+' KB':(n/1048576).toFixed(1)+' MB',top=s.apps.filter(a=>!['Sync','Other'].includes(a.app)).slice(0,3),full=s.ratio>=.97;
-  return `<section class="ins sto${full?' bad':''}" role="${full?'alert':'status'}"><div class="tch"><h2 class="h">Storage ${Math.min(100,Math.round(s.ratio*100))}% full</h2><span class="st">${kb(s.used)} of ${kb(s.budget)}</span></div>
-    <p class="in1">All apps share this space on this device. ${full?'New entries may not save until you make room.':'When it fills up, new entries can’t be saved.'}
-    Biggest: ${top.map(a=>`<b>${esc(a.app)}</b> ${kb(a.chars)}`).join(' · ')}.</p>
-    <p class="in1">Take a backup in that app, then delete old or sample data.</p></section>`;
+  if(STODB==null)return'';
+  const s=window.ISXSync?.storage?.(),[used,room]=STODB?(STO?[STO.used,STO.quota]:[0,1]):(s?[s.used,s.budget]:[0,1]),ratio=used/room;
+  if(ratio<.8)return'';
+  const kb=n=>n<1048576?Math.round(n/1024)+' KB':n<1073741824?(n/1048576).toFixed(1)+' MB':(n/1073741824).toFixed(1)+' GB',full=ratio>=.97;
+  // the biggest, whatever they are: an app, Sync's own records, or data on this web address that is none of the apps'
+  const top=STODB?[]:s.apps.slice(0,3),nm=a=>a==='Other'?'other data on this site':a;
+  return `<section class="ins sto${full?' bad':''}" role="${full?'alert':'status'}"><div class="tch"><h2 class="h">Storage ${Math.min(100,Math.round(ratio*100))}% full</h2><span class="st">${kb(used)} of ${kb(room)}</span></div>
+    <p class="in1">All apps share this space on this device. ${full?'New entries may not save until you make room.':'When it fills up, new entries can’t be saved.'}${top.length?`
+    Biggest: ${top.map(a=>`<b>${esc(nm(a.app))}</b> ${kb(a.chars)}`).join(' · ')}.`:''}</p>
+    <p class="in1">Take a backup in an app, then delete its old or sample data.</p></section>`;
 }
 function insHTML(){
   const I=insights();INS=I.list||[];
@@ -1381,6 +1392,11 @@ let tdT=0;addEventListener('storage',()=>{if(todayOn()){clearTimeout(tdT);tdT=se
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&todayOn())drawToday()});
 setInterval(()=>{if(todayOn()&&!document.hidden)drawToday()},60e3);
 addEventListener('isx-sync',()=>{if(todayOn())drawToday()});
+// the storage card's numbers: once the database has opened (or failed to), and again when sync.js reports localStorage
+// filling or a save failing
+const stoRead=()=>navigator.storage?.estimate?.().then(e=>{if(e?.quota){STO={used:e.usage||0,quota:e.quota};if(todayOn())drawToday()}}).catch(()=>{});
+(window.ISXDB?.ready||Promise.resolve()).then(()=>{STODB=!!window.ISXDB?.on;if(STODB)stoRead();if(todayOn())drawToday()});
+addEventListener('isx-storage',()=>{if(STODB)stoRead();else if(todayOn())drawToday()});
 // a text field, so "80,5" is 80.5 everywhere (a number field reads it as 805, or as nothing, depending on the browser);
 // a body weight in lb or kg: anything else (0, negative, 1e6, junk) isn't saved
 $('#today').addEventListener('click',e=>{const st=e.target.closest('[data-tset]');if(st)return tsetOpen(st);const n=e.target.closest('[data-ins]');if(n)return insSheet(n.dataset.ins,n);const c=e.target.closest('[data-ci]');if(c)return ciAct(c.dataset.ci,c.dataset.v);const a=e.target.closest('[data-go]');if(a)return openAct(a.dataset.go,a.dataset.act);const b=e.target.closest('[data-open]');if(b)show(b.dataset.open)});
