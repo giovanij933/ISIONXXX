@@ -26,11 +26,17 @@ For each app, in Chromium at 390 px and 1440 px (and on an iPhone-sized screen i
    that every element inherits from the root does that: the background glow's `--gx`/`--gy` once did, and so did a
    `::selection` rule that also matched `<html>`. The check counts the elements restyled, not milliseconds, so it
    gives the same answer on any machine.
-9. **Sheets open where they should** (390 px and 1440 px, sample data). On each page: Settings (from its ···), the
-   confirm its red button asks (answered Cancel), and the sheet the Week button opens. Each is in the middle of the
-   window at 1440 px and rises from the bottom at 390 px, and nothing in Settings is wider than its sheet. A red button
-   that doesn't ask first fails too. TODAY's Settings once scrolled sideways, its buttons cut off on the right;
-   NUTRITION's and LEARN's confirm and weekly review opened in the top-left corner of a wide screen.
+9. **Sheets open where, and as big as, they should** (390 px and 1440 px, sample data). On each page: Settings (from
+   its ···), the confirm its red button asks (answered Cancel), the sheet the Week button opens, and the page's long
+   sheets: TODAY's insight and Sleep, JOURNAL's trade form, MIND's session, TRAINING's workout, NUTRITION's cook-along,
+   LEARN's Rosetta, REWIRE's Habits and urge session. Each is in the middle of the window at 1440 px and rises from the
+   bottom at 390 px (a session fills the screen), nothing in it reaches past its edges or scrolls sideways, and at 1440 px
+   none is a column under 600 px wide and more than 1.5 screens long, and none as narrow as a confirm (440 px or less)
+   scrolls. A red button that doesn't ask first fails too.
+   What it has caught: TODAY's Settings scrolled sideways; NUTRITION's and LEARN's confirm and weekly review opened in the
+   top-left corner of a wide screen; TODAY's insight sheet was 400 px wide and three screens long on a computer;
+   JOURNAL's Closed field and LEARN's Rosetta code ran past their sheets' edges; NUTRITION's cook-along left a gap at the
+   top of a phone.
 
 Each app's files are also read, without a browser:
 - **Appearance (Settings: Auto, Light, Dark).** Each page's head sets it before the first paint, each app's Settings
