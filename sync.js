@@ -87,7 +87,7 @@
   const clr = Storage.prototype.clear;
   Storage.prototype.clear = function () { clr.call(this); if (this === ls) { LEN.clear(); used = 0 } };
 
-  const put = (k, v) => { const s = JSON.stringify(v); try { setRaw.call(ls, k, s); wrote(k, s) } catch (e) { if (isFull(e)) failed(k, s) } };
+  const put = (k, v) => { const s = JSON.stringify(v); try { setRaw.call(ls, k, s); wrote(k, s); return true } catch (e) { if (isFull(e)) failed(k, s); return false } };
   let cfg = get(CFG), state = cfg ? 'idle' : 'off', msg = '', last = 0, timer = 0, busy = false, again = false, pending = false;
   // after a sync changed a key, the app's in-memory copy is stale until the page reloads: pre[k] is what it last knew
   const pre = {};
@@ -204,27 +204,34 @@
      site shares one ~5 MB localStorage: the data plus these copies outgrew it after about two years of heavy use, and
      then every save failed. So the copies live in IndexedDB; ones still in localStorage move over the first time they
      are read. Without IndexedDB (rare) they stay in localStorage as before. */
-  const idb = (() => { let p; return () => p ??= new Promise((res, rej) => { const r = indexedDB.open('isx-sync', 1); r.onupgradeneeded = () => r.result.createObjectStore('base'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error) }) })();
-  const tx = (mode, f) => idb().then(db => new Promise((res, rej) => { const t = db.transaction('base', mode), q = f(t.objectStore('base')); t.oncomplete = () => res(q.result); t.onerror = t.onabort = () => rej(t.error) }));
+  // a connection the browser has closed (iOS closes them in an app left in the background) is opened again
+  let idbP = null;
+  const idb = () => idbP ??= new Promise((res, rej) => { const r = indexedDB.open('isx-sync', 1); r.onupgradeneeded = () => r.result.createObjectStore('base'); r.onsuccess = () => { r.result.onclose = () => { idbP = null }; res(r.result) }; r.onerror = () => { idbP = null; rej(r.error) } });
+  const tx1 = (mode, f) => idb().then(db => new Promise((res, rej) => { const t = db.transaction('base', mode), q = f(t.objectStore('base')); t.oncomplete = () => res(q.result); t.onerror = t.onabort = () => rej(t.error) }));
+  const tx = (mode, f) => tx1(mode, f).catch(() => { idbP = null; return tx1(mode, f) });
   const baseSet = (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => put(BASE(k), v));
   const baseRm = k => tx('readwrite', s => s.delete(k)).catch(() => {});
   async function baseGet(k) {
     const old = get(BASE(k));
     if (old != null) { try { await tx('readwrite', s => s.put(old, k)); ls.removeItem(BASE(k)) } catch (e) {} return old }
-    try { return (await tx('readonly', s => s.get(k))) ?? null } catch (e) { return null }
+    // a copy that can't be read is not "never synced": merged without it, the gist's older values would replace the
+    // changes made here. A key this device has synced before (its list of deletions is kept) isn't synced this time
+    try { return (await tx('readonly', s => s.get(k))) ?? null } catch (e) { if (ls.getItem(DEL(k)) != null) throw new Error('Could not read the last synced copy, so nothing was synced'); return null }
   }
 
   /* ---------- sync ---------- */
   function setState(s, m = '') { state = s; msg = m; paint() }
   async function sync() {
     if (!cfg || !KEYS.length) return;
-    // with db.js, data that lives in the database alone reads as empty until it has been opened
-    await window.ISXDB?.ready;
+    // with db.js, data that lives in the database alone reads as empty until it has been opened. One that never answers
+    // (iOS, now and then, for an app back from the background) is said, where sync waited for it without a word
+    if (window.ISXDB && !await Promise.race([window.ISXDB.ready.then(() => true), new Promise(r => setTimeout(r, 10000, false))]))
+      return setState('error', 'The database on this device isn\'t answering, so nothing was synced. Close the app and open it again');
     if (busy) { again = true; return }
     if (!navigator.onLine) return setState('offline');
     busy = true; setState('busy');
     try {
-      const g = await gh(`${API}/${cfg.gist}`), files = {};
+      const g = await gh(`${API}/${cfg.gist}`), files = {}, synced = [];
       let changedHere = false;
       for (const k of KEYS) {
         const remoteText = await fileText(g.files[fname(k)]);
@@ -234,7 +241,8 @@
         // forgets it too instead of deleting the record again. Deletions made here since are in gone
         const baseDel = new Set(get(DEL(k), []).filter(i => !remote || rDel.has(i)));
         // ids that were in the last synced copy and are gone here were deleted on this device
-        const gone = [...ids(base)].filter(i => !ids(local).has(i));
+        // nothing here at all (never written, or lost) deletes nothing: the gist's records come back below
+        const gone = local == null ? [] : [...ids(base)].filter(i => !ids(local).has(i));
         // ids deleted before and here again since the last sync were brought back on purpose (a backup restored after
         // Clear all): they stay. A device with no synced copy yet can't tell, so its deletions still apply
         const back = base == null ? new Set() : new Set([...ids(local)].filter(i => !ids(base).has(i)));
@@ -242,12 +250,16 @@
         const rData = remote ? remote.data : null;
         const merged = dedupe(local == null ? rData : rData == null ? local : merge(base, local, rData, del), del);
         if (merged == null) continue;
-        if (!eq(merged, local)) { if (!(k in pre)) pre[k] = local; put(k, merged); changedHere = true }
+        // a merge this device couldn't save isn't uploaded either: the next sync would read the copy here as deletions
+        if (!eq(merged, local)) { if (!(k in pre) && !NORELOAD) pre[k] = local; if (!put(k, merged)) continue; changedHere = true }
         const doc = { data: merged, del: [...del] };
         if (!remote || !eq(doc.data, remote.data) || doc.del.length !== (remote.del || []).length) files[fname(k)] = { content: await seal(doc) };
-        await baseSet(k, merged); put(DEL(k), [...del]);
+        synced.push([k, merged, [...del]]);
       }
       if (Object.keys(files).length) await gh(`${API}/${cfg.gist}`, { method: 'PATCH', body: JSON.stringify({ files }) });
+      // the last synced copy is what the gist now holds, so it is kept only once the upload has worked: kept before it,
+      // a failed upload made the next sync take the gist's older values over the changes made here
+      for (const [k, m, d] of synced) { await baseSet(k, m); put(DEL(k), d) }
       last = Date.now(); setState('ok');
       if (changedHere) { pending = true; reloadWhenIdle() }
     } catch (e) {
@@ -265,7 +277,10 @@
     const busyUI = document.querySelector('dialog[open], .modal:not(.hidden), .po:not(.hidden)') ||
       /^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName || '');
     if (busyUI || document.hidden) return setTimeout(reloadWhenIdle, 2000);
-    sessionStorage.setItem('isx.sync.reloaded', '1'); location.reload();
+    sessionStorage.setItem('isx.sync.reloaded', '1');
+    // what this sync saved to a key that lives in the database alone (db.js) is lost if the page goes before it lands;
+    // a database that doesn't answer in 4 s is not waited for
+    Promise.race([Promise.resolve(window.ISXDB?.flush?.()), new Promise(r => setTimeout(r, 4000))]).then(() => location.reload());
   }
   // any save to a synced key queues a sync. While a reload is pending the app saves from a stale copy, so the save
   // is merged into what is stored instead of replacing it (otherwise the other device's entries would look deleted)
@@ -450,5 +465,5 @@
     setInterval(paint, 30e3);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
-  window.ISXSync = { sync, merge, dedupe, storage, get state() { return state } };   // for debugging and tests
+  window.ISXSync = { sync, merge, dedupe, storage, get state() { return state }, get msg() { return msg } };   // for debugging and tests
 })();

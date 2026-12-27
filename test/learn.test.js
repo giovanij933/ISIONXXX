@@ -6,6 +6,7 @@
 // its figure out, fails here. The samples run a year back from today, so the figures move a little from day to day:
 // the lessons round them ("about") and each check allows that much. Run with: SITE=… node learn.test.js
 // (CHROME=… for a specific browser; DATES=2026-11-28T18:00:00,2027-03-15T18:00:00 to try other days).
+// Then what LEARN keeps of what you do: a lesson open inside TODAY, a done lesson's quiz, a key that can't be saved.
 const assert = require('node:assert/strict');
 const fs = require('node:fs/promises');
 const http = require('node:http');
@@ -237,6 +238,56 @@ async function main() {
     }
     await ctx.close();
   }
+  // what LEARN keeps of what you do, on a phone, on a clock the test sets (ARCHITECTURE.md, 2u's *Later*)
+  const check = async (name, fn) => {
+    const ctx = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    await ctx.route(/cdnjs|jsdelivr|youtube|ytimg|fonts\.g|gstatic/, r => r.abort());
+    const p = await ctx.newPage();
+    p.on('pageerror', e => errs.push(`${name}: ${e.message}`)); p.on('dialog', d => d.accept());
+    await p.clock.install({ time: new Date('2026-12-27T15:00:00') });
+    try { await fn(p); passed++; console.log('PASS ' + name) }
+    catch (e) { failed++; console.log('FAIL ' + name + '\n  ' + String(e && e.stack || e).split('\n').slice(0, 4).join('\n  ')) }
+    await ctx.close();
+  };
+  const learn = async p => { await p.goto(BASE + 'data-analytics/'); await p.waitForFunction(() => typeof LM === 'object' && typeof sessions !== 'undefined' && document.documentElement.classList.contains('ui-ready')) };
+  const kept = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), k);
+  // LEARN's 500 ms timer runs on the test's clock: time moves on in steps, so it ticks as it would
+  const pass = async (p, min) => { for (let i = 0; i < min * 2; i++) { await p.clock.runFor(30000); await p.waitForTimeout(20) } };
+  await check('inside TODAY, an open lesson\'s minutes reach TODAY when you go to another tab, and time in another app isn\'t counted', async p => {
+    await p.goto(BASE + 'ISIONXXX/#today'); await p.waitForFunction(() => typeof tExtract === 'function' && typeof drawToday === 'function'); await p.waitForTimeout(500);
+    await p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+    await p.evaluate(() => show('learn')); await p.waitForFunction(() => document.getElementById('f-learn')?.dataset.ready, null, { timeout: 20000 }); await p.waitForTimeout(500);
+    const f = p.frames().find(x => /\/data-analytics\//.test(x.url()));
+    await f.evaluate(() => openLesson('tab2')); await pass(p, 10);
+    // the Today tab, the lesson still open in LEARN's pane (hidden, so no visibilitychange reaches it)
+    await p.evaluate(() => show('today')); await pass(p, 0.5); await p.evaluate(() => drawToday());
+    const card = await p.evaluate(() => tExtract(ymd(new Date())));
+    // (the test's clock also moves on with real time between its steps: a few seconds)
+    assert.match(card?.big || '', /^1[01] min$/, `TODAY's LEARN card while the lesson is open shows its 10 minutes (was "${card?.big}")`);
+    // 20 minutes in TRAINING, then back to the lesson: its timer stood still
+    await p.evaluate(() => show('training')); await pass(p, 20);
+    await p.evaluate(() => show('learn')); await pass(p, 0.5);
+    const t = await f.evaluate(() => stSec());
+    assert.ok(t >= 600 && t < 660, `the lesson's timer after 20 minutes in another app reads ${t} s, not about 600`);
+    await f.click('.lvh [data-act=lclose]'); await p.waitForTimeout(300);
+    const S = await f.evaluate(() => sessions.map(s => s.min));
+    assert.ok(S.length === 1 && S[0] >= 10 && S[0] < 12, `one session of about 10 minutes, not 30 (${JSON.stringify(S)})`);
+  });
+  await check('a done lesson\'s quiz, answered outside a review, is recorded as study', async p => {
+    await learn(p); await p.evaluate(() => sample(true)); await p.waitForTimeout(300);
+    const id = await p.evaluate(() => (LESSONS.find(l => l.quiz && progress[l.id]?.done && !progress[l.id]?.sr) || LESSONS.find(l => l.quiz && progress[l.id]?.done)).id);
+    const before = (await kept(p, 'xl.events.v1')).length;
+    await p.evaluate(id => openLesson(id), id); await p.click(`.opt[data-v="${await p.evaluate(id => LM[id].quiz.a, id)}"]`); await p.waitForTimeout(300);
+    assert.equal((await kept(p, 'xl.events.v1')).length, before + 1, `answering ${id}'s quiz added an event`);
+  });
+  await check('a key that can\'t be saved doesn\'t stop the others: the lesson just done is still your last one', async p => {
+    await learn(p);
+    // the sessions can't be written (a full disk, a database that refused them)
+    await p.evaluate(() => { const set = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (k === 'xl.sessions.v1') throw new Error('test: no room'); return set.call(this, k, v) } });
+    await p.evaluate(() => openLesson('tab3')); await p.click(`.opt[data-v="${await p.evaluate(() => LM.tab3.quiz.a)}"]`); await p.waitForTimeout(300);
+    assert.equal((await kept(p, 'xl.settings.v1'))?.last, 'tab3', 'the settings (the last lesson, the plan) were saved');
+    assert.equal((await kept(p, 'xl.progress.v1'))?.tab3?.done, true, 'and the progress');
+  });
   await browser.close(); server.close();
   if (errs.length) { failed++; console.log('FAIL no browser JavaScript errors\n  ' + errs.join('\n  ')); } else { passed++; console.log('PASS no browser JavaScript errors'); }
   console.log(`\n${failed ? 'FAIL' : 'OK'}: ${passed} passed, ${failed} failed`);
