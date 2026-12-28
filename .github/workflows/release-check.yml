@@ -21,7 +21,10 @@ jobs:
     container:
       image: mcr.microsoft.com/playwright:v1.56.1-noble
       options: --ipc=host
-    timeout-minutes: 25
+    # the shell's run takes about 24 minutes, and on main it can first wait up to 6 more for the other apps' merges
+    # to land (ship.js, the shared files) before every suite still runs: 40 leaves room for a slow runner and still
+    # stops a run that hangs
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
         with:
