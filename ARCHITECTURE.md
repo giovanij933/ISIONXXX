@@ -758,18 +758,20 @@ the trades are in, so a slow phone never looks like an app that didn't answer (2
 **2ee. JOURNAL's trades can be tagged: a setup, and mistakes.** A note says what happened, but notes can't be added
 up. So a trade can carry one setup (`t.setup`, e.g. Opening range breakout) and up to eight mistakes (`t.mistakes`,
 e.g. Chased the entry, Moved the stop). The form offers the ones I've used, most used first, then five usual setups
-and seven usual mistakes; a new one is typed (a mistake with Enter, as a ticked chip). Two cards add them up from
-the trades in view: **By setup** (each setup's net, win rate and profit factor, the best one large, "No setup" last)
-and **Mistakes** (the net of the trades each mistake is on, the costliest first, then the trades with no mistake
-against those with one). A mistake's figure is the net of its trades, not what it cost against a better trade:
-Took profit early shows the winners it cut short as a gain. Each row is a cross-filter like By instrument's
-(`setup:`, `mis:`), and the log has a Setup column (on a phone, the setup ends the row's second line). Export CSV
-writes `setup` and `mistakes` (joined with "; "), and Import reads them (also `strategy` or `playbook`; mistakes
-split on ; or |). Like every field, they're made what the app writes when read (2u): text, spaces run together, 40
-characters at most, a mistake once; anything else is dropped, and both are always shown as text. The sample's trades
-are tagged after they're made, on a seed of their own, so the trades and LEARN's figures don't move: a setup on most
-trades (as the note says where it names one), Reversals the setup that loses, and the mistakes the year's shape
-says (the spring's rule breaks and trades past the third of the day, profits taken early from fear).
+and seven usual mistakes; a new one is typed (a mistake with Enter, as a ticked chip). The **Mistakes** card adds the
+mistakes up from the trades in view: the net of the trades each one is on, the costliest first, then the trades with
+no mistake against those with one. A mistake's figure is the net of its trades, not what it cost against a better
+trade: Took profit early shows the winners it cut short as a gain. Each row is a cross-filter like By instrument's
+(`mis:`). On a wide screen the card has a row to itself, its own rows in two columns on the halves of the cards above.
+Setups had a card too, **By setup** (each one's net, win rate and profit factor, its rows a filter). It's gone: I
+trade one setup, and one row only repeats the totals. The setup is still saved with the trade, and the log has a Setup
+column (on a phone, the setup ends the row's second line). Export CSV writes `setup` and `mistakes` (joined with "; "),
+and Import reads them (also `strategy` or `playbook`; mistakes split on ; or |). Like every field, they're made what
+the app writes when read (2u): text, spaces run together, 40 characters at most, a mistake once; anything else is
+dropped, and both are always shown as text. The sample's trades are tagged after they're made, on a seed of their own,
+so the trades and LEARN's figures don't move: a setup on most trades (as the note says where it names one), Reversals
+the setup that loses, and the mistakes the year's shape says (the spring's rule breaks and trades past the third of
+the day, profits taken early from fear).
 
 **2ff. A premium pass over the whole suite.** A second review of every app on a phone, for what keeps it from feeling
 finished. The fixes are mostly in the shared files (ui.css, ui.js, sync.js), so every app gets them:
@@ -796,8 +798,8 @@ finished. The fixes are mostly in the shared files (ui.css, ui.js, sync.js), so 
 - **A row's "i"** is round, and a tap on it shows its title in a toast (a phone never shows a title) instead of
   acting on the row it sits in.
 - **Figures** use tabular digits, so columns line up and a changing number doesn't shift.
-- And: JOURNAL's By setup and Mistakes rows are two lines (the name over its trade count, the net over its rates), so
-  nothing wraps on a phone; a long NUTRITION name ends in "…" beside its ring; a suggestion field gives Chrome's hidden
+- And: JOURNAL's Mistakes rows are two lines (the name over its trade count, the net over its win rate), so nothing
+  wraps on a phone; a long NUTRITION name ends in "…" beside its ring; a suggestion field gives Chrome's hidden
   arrow no room of its own, so "LIVE-6513891" fits half a phone's width; and TRAINING's Base, REWIRE's Save & open and
   LEARN's Start session lost their capitals (2l).
 
@@ -977,6 +979,9 @@ database late or not at all; and a phone's localStorage is nearly full with a ye
   app (and its room in localStorage) on every load. And two entries the same in all but id, logged in the same minute
   (a lift or an urge logged twice), were taken by sync for one entry made on two devices, and one was deleted
   everywhere; MIND, TRAINING and REWIRE now move the later one on a millisecond, as NUTRITION did.
+  Loaded twice, a sample is the same year to the record. MIND's wasn't: it skipped a draw for each day the first load
+  had left a note on, and every day after that came out different (a few percent more or fewer sessions). It draws
+  either way now, and a note already there stays.
 - *LEARN inside TODAY* got no visibilitychange when another tab hid its pane (`visibility: hidden` hides the frame, not
   the page), so an open lesson's minutes reached TODAY only when it was closed, and the time spent in another app was
   counted as study. The lesson now pauses and is kept while its pane is hidden. A done lesson's quiz answered outside a
