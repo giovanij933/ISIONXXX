@@ -60,6 +60,9 @@ async function main() {
   const store = p => p.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), KEY);
   const card = p => p.evaluate(() => document.querySelector('#today .slpc')?.textContent.replace(/\s+/g, ' ').trim() || '');
   const tap = async (p, sel) => { await p.click(sel); await p.waitForTimeout(350); };
+  // press a button that closes JOURNAL's sheet, and wait until the sheet says so. That comes a frame after it's gone, and
+  // a picture sheet already open by then takes it for its own close: a tap can't be that quick, a test can
+  const shut = async (p, sel) => { await p.evaluate(() => { window.__shut = new Promise(r => dlg.addEventListener('close', () => r(), { once: true })) }); await p.click(sel); await p.evaluate(() => window.__shut) };
   const screen = p => p.evaluate(() => { const d = document.querySelector('dialog.slp[open]'); return d ? (d.classList.contains('slp-night') ? 'night' : 'wake') : null });
 
   await check('evening: Check out saves the bedtime in one tap and opens the night screen; the day\'s rating and Still up', async p => {
@@ -716,7 +719,7 @@ async function main() {
     await p.setInputFiles('#file', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bad)) });
     await p.waitForSelector('dialog.ui-cf[open]'); await tap(p, 'dialog.ui-cf [data-cf=yes]'); await p.waitForTimeout(500);
     assert.deepEqual(await p.evaluate(async ([a, b]) => { const K = (await PIC.all()).map(r => r.id); return [K.length, K.includes(a), K.includes(b), S.trades.filter(t => t.pics).length] }, [a, b]), [sm.n - 2, false, false, sm.n]);
-    await p.evaluate(a => { dlg.close(); picView(S.trades.find(t => t.pics?.includes(a)).id) }, a); await p.waitForSelector('dialog.pvd .pvi p');
+    await shut(p, '#dlg [data-a=x]'); await p.evaluate(a => picView(S.trades.find(t => t.pics?.includes(a)).id), a); await p.waitForSelector('dialog.pvd .pvi p');
     assert.match(await p.textContent('dialog.pvd .pvi'), /on the device it was added on/);
     // on the next open, a picture no trade lists is deleted once it's a day old; a newer one (a trade still being
     // saved elsewhere) stays, and so do the trades' own
@@ -758,43 +761,60 @@ async function main() {
     }
   });
 
-  await check("JOURNAL's tags: the sample's setups and mistakes; the Mistakes card, each row a filter; tagged in the form; in the CSV out and in; a restored file's tags kept as text", async p => {
+  await check("JOURNAL's mistakes: the sample's; the Mistakes card, each row a filter; ticked in the form, counted in the log, in the CSV out and in; no setup asked for or shown, one saved before kept; a restored file's tags kept as text", async p => {
     await p.clock.install({ time: new Date('2026-12-11T16:00:00') });
     await p.goto(BASE.replace(/ISIONXXX\/$/, 'JOURNAL/')); await p.waitForFunction(() => typeof sample === 'function');
-    // the sample: a setup on most trades, mistakes on some; Reversals lose. The Mistakes card adds them up from the trades:
-    // each one's net, count and win rate, the costliest first, then the trades with none against those with one
+    // the sample: mistakes on some trades, no setups. The Mistakes card adds them up from the trades: each one's net,
+    // count and win rate, the costliest first, then the trades with none against those with one
     await p.evaluate(() => sample()); await p.waitForSelector('[data-v^="mis:"]'); await p.waitForTimeout(300);
     const sm = await p.evaluate(() => { const T = view(), amt = e => +e.textContent.replace(/[^\d.-]/g, '');
       const sum = f => { const X = T.filter(f); return [Math.round(X.reduce((a, t) => a + t.pnl, 0) * 100) / 100, X.length, Math.round(X.filter(t => t.pnl > 0).length / X.length * 100) + '% won'] };
       const read = r => [amt(r.querySelector('b span')), amt(r.querySelector('.dim')), r.querySelector('b .dim').textContent];
       const rows = [...document.querySelectorAll('[data-v^="mis:"]')], card = rows[0].closest('.card'), all = [...card.querySelectorAll('.ev2')], has = t => !!t.mistakes?.length;
-      return { tagged: T.filter(t => t.setup).length / T.length, withM: T.filter(has).length, reversal: sum(t => t.setup === 'Reversal')[0], n: rows.length, big: amt(card.querySelector('.big')),
+      return { setups: T.filter(t => t.setup).length, withM: T.filter(has).length, n: rows.length, big: amt(card.querySelector('.big')),
         shown: all.map(read), want: [...rows.map(r => sum(t => t.mistakes?.includes(r.dataset.v.slice(4)))), sum(t => !has(t)), sum(has)] } });
-    assert.ok(sm.tagged > .85 && sm.withM > 40 && sm.n >= 4 && sm.reversal < 0, JSON.stringify(sm));
+    assert.ok(sm.setups === 0 && sm.withM > 40 && sm.n >= 4, JSON.stringify(sm));
     assert.deepEqual(sm.shown, sm.want, 'each row says what its trades add up to'); assert.equal(sm.big, sm.want.at(-1)[0]);
     assert.ok(sm.shown.slice(0, sm.n).every(([v], i, a) => !i || v >= a[i - 1][0]), 'the costliest first');
     // a mistake's row filters every card and the log to it, with its chip, and stays among the others; again, and it's off
     const mrow = '[data-v="mis:Moved the stop"]'; await p.click(mrow); await p.waitForSelector('#xf [data-v=mis]');
     assert.deepEqual(await p.evaluate(q => [view().every(t => t.mistakes?.includes('Moved the stop')), view().length > 3, document.querySelector(q).getAttribute('aria-pressed'), document.querySelectorAll('[data-v^="mis:"]').length], mrow), [true, true, 'true', sm.n]);
+    // the log counts each trade's mistakes once: a phone at the end of the row's second line, a wide screen in the row's
+    // last cell (which names them on hover). No column is headed Setup
+    const log = () => p.evaluate(() => { const t = document.querySelector('table.ui-lg'), vis = e => e?.getClientRects().length ? e : null;
+      return { heads: [...t.querySelectorAll('thead .ui-lf')].map(e => e.textContent.slice(0, -1)), n: t.rows[0].cells.length, cells: [...new Set([...t.querySelectorAll('tbody tr:not(.ui-dh)')].map(r => r.querySelectorAll('td:not(.lp)').length))],
+        rows: [...t.querySelectorAll('tbody tr:not(.ui-dh)')].map(r => { const M = S.trades.find(x => x.id === r.querySelector('[data-a=edit]').dataset.v).mistakes, k = vis(r.querySelector('.lmk')), l = vis(r.querySelector('.lp')), say = M.length === 1 ? '1 mistake' : M.length + ' mistakes';
+          return [k && k.textContent === say && k.title === M.join(', '), l && l.lastElementChild.textContent === say] }) } });
+    const heads = ['Time (local)', 'Account', 'Contract', 'Side', 'Qty', 'Entry', 'Exit', 'Duration', 'Fee', 'Comm', 'P&L (net)'];
+    for (const [w, want] of [[1440, [true, null]], [402, [null, true]]]) { await p.setViewportSize({ width: w, height: 874 }); await p.waitForTimeout(200); const l = await log();
+      assert.deepEqual([l.heads, l.n, l.cells], [heads, 12, [12]], `${w} px: the log's columns`); assert.ok(l.rows.length > 3); for (const r of l.rows) assert.deepEqual(r, want, `${w} px: a trade's mistakes`) }
     await p.click(mrow); assert.equal(await p.$('#xf [data-v=mis]'), null, 'a second click takes it off');
-    // the form: a setup typed, two mistakes ticked and one more added with Enter (which doesn't save the trade)
-    await p.evaluate(() => tradeForm()); await p.waitForSelector('#tf [name=setup]');
-    await p.fill('#tf [name=entry]', '24800'); await p.fill('#tf [name=exit]', '24790'); await p.fill('#tf [name=setup]', '  Opening   drive ');
+    // the form: no setup to fill in; two mistakes ticked and one more added with Enter (which doesn't save the trade)
+    await p.evaluate(() => tradeForm()); await p.waitForSelector('#tf [name=mx]');
+    assert.equal(await p.$('#tf [name=setup], #tf [list=setups]'), null); assert.doesNotMatch(await p.textContent('#tf'), /setup/i);
+    await p.fill('#tf [name=entry]', '24800'); await p.fill('#tf [name=exit]', '24790');
     await p.click('#tf label.tmc:has(input[value="Chased the entry"])'); await p.click('#tf label.tmc:has(input[value="Oversized"])');
     await p.fill('#tf [name=mx]', 'Traded the news'); await p.press('#tf [name=mx]', 'Enter');
     assert.ok(await p.$('dialog[open] #tf input[name=mis][value="Traded the news"]:checked'), 'Enter adds a ticked chip, the form stays open');
     await p.click('#tf button.pri'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
-    const nt = await p.evaluate(() => S.trades.at(-1)); assert.deepEqual([nt.setup, nt.mistakes], ['Opening drive', ['Chased the entry', 'Oversized', 'Traded the news']]);
-    // edited back to none: the fields go, not saved empty
-    await p.evaluate(id => tradeForm(S.trades.find(t => t.id === id)), nt.id); await p.waitForSelector('#tf [name=setup]');
-    assert.equal(await p.inputValue('#tf [name=setup]'), 'Opening drive');
-    await p.fill('#tf [name=setup]', ''); for (const m of nt.mistakes) await p.click(`#tf label.tmc:has(input[value="${m}"])`);
+    const nt = await p.evaluate(() => S.trades.at(-1)); assert.deepEqual(['setup' in nt, nt.mistakes], [false, ['Chased the entry', 'Oversized', 'Traded the news']]);
+    // edited back to none: the field goes, not saved empty
+    await p.evaluate(id => tradeForm(S.trades.find(t => t.id === id)), nt.id); await p.waitForSelector('#tf [name=mx]');
+    for (const m of nt.mistakes) await p.click(`#tf label.tmc:has(input[value="${m}"])`);
+    await shut(p, '#tf button.pri');
+    assert.equal(await p.evaluate(id => 'mistakes' in S.trades.find(x => x.id === id), nt.id), false);
+    // a trade with a setup from when the form had one: nothing shows it (the log, the picture sheet), and an edit keeps it
+    const old = await p.evaluate(() => { const t = [...S.trades].sort((a, b) => b.close - a.close).find(t => t.pics?.length); t.setup = 'Opening drive'; t.mistakes = ['Oversized']; save(); render(); return t.id });
+    assert.equal(await p.evaluate(() => document.querySelector('#app').outerHTML.includes('Opening drive')), false, 'not in the log');
+    await p.evaluate(id => picView(id), old); await p.waitForSelector('dialog.pvd[open] .pvh'); const pv = await p.textContent('dialog.pvd .pvh'); assert.match(pv, /Oversized$/); assert.doesNotMatch(pv, /Opening drive/);
+    await p.click('dialog.pvd [data-a=pedit]'); await p.waitForSelector('dialog[open] #tf [name=note]'); await p.fill('#tf [name=note]', 'Kept');
     await p.click('#tf button.pri'); await p.waitForFunction(() => !document.querySelector('dialog[open]'));
-    assert.deepEqual(await p.evaluate(id => { const t = S.trades.find(x => x.id === id); return ['setup' in t, 'mistakes' in t] }, nt.id), [false, false]);
-    // Export CSV has them; a CSV with setup and mistakes columns brings them in
-    const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a=csv]')]);
-    const csv = await fs.readFile(await dl.path(), 'utf8'), head = csv.split('\n')[0].split(',');
-    assert.deepEqual(head.slice(-2), ['setup', 'mistakes']); assert.match(csv, /,Reversal,/); assert.match(csv, /Took profit early/);
+    assert.deepEqual(await p.evaluate(id => { const t = JSON.parse(localStorage.getItem(KEY)).trades.find(x => x.id === id); return [t.note, t.setup, t.mistakes] }, old), ['Kept', 'Opening drive', ['Oversized']]);
+    // Export CSV has the mistakes, and a setup column only while a trade in it has one; a CSV with either brings them in
+    const out = async () => { const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-a=csv]')]); const c = (await fs.readFile(await dl.path(), 'utf8')).split('\n'); return [c[0].split(',').slice(-3), c.find(l => /,Kept,/.test(l)).split(',Kept,')[1], c.some(l => /Took profit early$/.test(l))] };
+    assert.deepEqual(await out(), [['note', 'setup', 'mistakes'], 'Opening drive,Oversized', true]);
+    await p.evaluate(id => { delete S.trades.find(t => t.id === id).setup; save(); render() }, old);
+    assert.deepEqual(await out(), [['pnl_net', 'note', 'mistakes'], 'Oversized', true]);
     const imp = 'closed,account,contract,side,qty,entry,exit,setup,mistakes\n2026-12-10 10:30:00,SIM-1,ESZ6,Long,1,6700,6705,Pullback,Chased the entry; Oversized\n';
     await p.setInputFiles('#file', { name: 'trades.csv', mimeType: 'text/csv', buffer: Buffer.from(imp) }); await p.waitForFunction(() => S.trades.some(t => t.account === 'SIM-1'));
     assert.deepEqual(await p.evaluate(() => { const t = S.trades.find(x => x.account === 'SIM-1'); return [t.setup, t.mistakes] }), ['Pullback', ['Chased the entry', 'Oversized']]);
@@ -805,10 +825,10 @@ async function main() {
     bak.trades.at(-2).setup = 42; bak.trades.at(-2).mistakes = 'Moved the stop';
     await p.setInputFiles('#file', { name: 'journal-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bak)) });
     await p.waitForSelector('dialog.ui-cf[open]'); await tap(p, 'dialog.ui-cf [data-cf=yes]'); await p.waitForTimeout(500);
-    const rs = await p.evaluate(id => { const t = S.trades.find(x => x.id === id), u = S.trades.at(-2); render();
-      return { setup: t.setup, mis: t.mistakes, u: [u.setup, u.mistakes, /"(setup|mistakes)"/.test(JSON.stringify(JSON.parse(localStorage.getItem(KEY)).trades.at(-2)))], pwn: !!window.pwn, img: !!document.querySelector('.card:has([data-v^="mis:"]) :is(img, b b), table.ui-lg td:not(.la) img') } }, x.id);
-    assert.deepEqual(rs, { setup: ('<img src=x onerror="window.pwn=1">' + 'y'.repeat(60)).slice(0, 40), mis: ['<b>bold</b>', 'a', 'b', 'c', 'd', 'e', 'f', 'g'], u: [undefined, undefined, false], pwn: false, img: false });
-    assert.deepEqual(await p.evaluate(() => [['table.ui-lg td', '<img src=x'], ['[data-v^="mis:"]', '<b>bold</b>']].map(([q, x]) => [...document.querySelectorAll(q)].some(e => e.textContent.includes(x)))), [true, true], 'shown as text: the setup in the log, the mistake in its card');
+    const rs = await p.evaluate(id => { const t = S.trades.find(x => x.id === id), u = S.trades.at(-2); render(); const k = document.querySelector(`table.ui-lg [data-a=edit][data-v="${id}"]`).closest('tr').querySelector('.lmk');
+      return { setup: t.setup, mis: t.mistakes, u: [u.setup, u.mistakes, /"(setup|mistakes)"/.test(JSON.stringify(JSON.parse(localStorage.getItem(KEY)).trades.at(-2)))], pwn: !!window.pwn, img: !!document.querySelector('.card:has([data-v^="mis:"]) :is(img, b b), table.ui-lg td:not(.la) img, .lmk *'), row: [k.textContent, k.title] } }, x.id);
+    assert.deepEqual(rs, { setup: ('<img src=x onerror="window.pwn=1">' + 'y'.repeat(60)).slice(0, 40), mis: ['<b>bold</b>', 'a', 'b', 'c', 'd', 'e', 'f', 'g'], u: [undefined, undefined, false], pwn: false, img: false, row: ['8 mistakes', '<b>bold</b>, a, b, c, d, e, f, g'] });
+    assert.ok(await p.evaluate(() => [...document.querySelectorAll('[data-v^="mis:"]')].some(e => e.textContent.includes('<b>bold</b>'))), 'the mistake shown as text in its card');
   });
 
   await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
