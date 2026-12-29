@@ -634,9 +634,9 @@ bed about 10:50 PM on a work night and near midnight at the weekend, up about 6:
 weekend; quality follows the hours, energy follows both and that day's trading in JOURNAL's sample (so the insights
 and LEARN's dual-axis lesson see green days on high-energy mornings); how a day went follows the night before it; the
 scale skipped some mornings, the weight drifting down in TRAINING's unit; most nights checked out, most of those
-rated. Today's check-in is there once its wake time has passed. LEARN's lessons quote figures for "the apps' data"
-that now include these check-ins (rounded: the samples run a year back from today, so they move a little from one
-day to the next). `checkin.test.js` loads all six from an empty phone, with LEARN already holding
+rated. Today's check-in is there from 5 AM on (2mm). LEARN's lessons quote figures for "the apps' data" that now
+include these check-ins (rounded: the samples run a year back from today, so they move a little from one day to the
+next). `checkin.test.js` loads all six from an empty phone, with LEARN already holding
 progress (whose own button asks first); with JOURNAL's frame first on a version that doesn't answer (it reloads once
 and loads); and with JOURNAL never answering (named in the toast after its one reload). With all six, TODAY's
 year of sleep replaces the check-ins it had, every record reads back whole, and the Sleep card and insights use it.
@@ -1009,8 +1009,31 @@ LEARN's four lessons that quote the trades' money (Relationships vs joins, Aggre
 charts, FIXED LODs) say the new figures, worked out on 36 dates over a year. Where one moves with the date the lesson
 gives what holds on all of them: the busiest contract's profit factor is between about 1 and 2, a low-energy day
 usually loses a few hundred.
-`checkin.test.js` checks the headline on 24 dates, the daily stop, and each figure inside its place at 1440, 402, 375,
+`checkin.test.js` checks the headline on 31 dates, the daily stop, and each figure inside its place at 1440, 402, 375,
 360 and 320 px.
+
+**2mm. Sample data runs to today.** I loaded Sample data on December 29 and some apps showed nothing: JOURNAL, TRAINING
+and LEARN had no today and no week. Their samples took Christmas week off, as they do the first full week of August,
+and TRAINING missed a session now and then, today's too. The time off stays in the story, but never in the last two
+weeks, and today is always there:
+- *JOURNAL* runs to the trading day under way (from 6 PM on, tomorrow's) and trades it on every weekday but the three
+  when futures are shut: New Year's Day, Good Friday and Christmas. Its trades slide back to have closed by now; in the
+  first minutes after 6 PM there are none yet. At the weekend Today stays empty and says the market is closed: a trade
+  on a Saturday would be wrong. Its year is always 240 trading days, so the trades are the same whatever the date, and
+  the headline (2ll) holds to the cent; before, the days off changed how many there were, and the draws after them.
+- *TRAINING* never misses today's session; in the first hour or so of the day it's the stretches alone. *LEARN*'s
+  session today is as long as the day allows. *MIND* and *NUTRITION* had today already, and take no time off in the
+  same two weeks, so the apps still tell one story. In the first 20 minutes after midnight there's no room for any.
+- *Sleep*'s check-in for today is there from 5 AM on (before its usual wake time, the night ended a few minutes ago).
+  Until then it's still night, and the morning asks.
+Loading it again on a later day replaces the first one whole. MIND, TRAINING and REWIRE used to keep the notes, so each
+load left the last one's on days that weren't theirs any more; now their notes go with the rest, as JOURNAL's did and
+as the ask says, on your other devices too.
+LEARN's figures that join JOURNAL's days to the check-ins stay where they were over a year of dates; two sentences
+changed (15 to 17 contracts, usually one to four of them below 1).
+`checkin.test.js` loads it from TODAY's Settings on that December 29 (every app's Today and Week has a figure), makes
+each app's sample on 14 dates and hours (Christmas week, the August week, holidays, weekends, just after midnight,
+late at night) and loads it twice, days apart. `sync.test.js` checks that a note of yours it replaces stays gone.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL

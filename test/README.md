@@ -135,9 +135,14 @@ And JOURNAL's tags (2ee): the sample's setups and mistakes, the Mistakes card wi
 equal to what its trades add up to, each row a filter, a setup and mistakes saved from the form (and taken off again),
 Export CSV writing them and Import reading them, and a restored file's tags kept as text, 40 characters and eight
 mistakes at most.
-And JOURNAL's sample year (2ll): $125,000.00 net, 63.0% won and a 1.90 profit factor on 24 dates over a year, every
+And JOURNAL's sample year (2ll): $125,000.00 net, 63.0% won and a 1.90 profit factor on 31 dates over a year, every
 trade closed and the daily stop its note sets kept; the ring's net, the tiles and the calendar's amounts whole and in
 their places at 1440, 402, 375, 360 and 320 px.
+And Sample data running to today (2mm): from TODAY's Settings on December 29, every app's Today and Week has a figure
+(JOURNAL, TRAINING and LEARN had none); on 14 other dates and hours (Christmas week, the August week off, holidays,
+weekends, just after midnight, late at night) each app's sample has something today and this week and nothing later
+than now, JOURNAL's today empty only when its market is shut; and loaded again days later, none of the first one's
+notes stay.
 And one filled button on each app's first screen with a year of sample data, REWIRE's habit rows with an Urge of
 their own only with two habits to break, a plain one that opens the form on its habit (2cc).
 And the premium pass (2ff): every log row with one chevron and no Edit or X, a tap on a row opening its entry (in
@@ -200,8 +205,8 @@ page. Playwright does that when a tap hits something other than it aimed at, the
 the first tap's press ran on, its menu opened with no finger down, and the second tap only closed it, so the 2ff check
 timed out on about one run in four.
 
-Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub.
-Sample data from TODAY replaces your own habit on every device; a device joining keeps the gist's good habits (its
+Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub. Sample
+data from TODAY replaces your own habit and note on every device; a device joining keeps the gist's good habits (its
 empty start used to wipe them everywhere) and keeps what it logged before joining.
 And LEARN's progress kept through what a phone does to sync (ARCHITECTURE.md 2kk): an upload that fails, then one that
 works (the lesson done and the goal changed in between stay, there and on a device joining); a database connection the

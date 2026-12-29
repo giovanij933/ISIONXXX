@@ -350,6 +350,58 @@ async function main() {
   // an app's page that stays blank, so its own loader never rewrites the records a test plants
   const blank = (p, re) => p.route(re, r => r.request().resourceType() === 'document' ? r.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>-</title>' }) : r.continue());
 
+  // where each app lives, and how its own Load sample makes its year; when: the times of what it made
+  const YEAR = {
+    JOURNAL: ['JOURNAL', 'S.trades=[];S.notes={};sample()', 'S.trades.map(t=>t.close)'], MIND: ['MEDITATE', 'S.log=[];S.notes={};sample()', 'S.log.map(e=>e.at)'],
+    TRAINING: ['TRAINING', 'S.log=[];S.notes={};sample()', 'S.log.map(e=>e.at)'], NUTRITION: ['nutrition', 'meals=[];demoData()', 'meals.map(m=>+new Date(m.time))'],
+    LEARN: ['data-analytics', 'sample(true)', 'sessions.map(s=>+new Date(s.time))'], REWIRE: ['rewire', 'S.log=[];S.notes={};sample()', 'S.log.map(e=>e.at)'], TODAY: ['ISIONXXX', 'ciSample()', 'ciStore().log.map(e=>e.at)'] };
+  const goApp = async (p, dir) => { await p.goto(BASE.replace(/ISIONXXX\/$/, dir + '/')); await p.waitForFunction(() => typeof ciSample === 'function' || typeof demoData === 'function' || typeof sample === 'function'); await p.waitForTimeout(400); };
+
+  await check('Sample data runs to today in every app: in Christmas week every Today and Week has a figure (JOURNAL, TRAINING and LEARN had none)', async p => {
+    await open(p, '2026-12-29T14:00:00'); await sampleAll(p);
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 45000 });
+    assert.equal(await toast(p), 'Sample data loaded in all six apps'); assert.match(await card(p), /Checked in/, 'last night\'s sleep too');
+    for (const dir of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'data-analytics', 'rewire']) {
+      await goApp(p, dir); await p.waitForSelector('.ui-stat b');
+      const t = await p.$$eval('.ui-stat', e => e.slice(0, 2).map(x => x.innerText.replace(/\s+/g, ' ').trim()));
+      assert.match(t[0], /^Today \D{0,3}[1-9]/, `${dir}: ${t.join(' | ')}`); assert.match(t[1], /^Week \D{0,3}[1-9]/, `${dir}: ${t.join(' | ')}`);
+    }
+  });
+
+  await check('Sample data on other days and hours: every app has something today and this week, and nothing later than now; JOURNAL\'s today is empty only when its market is shut', async p => {
+    // the time, and whether JOURNAL's trading day (from 6 PM on, the next day's) is a weekend or one of the three days futures are shut
+    const WHEN = [['2026-12-26T10:00:00', 1], ['2026-12-27T19:00:00', 0], ['2027-01-01T14:00:00', 1], ['2027-01-04T00:24:00', 0], ['2027-01-18T05:30:00', 0], ['2027-03-12T14:00:00', 0], ['2027-03-26T09:00:00', 1],
+      ['2027-07-05T07:00:00', 0], ['2027-08-02T00:45:00', 0], ['2027-08-04T14:00:00', 0], ['2027-08-06T23:30:00', 1], ['2027-09-15T19:00:00', 0], ['2027-11-25T05:01:00', 0], ['2027-12-24T14:00:00', 1]];
+    await p.clock.install({ time: new Date(WHEN[0][0]) });
+    for (const [app, [dir, make, when]] of Object.entries(YEAR)) {
+      await goApp(p, dir); await p.evaluate(() => { window.save = window.boot = window.render = window.samplePics = () => { } });
+      for (const [time, shut] of WHEN) {
+        await p.clock.setFixedTime(new Date(time));
+        const r = await p.evaluate(async ([app, make, when]) => { await (0, eval)(make); const T = (0, eval)(when), now = Date.now(), D = t => app === 'JOURNAL' ? tday(t) : ymdOf(t), pad = n => String(n).padStart(2, '0');
+          function ymdOf(t) { const d = new Date(t); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` }
+          const t0 = D(now), m = new Date(t0 + 'T12:00'); m.setDate(m.getDate() - (m.getDay() + 6) % 7); const mon = ymdOf(m);
+          return { n: T.length, today: T.filter(t => D(t) === t0).length, week: T.filter(t => D(t) >= mon).length, later: T.filter(t => t > now).length } }, [app, make, when]);
+        const at = `${app} on ${time}: ${JSON.stringify(r)}`;
+        assert.ok(r.n > 200, at); assert.equal(r.later, 0, at);
+        // before 5 AM it's still last night: TODAY's check-in is the morning's to make
+        if (app === 'TODAY' && new Date(time).getHours() < 5) { assert.equal(r.today, 0, at); continue; }
+        assert.equal(r.today > 0, !(app === 'JOURNAL' && shut), at); assert.ok(r.week > 0, at);
+      }
+    }
+  });
+
+  await check('Sample data loaded again days later takes the first one\'s place whole: none of its notes stay on days that are no longer theirs', async p => {
+    await p.clock.install({ time: new Date('2026-12-26T10:00:00') });
+    for (const app of ['JOURNAL', 'MIND', 'TRAINING', 'REWIRE']) {
+      await p.clock.setSystemTime(new Date('2026-12-26T10:00:00')); await goApp(p, YEAR[app][0]);
+      // as TODAY asks for it
+      const ask = () => p.evaluate(() => new Promise(done => { const on = e => { if (e.data?.isx === 'sampled') { removeEventListener('message', on); done(Object.keys(S.notes).sort()) } }; addEventListener('message', on); postMessage({ isx: 'sample' }, location.origin) }));
+      const first = await ask(); await p.clock.setSystemTime(new Date('2026-12-29T14:00:00')); const again = await ask();
+      const alone = await p.evaluate(make => { window.save = window.boot = window.render = window.samplePics = () => { }; (0, eval)(make); return Object.keys(S.notes).sort() }, YEAR[app][1]);
+      assert.ok(first.length > 3 && alone.length > 3, `${app}: ${first.length} and ${alone.length} notes`); assert.deepEqual(again, alone, `${app}: the second sample's notes alone`);
+    }
+  });
+
   await check('weekend: JOURNAL\'s ring is the week\'s review; Next up opens it, and the review closes the ring', async p => {
     await open(p, '2026-11-28T14:30:00');   // a Saturday
     // JOURNAL's own year of sample, with this week not reviewed yet
@@ -677,17 +729,20 @@ async function main() {
     await p.clock.install({ time: new Date('2026-12-29T16:00:00') });
     const open = async () => { await p.goto(BASE.replace(/ISIONXXX\/$/, 'JOURNAL/')); await p.waitForFunction(() => typeof sample === 'function' && document.documentElement.classList.contains('ui-ready')) };
     await open();
-    // the trades alone, on 24 dates over a year and at other hours: nothing saved, nothing drawn
+    // the trades alone, on 24 dates over a year and at other hours, then where the year ends in the days it takes off
+    // further back (Christmas week, the first full week of August): nothing saved, nothing drawn
     await p.evaluate(() => { window.save = () => { }; window.boot = () => { }; window.samplePics = () => { } });
-    for (let i = 0; i < 24; i++) {
-      const at = new Date(2026, 11, 29 + i * 15, i * 5 % 24, 10); await p.clock.setFixedTime(at);
+    const when = [...Array(24)].map((_, i) => new Date(2026, 11, 29 + i * 15, i * 5 % 24, 10));
+    when.push(...['2026-12-29T14:00', '2026-12-30T19:40', '2027-01-05T09:30', '2027-01-07T00:20', '2027-08-04T14:00', '2027-08-09T19:30', '2027-08-13T11:00'].map(t => new Date(t)));
+    for (const at of when) {
+      await p.clock.setFixedTime(at);
       const y = await p.evaluate(() => { S.trades = []; S.notes = {}; sample();
         const T = S.trades, P = T.map(net), sum = f => r2(P.filter(f).reduce((a, x) => a + x, 0)), days = {};
         // the rule my note sets on the turnaround day, in its own figures: two losses, or that many dollars down
         const [from, note] = Object.entries(S.notes).find(([, v]) => /New rule from today/.test(v)) || [], down = +(note || '').match(/\$([\d,]+) down/)?.[1].replace(',', '');
         const past = T.filter((t, j) => { const k = tday(t.close), d = days[k] ??= { p: 0, l: 0 }, no = k >= from && (d.l >= 2 || d.p <= -down); d.p += P[j]; if (P[j] < 0) d.l++; return no }).length;
-        return { net: sum(() => true), won: (P.filter(x => x > 0).length / T.length * 100).toFixed(1), pf: (sum(x => x > 0) / -sum(x => x < 0)).toFixed(2), down, past, open: T.filter(t => t.close > Date.now()).length } });
-      assert.deepEqual(y, { net: 125000, won: '63.0', pf: '1.90', down: 1400, past: 0, open: 0 }, `${at}: ${JSON.stringify(y)}`);
+        return { net: sum(() => true), won: (P.filter(x => x > 0).length / T.length * 100).toFixed(1), pf: (sum(x => x > 0) / -sum(x => x < 0)).toFixed(2), down, past, open: T.filter(t => t.close > Date.now()).length, split: T.filter(t => t.open >= t.close || tday(t.open) !== tday(t.close)).length } });
+      assert.deepEqual(y, { net: 125000, won: '63.0', pf: '1.90', down: 1400, past: 0, open: 0, split: 0 }, `${at}: ${JSON.stringify(y)}`);
     }
     // on the page: the ring's net clear of its ring, no tile cut, and every day's and week's amount inside its cell
     await p.clock.setFixedTime(new Date('2026-12-29T16:00:00')); await open(); await p.evaluate(() => sample()); await p.waitForSelector('[data-v^="mis:"]');
