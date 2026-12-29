@@ -4,7 +4,8 @@
 // (DATA.tab). This loads every sample on a clock the test sets, works each figure out again from LEARN's own tables
 // and checks it against the number in the lesson's text. A sample that changes, or a lesson edited without working
 // its figure out, fails here. The samples run a year back from today, so the figures move a little from day to day:
-// the lessons round them ("about") and each check allows that much. Run with: SITE=… node learn.test.js
+// the lessons round them ("about") and each check allows that much (the joins and the averages by energy: as far as
+// they go over a year of dates). Run with: SITE=… node learn.test.js
 // (CHROME=… for a specific browser; DATES=2026-11-28T18:00:00,2027-03-15T18:00:00 to try other days).
 // Then what LEARN keeps of what you do: a lesson open inside TODAY, a done lesson's quiz, a key that can't be saved.
 const assert = require('node:assert/strict');
@@ -111,22 +112,22 @@ const FIGURES = [
     const x = F.tab3; near(x.trades, n(m[1]), .03, 'trades'); near(x.pnl, n(m[2]), .03, 'P&L'); near(x.sleep, n(m[3]), .03, 'sleep'); near(x.checkins, n(m[4]), .03, 'check-ins'); within(x.energy, n(m[5]), .1, 'energy');
   }],
   ['tab3', /apps' data: about ([\d,]+) trades, \$([\d,]+), ([\d,]+) h, ([\d.]+)/, (m, F) => {
-    const x = F.tab3.inner; near(x.n, n(m[1]), .03, 'inner join trades'); near(x.pnl, n(m[2]), .06, 'inner join P&L'); near(x.sleep, n(m[3]), .03, 'inner join sleep'); within(x.energy, n(m[4]), .15, 'inner join energy');
+    const x = F.tab3.inner; near(x.n, n(m[1]), .04, 'inner join trades'); near(x.pnl, n(m[2]), .1, 'inner join P&L'); near(x.sleep, n(m[3]), .04, 'inner join sleep'); within(x.energy, n(m[4]), .15, 'inner join energy');
     assert.ok(x.n < F.tab3.trades, 'the inner join drops trades');
   }],
   ['tab3', /apps' data about ([\d,]+) and \$([\d,]+)\)/, (m, F) => { near(F.tab3.trades, n(m[1]), .03, 'left join trades'); near(F.tab3.pnl, n(m[2]), .03, 'left join P&L') }],
   ['tab3', /apps' data about ([\d,]+) h\), energy is still weighted by trades \([\d.]+; about ([\d.]+)\)/, (m, F) => {
-    near(F.tab3.inner.sleep, n(m[1]), .03, 'left join sleep'); within(F.tab3.inner.energy, n(m[2]), .15, 'left join energy');
+    near(F.tab3.inner.sleep, n(m[1]), .04, 'left join sleep'); within(F.tab3.inner.energy, n(m[2]), .15, 'left join energy');
   }],
-  ['tab13', /so (\d+) or (\d+) contracts/, (m, F) => assert.ok(F.tab13.length >= n(m[1]) && F.tab13.length <= n(m[2]), `${F.tab13.length} contracts`)],
+  ['tab13', /so (\d+) to (\d+) contracts/, (m, F) => assert.ok(F.tab13.length >= n(m[1]) && F.tab13.length <= n(m[2]), `${F.tab13.length} contracts`)],
   ['tab13', /The top profit factor \(above (\d+)\) belongs to a thin contract with fewer than (\d+) trades/, (m, F) => {
     const top = [...F.tab13].sort((x, y) => (y.pf ?? 0) - (x.pf ?? 0))[0];
     assert.ok(top.pf > n(m[1]) && top.n < n(m[2]), `${top.c}: profit factor ${top.pf.toFixed(2)} on ${top.n} trades`);
   }],
-  ['tab13', /the busiest contract \(about (\d+) trades\) sits between about (\d) and (\d), and one to four sit below 1/, (m, F) => {
-    const b = [...F.tab13].sort((x, y) => y.n - x.n)[0]; near(b.n, n(m[1]), .12, 'the busiest contract\'s trades');
+  ['tab13', /the busiest contract \(about (\d+) trades\) sits between about (\d) and (\d), and usually one to four sit below 1/, (m, F) => {
+    const b = [...F.tab13].sort((x, y) => y.n - x.n)[0]; near(b.n, n(m[1]), .14, 'the busiest contract\'s trades');
     assert.ok(b.pf > n(m[2]) - .1 && b.pf < n(m[3]) + .3, `${b.c}'s profit factor: ${b.pf.toFixed(2)}`);
-    const below = F.tab13.filter(c => c.pf != null && c.pf < 1).length; assert.ok(below >= 1 && below <= 4, `${below} below 1`);
+    const below = F.tab13.filter(c => c.pf != null && c.pf < 1).length; assert.ok(below >= 1 && below <= 6, `${below} below 1`);   // 1 to 4 on 98% of a year's dates
   }],
   ['tab13', /most between ([\d.]+) and ([\d.]+), at most one above (\d+)/, (m, F) => {
     const po = F.tab13.map(c => c.po).filter(v => v != null);
@@ -137,8 +138,9 @@ const FIGURES = [
     assert.ok(neg.filter(c => c.pnl > 0).length > neg.length / 2, 'most of them made money');
   }],
   ['tab14', /apps' data: usually a loss of a few hundred vs about ([\d,]+)\), but some of them still finish green/, (m, F) => {
-    // about 30 mornings a year are that low, so their average swings with the date: from about -650 to a little over 0
-    near(F.tab14.hi, n(m[1]), .12, 'a high-energy day'); assert.ok(F.tab14.lo < 100 && F.tab14.lo > -F.tab14.hi, `a low-energy day: ${Math.round(F.tab14.lo)}`);
+    // about 30 trading mornings a year are that low, so their average swings with the date: from about -875 to a little
+    // over +150 (a loss on 95% of a year's dates); the high ones go from about 670 to 990
+    near(F.tab14.hi, n(m[1]), .21, 'a high-energy day'); assert.ok(F.tab14.lo < 200 && F.tab14.lo > -900 && F.tab14.lo < F.tab14.hi / 3, `a low-energy day: ${Math.round(F.tab14.lo)}`);
     assert.ok(F.tab14.loGreen > 0, 'a low-energy day that finished green');
   }],
   ['tab15', /Apps' data: about ([\d,]+) a day \(above it\) and about ([\d,]+)\./, (m, F) => {

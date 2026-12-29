@@ -62,13 +62,15 @@ async function main() {
     return f.evaluate(() => { const s = JSON.parse(localStorage.getItem('isx.rewire.v1') || '{}');
       return { bad: (s.bad || []).map(b => `${b.name} (${(b.reps || []).length} swaps)`), good: (s.good || []).map(g => g.name), log: (s.log || []).length, ids: (s.log || []).map(e => e.id) } }) };
   const openRewire = async p => { await p.goto(BASE + 'rewire/'); await p.waitForTimeout(5000) };
-  const own = { 'isx.rewire.v1': { bad: [{ id: 'own1', name: 'Doomscrolling', why: '', cost: '', unit: '$', goal: 30, start: Date.parse('2026-11-20T09:00:00'), reps: [] }], good: [], log: [] } };
+  const own = { 'isx.rewire.v1': { bad: [{ id: 'own1', name: 'Doomscrolling', why: '', cost: '', unit: '$', goal: 30, start: Date.parse('2026-11-20T09:00:00'), reps: [] }], good: [], log: [], notes: { '2026-11-21': 'Mine: a hard evening.' } } };
+  const mine = p => { const f = p.frames().find(f => /\/rewire\//.test(f.url())) || p.mainFrame(); return f.evaluate(() => Object.values(JSON.parse(localStorage.getItem('isx.rewire.v1') || '{}').notes || {}).filter(n => /^Mine/.test(n)).length) };
 
-  await check('Sample data from TODAY replaces your own habit on every device: no copy of the old one comes back', async device => {
+  await check('Sample data from TODAY replaces your own habit and note on every device: no copy of the old ones comes back', async device => {
     const phone = await device(own); await openRewire(phone);
     assert.deepEqual((await rewire(phone)).bad, ['Doomscrolling (0 swaps)'], 'your own habit, synced');
     const mac = await device(); await openRewire(mac);
     assert.deepEqual((await rewire(mac)).bad, ['Doomscrolling (0 swaps)'], 'the other device has it');
+    assert.deepEqual([await mine(phone), await mine(mac)], [1, 1], 'and your note');
     await phone.goto(BASE + 'ISIONXXX/#today'); await phone.waitForTimeout(2500);
     await phone.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
     await phone.click('#today [data-tset]'); await phone.waitForTimeout(400); await phone.click('dialog.tsd [data-ts=sample]'); await phone.waitForTimeout(400);
@@ -82,6 +84,7 @@ async function main() {
     await openRewire(mac);
     const b = await rewire(mac);
     assert.deepEqual([b.bad, b.good, b.log], [a.bad, a.good, a.log], 'the other device ends the same, with the old habit gone');
+    assert.deepEqual([await mine(phone), await mine(mac)], [0, 0], 'your old note is gone from both');
   });
 
   await check('A device joining keeps the gist\'s good habits: the empty list it starts with doesn\'t wipe them anywhere', async device => {
