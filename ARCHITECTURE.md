@@ -992,6 +992,26 @@ database late or not at all; and a phone's localStorage is nearly full with a ye
 None of it was seen on an iPhone: the iOS behaviour is reproduced in Chromium (a closed connection, an open that
 answers late or never, a full localStorage), so a pass makes these losses unlikely there, not impossible.
 
+**2ll. JOURNAL's sample year nets $125,000.** I wanted the sample to net $125,000 (it made $65,292.50). Its win rate
+(63.0%) and profit factor (1.90) stay, so the trading isn't better, it's bigger: one contract for the first weeks,
+then two, and three on some trades in the last months. `sample()` draws the trades as before. It then gives each one a
+contract more from the day that brings the year's losses nearest to what $125,000 takes at 1.90, and moves winners a
+tick at a time until the net is there to the cent, so it's $125,000.00 on whatever day it's loaded. The contracts,
+times, entries, notes and tags don't move. A day's P&L about doubles, and so does the rule the turnaround day's note
+sets: two losses or $1,400 down, which the trades after it keep to.
+Bigger figures didn't all fit where they go:
+- *The ring's net* is a size smaller from six figures (+$125,000 touched its ring).
+- *A phone's calendar* says four figures and up in thousands ($1.3k, -$12k), in eight equal columns: -$1,295 was cut
+  at both ends and the Week column ran into its border. A tap on the day, or the week's review, has the cents.
+- *Under 360 px* the weekly review's rows drop their bar, and at 320 px (an iPhone in Display Zoom) the tiles are a
+  size smaller, so a day of four figures and a year of six are whole.
+LEARN's four lessons that quote the trades' money (Relationships vs joins, Aggregate vs row-level calcs, Dual-axis
+charts, FIXED LODs) say the new figures, worked out on 36 dates over a year. Where one moves with the date the lesson
+gives what holds on all of them: the busiest contract's profit factor is between about 1 and 2, a low-energy day
+usually loses a few hundred.
+`checkin.test.js` checks the headline on 24 dates, the daily stop, and each figure inside its place at 1440, 402, 375,
+360 and 320 px.
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the
