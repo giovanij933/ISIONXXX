@@ -257,10 +257,12 @@ async function main() {
         await t.waitForTimeout(3000);
         return t.evaluate(() => document.querySelector('.ui-toast')?.textContent);
       };
-      // how many records each app and TODAY hold, as a page opening now reads them
-      const years = t => t.evaluate(() => { const n = (k, f) => { try { return f(JSON.parse(localStorage.getItem(k))) ?? 0 } catch (e) { return 0 } };
-        return { sleep: UI.checkins().log.length, MIND: n('isx.mind.v1', s => s.log.length), TRAINING: n('isx.training.v1', s => s.log.length), JOURNAL: n('isx.journal.v1', s => s.trades.length),
-          REWIRE: n('isx.rewire.v1', s => s.log.length), NUTRITION: n('nj.meals.v1', s => s.length) } });
+      // how many records each app and TODAY hold up to last night, as a page opening now reads them (today's come with
+      // the minute: a sample stops at now)
+      const years = t => t.evaluate(() => { const t0 = new Date().setHours(0, 0, 0, 0), past = L => L.filter(x => new Date(x.at ?? x.close ?? x.time) < t0).length;
+        const n = (k, f) => { try { return past(f(JSON.parse(localStorage.getItem(k)))) } catch (e) { return 0 } };
+        return { sleep: past(UI.checkins().log), MIND: n('isx.mind.v1', s => s.log), TRAINING: n('isx.training.v1', s => s.log), JOURNAL: n('isx.journal.v1', s => s.trades),
+          REWIRE: n('isx.rewire.v1', s => s.log), NUTRITION: n('nj.meals.v1', s => s) } });
       // the year of sleep after iOS dropped every page's connection (an app left in the background): the sample's
       // check-ins are written last, don't fit, and live in the database alone. Before, the write the closed connection
       // refused was forgotten: the history showed until the app was opened again, and then there was none
@@ -277,9 +279,11 @@ async function main() {
       assert.ok(await t.$('#today [data-ci=hist]'), 'and the Sleep card has its week and History');
       pass('Sample data on a nearly full phone whose database connections iOS dropped: the year of sleep, and every app\'s, is there when TODAY opens again');
       await c.close();
-      // loaded twice: the same year as once, in every app. Before, the apps added a second year where TODAY says the
-      // sample replaces what's there, and pages moving keys into the database at the same moment each saved the list
-      // of those keys without the others': the next page to open deleted what had dropped off it (MIND and TRAINING)
+      // loaded twice: the same year as once, to the record, in every app. Before, the apps added a second year where
+      // TODAY says the sample replaces what's there, and pages moving keys into the database at the same moment each
+      // saved the list of those keys without the others': the next page to open deleted what had dropped off it (MIND
+      // and TRAINING). And MIND skipped a draw for each day the first load had left a note on, so its second year was
+      // another one, a few percent longer or shorter
       c = await phone('');
       t = await today(c); await sampleAll(t); await t.close();
       t = await today(c); const once = await years(t);
@@ -287,8 +291,7 @@ async function main() {
       await sampleAll(t); await t.close();
       for (let i = 0; i < 2; i++) { t = await today(c); if (i === 0) await t.close() }
       y = await years(t);
-      // the same year again (MIND's own sample varies by a few sessions from one load to the next): not two, and none gone
-      for (const [k, n] of Object.entries(y)) assert.ok(Math.abs(n - once[k]) <= once[k] * .03, `${k}: ${n} after the second load, ${once[k]} after the first`);
+      assert.deepEqual(y, once, 'records after the second load, as after the first');
       pass('Sample data loaded twice on a nearly full phone leaves one year in every app, and deletes nothing');
       await c.close();
       // a save to a key in the database alone, then a reload straight after it (sync.js reloads a page after a merge,

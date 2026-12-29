@@ -92,8 +92,9 @@ They cover:
 - TODAY's Settings › Sample data on a phone-sized TODAY with localStorage nearly full (ARCHITECTURE.md 2kk): after
   every page's database connection was dropped (iOS does), the year of sleep, written last and kept in the database
   alone, and every app's year are there when TODAY opens again (before, the sleep and REWIRE's were gone); loaded
-  twice, it leaves one year in every app, as TODAY says (before, a second year was added, and the list of keys kept in
-  the database lost some, which the next page deleted: MIND's and TRAINING's); and a save the page reloads straight
+  twice, it leaves the same year in every app, to the record, as TODAY says (before, a second year was added, MIND's
+  sample was another one each time, and the list of keys kept in the database lost some, which the next page deleted:
+  MIND's and TRAINING's); and a save the page reloads straight
   after (sync does after a merge) is kept on a slow device, where each write takes 400 ms to land;
 - TODAY's storage card measuring the real limit: no card for a year of data in every app with localStorage 84% full
   (the database holds what doesn't fit), a card when the room the browser gives the site runs low, and, without a
@@ -130,9 +131,10 @@ per point is unknown; and an empty app showing only its welcome card (2cc).
 And JOURNAL's pictures (2dd): the sample's last ten trading days with a chart each, the log's thumbnail and the
 picture sheet, one added from a file (kept as a JPEG) and one removed (gone from the device), Back up JSON then Clear
 all then Restore bringing them back, and a backup's SVG or non-picture refused.
-And JOURNAL's tags (2ee): the sample's setups and mistakes, By setup and Mistakes adding them up with each row a
-filter, a setup and mistakes saved from the form (and taken off again), Export CSV writing them and Import reading
-them, and a restored file's tags kept as text, 40 characters and eight mistakes at most.
+And JOURNAL's tags (2ee): the sample's setups and mistakes, the Mistakes card with each row's net, count and win rate
+equal to what its trades add up to, each row a filter, a setup and mistakes saved from the form (and taken off again),
+Export CSV writing them and Import reading them, and a restored file's tags kept as text, 40 characters and eight
+mistakes at most.
 And one filled button on each app's first screen with a year of sample data, REWIRE's habit rows with an Urge of
 their own only with two habits to break, a plain one that opens the form on its habit (2cc).
 And the premium pass (2ff): every log row with one chevron and no Edit or X, a tap on a row opening its entry (in

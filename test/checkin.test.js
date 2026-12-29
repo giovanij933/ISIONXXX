@@ -39,6 +39,16 @@ async function main() {
     await ctx.close();
   };
   // open TODAY at a given local time, with these check-ins saved before the page's own scripts run
+  // the list look() gives once ok() has held for 0.4 s, or after 6 s whatever it is: a header button fading in or out
+  // can take longer than any fixed wait on a busy machine
+  const settled = async (p, look, ok) => {
+    let got, since = 0;
+    for (const end = Date.now() + 6000; Date.now() < end; await p.waitForTimeout(50)) {
+      got = await look();
+      if (!ok(got)) since = 0; else if (!since) since = Date.now(); else if (Date.now() - since >= 400) return got;
+    }
+    return ok(got) ? ['never still', ...got] : got;
+  };
   const open = async (p, time, store) => {
     await p.clock.install({ time: new Date(time) });
     if (store) await p.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(store)]);
@@ -565,7 +575,8 @@ async function main() {
     // the row says it once, and no Why this? with nothing to explain
     const filled = () => p.evaluate(() => [...document.querySelectorAll('button')].filter(b => { const r = b.getBoundingClientRect(); return (b.matches('.go,.pri,.ui-primary') || /Cook/.test(b.textContent)) && r.width > 1 && r.bottom > 0 && r.top < innerHeight && getComputedStyle(b).visibility !== 'hidden' && !b.closest('dialog:not([open]),.ui-more-pop') })
       .map(b => (b.closest('header') ? 'header ' : '') + b.textContent.trim()));
-    const first = async () => { await p.evaluate(() => scrollTo(0, 0)); await p.waitForTimeout(400); const top = await filled(); await p.evaluate(() => scrollTo(0, 1400)); await p.waitForTimeout(400); return { top, scrolled: await filled() } };
+    const down = async (y, want) => { await p.evaluate(y => scrollTo(0, y), y); return settled(p, filled, x => x.join() === want) };
+    const first = async () => ({ top: await down(0, '▶ Cook'), scrolled: await down(1400, 'header ▶ Cook') });
     await p.evaluate(() => { document.querySelector('dialog.ui-wr[open]')?.close(); settings.protein = 100; render() }); await p.waitForTimeout(400);
     assert.deepEqual(await first(), { top: ['▶ Cook'], scrolled: ['header ▶ Cook'] }, 'a suggestion: one Cook');
     assert.ok(await p.evaluate(() => [...document.querySelectorAll('.ui-more-pop>button')].some(b => b.textContent.trim() === '+ Food')), '+ Food is in the ··· menu');
@@ -589,8 +600,8 @@ async function main() {
       return r.width > 1 && r.bottom > 0 && r.top < innerHeight && cs.visibility !== 'hidden' && !b.closest('[hidden],dialog:not([open]),.ui-more-pop') }).map(b => b.textContent.trim()));
     const app = async a => { await p.goto(BASE.replace(/ISIONXXX\/$/, a + '/')); await p.waitForSelector('.ui-hero .ui-primary'); await p.waitForTimeout(700) };
     const got = {};
-    await p.goto(BASE + '#today'); await p.evaluate(() => drawToday()); await p.waitForTimeout(700); got.TODAY = await main();
-    for (const a of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics']) { await app(a); got[a] = await main() }
+    await p.goto(BASE + '#today'); await p.evaluate(() => drawToday()); await p.waitForTimeout(700); got.TODAY = await settled(p, main, x => x.length < 2);
+    for (const a of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics']) { await app(a); got[a] = await settled(p, main, x => x.length === 1) }
     // TODAY's is Check in until you have (then its Next up tile, which isn't a filled button), so at most one there
     assert.deepEqual(Object.keys(got).filter(k => got[k].length > 1 || (k !== 'TODAY' && got[k].length !== 1)), [], 'one main button in each app: ' + JSON.stringify(got));
     // REWIRE breaking one habit: the card's Urge is the only one. With two, each row has a plain Urge that opens the
@@ -601,7 +612,7 @@ async function main() {
     assert.deepEqual(await rows(), [], 'one habit to break: no Urge in its row');
     await p.evaluate(() => { S.bad.push({ ...S.bad[0], id: 'b2', name: 'Scrolling' }); save(); render() }); await p.waitForTimeout(700);
     assert.deepEqual(await rows(), [{ v: await p.evaluate(() => S.bad[0].id), pri: false }, { v: 'b2', pri: false }], 'two: a plain Urge in each row');
-    assert.deepEqual(await main(), ['Urge'], 'two: still one main button');
+    assert.deepEqual(await settled(p, main, x => x.length === 1), ['Urge'], 'two: still one main button');
     await p.click('.nxh .trow [data-v=b2]'); await p.waitForTimeout(400);
     assert.equal(await p.evaluate(() => document.querySelector('#ub .on')?.dataset.b), 'b2', "a row's Urge opens the form on its habit");
   });
@@ -662,24 +673,25 @@ async function main() {
     assert.deepEqual(await p.evaluate(async () => { const K = (await PIC.all()).map(r => r.id); return [K.includes('old1'), K.includes('new1'), K.length] }), [false, true, sm.n - 2 + 1]);
   });
 
-  await check("JOURNAL's tags: the sample's setups and mistakes; By setup and Mistakes, each row a filter; tagged in the form; in the CSV out and in; a restored file's tags kept as text", async p => {
+  await check("JOURNAL's tags: the sample's setups and mistakes; the Mistakes card, each row a filter; tagged in the form; in the CSV out and in; a restored file's tags kept as text", async p => {
     await p.clock.install({ time: new Date('2026-12-11T16:00:00') });
     await p.goto(BASE.replace(/ISIONXXX\/$/, 'JOURNAL/')); await p.waitForFunction(() => typeof sample === 'function');
-    // the sample: a setup on most trades, mistakes on some; Reversals lose; the cards add them up from the trades
-    await p.evaluate(() => sample()); await p.waitForSelector('section.g2'); await p.waitForTimeout(300);
-    const sm = await p.evaluate(() => { const T = view(), by = {}; T.forEach(t => by[t.setup || ''] = (by[t.setup || ''] || 0) + t.pnl);
-      const rows = [...document.querySelectorAll('section.g2 .card:first-child [data-v^="setup:"]')].map(r => r.dataset.v.slice(6)), mrows = [...document.querySelectorAll('[data-v^="mis:"]')];
-      const mnet = mrows.map(r => T.filter(t => t.mistakes?.includes(r.dataset.v.slice(4))).reduce((a, t) => a + t.pnl, 0));
-      return { tagged: T.filter(t => t.setup).length / T.length, withM: T.filter(t => t.mistakes?.length).length, rows, best: document.querySelector('section.g2 .card:first-child .big').textContent,
-        top: Object.entries(by).filter(([k]) => k).sort((a, b) => b[1] - a[1])[0][0], reversal: by.Reversal < 0, costly: mnet.every((v, i) => !i || v >= mnet[i - 1]), mn: mrows.length } });
-    assert.ok(sm.tagged > .85 && sm.withM > 40 && sm.mn >= 4, JSON.stringify(sm));
-    assert.deepEqual([sm.rows.at(-1), sm.rows.length, sm.best, sm.reversal, sm.costly], ['', 6, sm.top, true, true], JSON.stringify(sm));
-    // a setup's row filters every card and the log to it, with its chip; again, and it's off
-    await p.click('section.g2 [data-v="setup:Reversal"]'); await p.waitForSelector('#xf [data-v=setup]');
-    assert.deepEqual(await p.evaluate(() => [view().every(t => t.setup === 'Reversal'), view().length > 20, document.querySelector('[data-v="setup:Reversal"]').getAttribute('aria-pressed')]), [true, true, 'true']);
-    await p.click('section.g2 [data-v="setup:Reversal"]'); assert.equal(await p.$('#xf [data-v=setup]'), null, 'a second click takes it off');
-    await p.click('section.g2 [data-v="mis:Moved the stop"]'); assert.ok(await p.evaluate(() => view().length > 3 && view().every(t => t.mistakes.includes('Moved the stop'))), 'a mistake filters too');
-    await p.click('#xf [data-a=xall], #xf [data-v=mis]');
+    // the sample: a setup on most trades, mistakes on some; Reversals lose. The Mistakes card adds them up from the trades:
+    // each one's net, count and win rate, the costliest first, then the trades with none against those with one
+    await p.evaluate(() => sample()); await p.waitForSelector('[data-v^="mis:"]'); await p.waitForTimeout(300);
+    const sm = await p.evaluate(() => { const T = view(), amt = e => +e.textContent.replace(/[^\d.-]/g, '');
+      const sum = f => { const X = T.filter(f); return [Math.round(X.reduce((a, t) => a + t.pnl, 0) * 100) / 100, X.length, Math.round(X.filter(t => t.pnl > 0).length / X.length * 100) + '% won'] };
+      const read = r => [amt(r.querySelector('b span')), amt(r.querySelector('.dim')), r.querySelector('b .dim').textContent];
+      const rows = [...document.querySelectorAll('[data-v^="mis:"]')], card = rows[0].closest('.card'), all = [...card.querySelectorAll('.ev2')], has = t => !!t.mistakes?.length;
+      return { tagged: T.filter(t => t.setup).length / T.length, withM: T.filter(has).length, reversal: sum(t => t.setup === 'Reversal')[0], n: rows.length, big: amt(card.querySelector('.big')),
+        shown: all.map(read), want: [...rows.map(r => sum(t => t.mistakes?.includes(r.dataset.v.slice(4)))), sum(t => !has(t)), sum(has)] } });
+    assert.ok(sm.tagged > .85 && sm.withM > 40 && sm.n >= 4 && sm.reversal < 0, JSON.stringify(sm));
+    assert.deepEqual(sm.shown, sm.want, 'each row says what its trades add up to'); assert.equal(sm.big, sm.want.at(-1)[0]);
+    assert.ok(sm.shown.slice(0, sm.n).every(([v], i, a) => !i || v >= a[i - 1][0]), 'the costliest first');
+    // a mistake's row filters every card and the log to it, with its chip, and stays among the others; again, and it's off
+    const mrow = '[data-v="mis:Moved the stop"]'; await p.click(mrow); await p.waitForSelector('#xf [data-v=mis]');
+    assert.deepEqual(await p.evaluate(q => [view().every(t => t.mistakes?.includes('Moved the stop')), view().length > 3, document.querySelector(q).getAttribute('aria-pressed'), document.querySelectorAll('[data-v^="mis:"]').length], mrow), [true, true, 'true', sm.n]);
+    await p.click(mrow); assert.equal(await p.$('#xf [data-v=mis]'), null, 'a second click takes it off');
     // the form: a setup typed, two mistakes ticked and one more added with Enter (which doesn't save the trade)
     await p.evaluate(() => tradeForm()); await p.waitForSelector('#tf [name=setup]');
     await p.fill('#tf [name=entry]', '24800'); await p.fill('#tf [name=exit]', '24790'); await p.fill('#tf [name=setup]', '  Opening   drive ');
@@ -709,9 +721,9 @@ async function main() {
     await p.setInputFiles('#file', { name: 'journal-backup.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(bak)) });
     await p.waitForSelector('dialog.ui-cf[open]'); await tap(p, 'dialog.ui-cf [data-cf=yes]'); await p.waitForTimeout(500);
     const rs = await p.evaluate(id => { const t = S.trades.find(x => x.id === id), u = S.trades.at(-2); render();
-      return { setup: t.setup, mis: t.mistakes, u: [u.setup, u.mistakes, /"(setup|mistakes)"/.test(JSON.stringify(JSON.parse(localStorage.getItem(KEY)).trades.at(-2)))], pwn: !!window.pwn, img: !!document.querySelector('section.g2 img, table.ui-lg td:not(.la) img, section.g2 b b') } }, x.id);
+      return { setup: t.setup, mis: t.mistakes, u: [u.setup, u.mistakes, /"(setup|mistakes)"/.test(JSON.stringify(JSON.parse(localStorage.getItem(KEY)).trades.at(-2)))], pwn: !!window.pwn, img: !!document.querySelector('.card:has([data-v^="mis:"]) :is(img, b b), table.ui-lg td:not(.la) img') } }, x.id);
     assert.deepEqual(rs, { setup: ('<img src=x onerror="window.pwn=1">' + 'y'.repeat(60)).slice(0, 40), mis: ['<b>bold</b>', 'a', 'b', 'c', 'd', 'e', 'f', 'g'], u: [undefined, undefined, false], pwn: false, img: false });
-    assert.ok(await p.evaluate(() => [...document.querySelectorAll('section.g2 [data-v^="setup:"]')].some(r => r.textContent.includes('<img src=x'))), 'shown as text');
+    assert.deepEqual(await p.evaluate(() => [['table.ui-lg td', '<img src=x'], ['[data-v^="mis:"]', '<b>bold</b>']].map(([q, x]) => [...document.querySelectorAll(q)].some(e => e.textContent.includes(x)))), [true, true], 'shown as text: the setup in the log, the mistake in its card');
   });
 
   await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
