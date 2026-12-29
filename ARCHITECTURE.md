@@ -755,23 +755,25 @@ seeds of their own after the trades, so the trades and
 LEARN's figures from them don't move. They come a moment after the trades: from TODAY, JOURNAL answers as soon as
 the trades are in, so a slow phone never looks like an app that didn't answer (2w).
 
-**2ee. JOURNAL's trades can be tagged: a setup, and mistakes.** A note says what happened, but notes can't be added
-up. So a trade can carry one setup (`t.setup`, e.g. Opening range breakout) and up to eight mistakes (`t.mistakes`,
-e.g. Chased the entry, Moved the stop). The form offers the ones I've used, most used first, then five usual setups
-and seven usual mistakes; a new one is typed (a mistake with Enter, as a ticked chip). The **Mistakes** card adds the
-mistakes up from the trades in view: the net of the trades each one is on, the costliest first, then the trades with
-no mistake against those with one. A mistake's figure is the net of its trades, not what it cost against a better
-trade: Took profit early shows the winners it cut short as a gain. Each row is a cross-filter like By instrument's
-(`mis:`). On a wide screen the card has a row to itself, its own rows in two columns on the halves of the cards above.
-Setups had a card too, **By setup** (each one's net, win rate and profit factor, its rows a filter). It's gone: I
-trade one setup, and one row only repeats the totals. The setup is still saved with the trade, and the log has a Setup
-column (on a phone, the setup ends the row's second line). Export CSV writes `setup` and `mistakes` (joined with "; "),
-and Import reads them (also `strategy` or `playbook`; mistakes split on ; or |). Like every field, they're made what
-the app writes when read (2u): text, spaces run together, 40 characters at most, a mistake once; anything else is
-dropped, and both are always shown as text. The sample's trades are tagged after they're made, on a seed of their own,
-so the trades and LEARN's figures don't move: a setup on most trades (as the note says where it names one), Reversals
-the setup that loses, and the mistakes the year's shape says (the spring's rule breaks and trades past the third of
-the day, profits taken early from fear).
+**2ee. JOURNAL's trades can be tagged with their mistakes.** A note says what happened, but notes can't be added up.
+So a trade can carry up to eight mistakes (`t.mistakes`, e.g. Chased the entry, Moved the stop). The form offers the
+ones I've made, most used first, then seven usual ones; a new one is typed, and Enter adds it as a ticked chip. The
+**Mistakes** card adds the mistakes up from the trades in view: the net of the trades each one is on, the costliest
+first, then the trades with no mistake against those with one. A mistake's figure is the net of its trades, not what
+it cost against a better trade: Took profit early shows the winners it cut short as a gain. Each row is a cross-filter
+like By instrument's (`mis:`). On a wide screen the card has a row to itself, its own rows in two columns on the
+halves of the cards above. In the log a trade says how many it has, beside its note's star on a wide screen and at the
+end of its second line on a phone; its picture sheet names them.
+Trades had a setup too (`t.setup`, e.g. Opening range breakout): a field in the form, a column in the log and a card,
+**By setup**. All three are gone. I trade one setup, so the card's one row repeated the totals, and the log said the
+same on every trade (on a phone, that put most of them on a third line). A setup already saved stays with its trade:
+editing the trade doesn't drop it, and Export CSV has a `setup` column when a trade in it has one.
+Export CSV writes `mistakes` (joined with "; ") and Import reads them (split on ; or |), and a `setup`, `strategy` or
+`playbook` column. Like every field, both are made what the app writes when read (2u): text, spaces run together, 40
+characters at most, a mistake once; anything else is dropped, and a mistake is always shown as text. The sample's
+trades get their mistakes after they're made, on a seed of their own, so the trades and LEARN's figures don't move:
+what the year's shape says, the spring's rule breaks and trades past the third of the day, and profits taken early
+from fear.
 
 **2ff. A premium pass over the whole suite.** A second review of every app on a phone, for what keeps it from feeling
 finished. The fixes are mostly in the shared files (ui.css, ui.js, sync.js), so every app gets them:
@@ -908,7 +910,7 @@ carried its date and value in a `<title>`, which a mouse shows on hover and a ph
   2ii's rules mirrored: let go past half of its 88 px and the row stays open, it there to tap; past half the row it
   runs at once. Either way the row slides back and the app's own form opens on a new entry like that one, for now,
   to change and save, or close: a swipe never adds an entry by itself. Like it: JOURNAL's market, side, size,
-  account, costs and setup (prices and times new; $ per point from the market, as for any new trade); MEDITATE's
+  account and costs (prices and times new; $ per point from the market, as for any new trade); MEDITATE's
   practice, technique and minutes; TRAINING's exercise and what was done (sets, reps, load, distance, time); a
   NUTRITION bowl's servings, protein, milk, carb, veg and what was left out, or a food's name and macros; REWIRE's
   event, habit and trigger, or a ticked-off habit's amount and what it stood in for. How it felt (a rating, an

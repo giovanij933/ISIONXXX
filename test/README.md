@@ -131,10 +131,11 @@ per point is unknown; and an empty app showing only its welcome card (2cc).
 And JOURNAL's pictures (2dd): the sample's last ten trading days with a chart each, the log's thumbnail and the
 picture sheet, one added from a file (kept as a JPEG) and one removed (gone from the device), Back up JSON then Clear
 all then Restore bringing them back, and a backup's SVG or non-picture refused.
-And JOURNAL's tags (2ee): the sample's setups and mistakes, the Mistakes card with each row's net, count and win rate
-equal to what its trades add up to, each row a filter, a setup and mistakes saved from the form (and taken off again),
+And JOURNAL's mistakes (2ee): the sample's, the Mistakes card with each row's net, count and win rate equal to what
+its trades add up to, each row a filter, mistakes saved from the form (and taken off again) and counted in the log,
 Export CSV writing them and Import reading them, and a restored file's tags kept as text, 40 characters and eight
-mistakes at most.
+mistakes at most. No setup is asked for or shown; one saved before stays with its trade through an edit, and goes out
+in the CSV.
 And JOURNAL's sample year (2ll): $125,000.00 net, 63.0% won and a 1.90 profit factor on 31 dates over a year, every
 trade closed and the daily stop its note sets kept; the ring's net, the tiles and the calendar's amounts whole and in
 their places at 1440, 402, 375, 360 and 320 px.
