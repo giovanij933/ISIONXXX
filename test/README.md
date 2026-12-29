@@ -135,6 +135,9 @@ And JOURNAL's tags (2ee): the sample's setups and mistakes, the Mistakes card wi
 equal to what its trades add up to, each row a filter, a setup and mistakes saved from the form (and taken off again),
 Export CSV writing them and Import reading them, and a restored file's tags kept as text, 40 characters and eight
 mistakes at most.
+And JOURNAL's sample year (2ll): $125,000.00 net, 63.0% won and a 1.90 profit factor on 24 dates over a year, every
+trade closed and the daily stop its note sets kept; the ring's net, the tiles and the calendar's amounts whole and in
+their places at 1440, 402, 375, 360 and 320 px.
 And one filled button on each app's first screen with a year of sample data, REWIRE's habit rows with an Urge of
 their own only with two habits to break, a plain one that opens the form on its habit (2cc).
 And the premium pass (2ff): every log row with one chevron and no Edit or X, a tap on a row opening its entry (in

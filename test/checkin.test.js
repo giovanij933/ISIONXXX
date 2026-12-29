@@ -673,6 +673,36 @@ async function main() {
     assert.deepEqual(await p.evaluate(async () => { const K = (await PIC.all()).map(r => r.id); return [K.includes('old1'), K.includes('new1'), K.length] }), [false, true, sm.n - 2 + 1]);
   });
 
+  await check("JOURNAL's sample year: a net of $125,000.00, a 63.0% win rate and a 1.90 profit factor on any date, every trade closed and the daily stop kept; the ring, the tiles and a phone's calendar hold the figures", async p => {
+    await p.clock.install({ time: new Date('2026-12-29T16:00:00') });
+    const open = async () => { await p.goto(BASE.replace(/ISIONXXX\/$/, 'JOURNAL/')); await p.waitForFunction(() => typeof sample === 'function' && document.documentElement.classList.contains('ui-ready')) };
+    await open();
+    // the trades alone, on 24 dates over a year and at other hours: nothing saved, nothing drawn
+    await p.evaluate(() => { window.save = () => { }; window.boot = () => { }; window.samplePics = () => { } });
+    for (let i = 0; i < 24; i++) {
+      const at = new Date(2026, 11, 29 + i * 15, i * 5 % 24, 10); await p.clock.setFixedTime(at);
+      const y = await p.evaluate(() => { S.trades = []; S.notes = {}; sample();
+        const T = S.trades, P = T.map(net), sum = f => r2(P.filter(f).reduce((a, x) => a + x, 0)), days = {};
+        // the rule my note sets on the turnaround day, in its own figures: two losses, or that many dollars down
+        const [from, note] = Object.entries(S.notes).find(([, v]) => /New rule from today/.test(v)) || [], down = +(note || '').match(/\$([\d,]+) down/)?.[1].replace(',', '');
+        const past = T.filter((t, j) => { const k = tday(t.close), d = days[k] ??= { p: 0, l: 0 }, no = k >= from && (d.l >= 2 || d.p <= -down); d.p += P[j]; if (P[j] < 0) d.l++; return no }).length;
+        return { net: sum(() => true), won: (P.filter(x => x > 0).length / T.length * 100).toFixed(1), pf: (sum(x => x > 0) / -sum(x => x < 0)).toFixed(2), down, past, open: T.filter(t => t.close > Date.now()).length } });
+      assert.deepEqual(y, { net: 125000, won: '63.0', pf: '1.90', down: 1400, past: 0, open: 0 }, `${at}: ${JSON.stringify(y)}`);
+    }
+    // on the page: the ring's net clear of its ring, no tile cut, and every day's and week's amount inside its cell
+    await p.clock.setFixedTime(new Date('2026-12-29T16:00:00')); await open(); await p.evaluate(() => sample()); await p.waitForSelector('[data-v^="mis:"]');
+    for (const w of [1440, 402, 375, 360, 320]) {
+      await p.setViewportSize({ width: w, height: 874 }); await p.waitForTimeout(150);
+      const v = await p.evaluate(() => { const box = e => { const r = document.createRange(); r.selectNodeContents(e); return r.getBoundingClientRect() };
+        const ring = [...document.querySelectorAll('.gauge')].map(g => g.querySelector('text')).find(t => t.textContent.includes('$')), out = [], seen = [];
+        for (let k = 0; k < 12; k++) { U.month = { y: 2026, m: k }; render();
+          document.querySelectorAll('.cal .cd b').forEach(b => { const t = box(b), c = b.closest('.cd').getBoundingClientRect(); if (/\dk?$/.test(b.innerText)) seen.push(b.innerText.trim()); if (t.left < c.left - .5 || t.right > c.right + .5) out.push(b.innerText + ' in ' + Math.round(c.width)) }) }
+        return { ring: ring.textContent, room: 88 - ring.getBBox().width, cut: [...document.querySelectorAll('.ui-stat b')].filter(b => b.scrollWidth > b.clientWidth).map(b => b.textContent), out, seen: seen.length, k: seen.some(x => /k$/.test(x)), full: seen.some(x => /\d,\d{3}$/.test(x)) } });
+      assert.deepEqual([v.ring, v.room > 10, v.cut, v.out], ['+$125,000', true, [], []], `${w} px: ${JSON.stringify(v)}`);
+      assert.ok(v.seen > 200, `${w} px: ${v.seen} amounts`); assert.deepEqual([v.k, v.full], w > 560 ? [false, true] : [true, false], `${w} px: thousands as 1.3k on a phone only`);
+    }
+  });
+
   await check("JOURNAL's tags: the sample's setups and mistakes; the Mistakes card, each row a filter; tagged in the form; in the CSV out and in; a restored file's tags kept as text", async p => {
     await p.clock.install({ time: new Date('2026-12-11T16:00:00') });
     await p.goto(BASE.replace(/ISIONXXX\/$/, 'JOURNAL/')); await p.waitForFunction(() => typeof sample === 'function');
