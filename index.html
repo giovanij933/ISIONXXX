@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-vqEYld41PvkRuvvD3peaQkSVfO3yujJJmc5DJqnBeN0='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-W4pvxjzmRDGYg7i5KBgtkXkYv3MfcjkQIzEfPnNGYIc='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -276,6 +276,11 @@ html body dialog.slp .slp-del{color:var(--error)}
 @media (prefers-reduced-motion:reduce){.slp-sky{animation:none}.slp-rf,.slpc-b i{transition:none}}
 #today .th .brand{white-space:nowrap}#today .th .dt b{font-weight:400}
 #today .th .dt i{font-style:normal}@media(max-width:420px){#today .th .dt i{display:none}}
+/* TODAY's ··· (Settings): the apps' ··· button (ui.css), opening the sheet straight away since it is the only item */
+#today .th .tset{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:44px;height:40px;margin:0;padding:0 10px;
+  border-radius:999px;color:var(--text-primary);background:var(--background);border:1px solid var(--border);cursor:pointer}
+@media (hover:hover){#today .th .tset:hover{background:var(--fill)}}
+#today .th .tset:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 /* phones: TODAY's header floats as glass pieces like the apps' (ui.css): the name, the date, the sync dot. The page
    softens and fades as it slides under them (.ui-edge, drawn with the page) */
 @media(max-width:640px){
@@ -348,11 +353,6 @@ body.app-on #isx-sync{display:none}
    440 px its rows need (.ui-set, ui.css), so on a wide screen it scrolled sideways with every button on the right cut off.
    Phones keep the full-width sheet from the bottom (ui.css) */
 dialog.ui-cf.tsd{width:min(560px,calc(100vw - 24px))}
-/* TODAY's ··· (Settings): the apps' ··· button (ui.css), opening the sheet straight away since it is the only item */
-#today .th .tset{display:inline-flex;align-items:center;justify-content:center;flex:none;min-width:44px;height:40px;margin:0;padding:0 10px;
-  border-radius:999px;color:var(--text-primary);background:var(--background);border:1px solid var(--border);cursor:pointer}
-@media (hover:hover){#today .th .tset:hover{background:var(--fill)}}
-#today .th .tset:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .pane:focus{outline:0}
 </style>
 </head>
@@ -1422,6 +1422,9 @@ function drawToday(){
   // only touch the page when something changed
   if(html!==lastToday){
     lastToday=html;el.innerHTML=html;
+    // sync.js looks for this header once, as the page loads. Opened on another tab, or with a slow database, it isn't
+    // drawn yet, and the cloud waits in the corner, on top of ⋮. Taken off the page, sync.js puts it back in the header
+    $('body>#isx-sync')?.remove();
     animateToday(el);celebrate(el,wins);UI.animate(el);firstDraw=false;
   }
   runTick();

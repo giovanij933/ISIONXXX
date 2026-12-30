@@ -112,6 +112,9 @@ without any is refused). It also covers the hero at the weekend (ARCHITECTURE.md
 review (Next up opening it, the review closing the ring, a weekday keeping the day's notes), Next up doing what the
 app's plan row does (REWIRE's Pick a swap, not Urge), and Your week's best day (5 of 5 before 4 of 4); and REWIRE's danger hour through the day (ARCHITECTURE.md 2y):
 Ready, Now, then how it went (through it, an urge beaten, the swap, a slip) and TODAY's "habits left".
+And TODAY's header (2ff): ⋮ and the sync cloud side by side, both 44 px circles on a phone, whether TODAY opens first,
+after another tab or with a database slow to open, and a tap on ⋮ opening Settings (after another tab the cloud lay on
+top of it, and Sync opened instead).
 And the sleep history (2z): Today, Week, Month and Year from the Sleep card, each range's bars, rows and figures.
 And a check-out, or Sample data's year of sleep, that can't be saved saying why (2kk): "Not saved: …" and "…but not
 your sleep: …", where Check out did nothing and Sample data said everything had loaded.
