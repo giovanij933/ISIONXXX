@@ -781,6 +781,10 @@ finished. The fixes are mostly in the shared files (ui.css, ui.js, sync.js), so 
   segmented choice between "First device" and "I have a sync code", capsule buttons, sentence case. On a phone it is a
   bottom sheet. The header's mark is a cloud that says the state: a tick when synced, a pulse while syncing, a slash
   offline, an exclamation mark on an error, plain when sync is off.
+  TODAY draws its header itself, so when it opens after another tab (from the homepage into JOURNAL, say), or waits for
+  a slow database, sync.js finds no header as the page loads and leaves the cloud in the window's corner. TODAY's first
+  draw takes it off the page there, and sync.js puts it in the header. Until then it stayed in the corner, on top of ⋮,
+  and took its taps: Sync opened instead of Settings.
 - **Haptics** (`UI.haptic(kind)`): a tick when a choice changes (segments, chips, tabs, switches, pressed filter rows)
   and on a main button; two for a delete (with Undo) and for a ring that closes; none on everyday buttons, so a tick
   means something. Android uses `navigator.vibrate`. An iPhone's Safari has no vibration API, but iOS 18 ticks when a

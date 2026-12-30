@@ -831,6 +831,29 @@ async function main() {
     assert.ok(await p.evaluate(() => [...document.querySelectorAll('[data-v^="mis:"]')].some(e => e.textContent.includes('<b>bold</b>'))), 'the mistake shown as text in its card');
   });
 
+  await check("TODAY's header: ⋮ and the sync cloud side by side however TODAY opens (first, after another tab, with a database slow to open), and ⋮ opens Settings", async p => {
+    // sync.js looks for TODAY's header once, as the page loads. After another tab, or while the app's script waits for a
+    // key kept in the database alone, it isn't drawn yet: the cloud stayed in the window's corner, over ⋮, and took its taps
+    const look = () => p.evaluate(() => { const B = q => document.querySelector(q).getBoundingClientRect(), c = B('#isx-sync'), m = B('#today .tset'), y = m.top + m.height / 2;
+      return { home: document.querySelector('#isx-sync').parentNode.className, gap: Math.round(c.left - m.right), off: Math.round(c.top + c.height / 2 - y), menu: [m.width, m.height].map(Math.round), cloud: [c.width, c.height].map(Math.round),
+        tap: document.elementFromPoint(m.left + m.width / 2, y).closest('button').className } });
+    const load = async hash => { await p.goto('about:blank'); await p.goto(BASE + hash) }, there = () => p.waitForSelector('#today.on .th .tset').then(() => p.waitForTimeout(300));
+    const phone = { home: 'th top', gap: 8, off: 0, menu: [44, 44], cloud: [44, 44], tap: 'tset' };
+    await load('#today'); await there(); assert.deepEqual(await look(), phone, 'TODAY first');
+    await load('#journal'); await p.waitForSelector('body.app-on'); assert.equal(await p.isVisible('#isx-sync'), false, "an open app shows its own cloud, not the shell's");
+    await p.click('#tabs [data-t=today]'); await there(); assert.deepEqual(await look(), phone, 'after JOURNAL');
+    await p.click('#today .tset'); await p.waitForSelector('dialog.tsd[open]'); assert.equal(await p.$('#isx-sd[open]'), null, 'not Sync');
+    await p.addInitScript(() => {   // a key in the database alone, and every opening answered half a second late
+      if (location.protocol === 'about:') return;
+      localStorage.setItem('isx.db.only', '["isx.none"]'); const open = IDBFactory.prototype.open;
+      IDBFactory.prototype.open = function (...a) { const r = open.apply(this, a); Object.defineProperty(r, 'onsuccess', { set: f => r.addEventListener('success', e => setTimeout(() => f.call(r, e), 500)) }); return r };
+      document.addEventListener('DOMContentLoaded', () => setTimeout(() => { window.__early = !document.querySelector('#today .th') }, 100)) });
+    await load('#today'); await there(); assert.equal(await p.evaluate(() => window.__early), true, 'the page had loaded before TODAY was drawn');
+    assert.deepEqual(await look(), phone, 'with a slow database');
+    await p.setViewportSize({ width: 1440, height: 900 }); await load('#journal'); await p.waitForSelector('body.app-on'); await p.click('#tabs [data-t=today]'); await there();
+    const w = await look(); assert.ok(w.home === 'th top' && w.gap >= 0 && w.gap < 20 && w.off === 0 && w.tap === 'tset', 'a wide screen: ' + JSON.stringify(w));
+  });
+
   await check('Sleep history: the week strip opens Today / Week / Month / Year, each with its nights and averages', async p => {
     // 40 mornings to Nov 26, every fifth skipped: 7.5 h on even days, 6.5 h on odd, bed 11 PM (or 12 AM), quality 4, energy 3
     const L = [];
