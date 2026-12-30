@@ -1355,6 +1355,9 @@ async function main() {
     await p.goto(app('data-analytics')); await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render() });
     const pick = p.locator('.pick:has(i.q[title])').first(); await pick.waitFor();
     const q = pick.locator('i.q'); await q.scrollIntoViewIfNeeded();
+    // the header's own Start comes back once the page's has scrolled away, and the rows move 16 px as it does, almost the
+    // i's own size: the tap waits until the i has been still for 0.4 s
+    let was; await settled(p, async () => [(await q.boundingBox()).y], ([y]) => { const still = y === was; was = y; return still });
     const [title, before] = [await q.getAttribute('title'), await pick.getAttribute('aria-pressed')];
     await q.tap(); await p.waitForTimeout(300);
     assert.ok((await p.locator('.ui-toast:not(.ui-undo)').textContent()).includes(title), 'the toast says what its title says');
