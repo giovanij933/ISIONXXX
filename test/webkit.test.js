@@ -7,7 +7,8 @@
 //   - a card that's laid out but never drawn. Each card is shot as it is and again hidden: if the two pictures are the
 //     same, the card wasn't on screen (TODAY once lost every card under its backdrop this way, on iPhone only);
 //   - a card covered by something else at its middle;
-//   - the Content Security Policy refusing one of the page's own scripts, or letting an injected one run.
+//   - the Content Security Policy refusing one of the page's own scripts, or letting an injected one run;
+//   - JOURNAL's account menu out of its place on the Today card.
 // Reduce Motion is on, so nothing on the page moves and two shots of the same thing are the same picture.
 // WebKit on Linux is not iOS Safari: a pass makes an iPhone-only bug less likely, not impossible.
 // BROWSER=chromium (with CHROME=<path>) runs the same checks in Chromium, to work on this file without WebKit.
@@ -16,7 +17,13 @@ const pw=require('playwright');const fs=require('fs'),path=require('path'),http=
 const SITE=path.resolve(process.env.SITE||path.join(__dirname,'../../site')),OUT=path.join(__dirname,'out'),GH=!!process.env.GITHUB_ACTIONS;
 const ENGINE=process.env.BROWSER||'webkit';
 const S="document.querySelector('[data-a=sample]').click()";
-const APPS={ISIONXXX:{url:'ISIONXXX/#today'},JOURNAL:{sample:S},MEDITATE:{sample:S},TRAINING:{sample:S},nutrition:{sample:"doAct('demo')"},'data-analytics':{sample:'sample()'},rewire:{sample:S}};
+// JOURNAL's Today card has its account menu once two accounts have trades (ARCHITECTURE.md 2nn): one trade in a second,
+// so the menu is drawn here too, and where it has to be: on the title's row, beside the title, inside the card
+const TWO="S.trades.push({...S.trades.at(-1),id:'two',account:'MFF-50K-204417'});save()";
+const MENU=()=>{const b=q=>document.querySelector('#top '+q)?.getBoundingClientRect(),a=b('.acc'),h=b('h2'),s=b('.ui-sub'),c=b('.ui-hero');if(!a)return 'no account menu on the Today card';
+  const t=document.createRange();t.selectNodeContents(document.querySelector('#top h2'));const at=[a.left-t.getBoundingClientRect().right,a.top+a.height/2-h.top-h.height/2,a.height,c.right-a.right,s.top-a.bottom].map(Math.round);
+  return at[0]<8||Math.abs(at[1])>2||at[2]<44||at[3]<12||at[4]<0?`the account menu is out of place on the Today card (gap to the title, off its row, height, to the card's edge, to the line under: ${at})`:''};
+const APPS={ISIONXXX:{url:'ISIONXXX/#today'},JOURNAL:{sample:S,also:TWO,look:MENU},MEDITATE:{sample:S},TRAINING:{sample:S},nutrition:{sample:"doAct('demo')"},'data-analytics':{sample:'sample()'},rewire:{sample:S}};
 const EXT=/cdnjs|jsdelivr|fonts\.g|youtube|ytimg|googleapis|gstatic/;
 const only=process.argv.slice(2),bad=only.filter(a=>!APPS[a]);
 if(bad.length){console.error(`unknown app: ${bad.join(', ')}`);process.exit(2)}
@@ -46,7 +53,7 @@ const MARK=()=>{const sel='.card,.ui-hero,#today>section,#today>div>section';
     // the page's Content Security Policy refusing one of its own scripts (a stale fingerprint: ARCHITECTURE.md 2v)
     p.on('console',m=>{if(/Content Security Policy|Refused to (execute|load|run|evaluate|apply)/i.test(m.text()))errs.push('CSP: '+m.text().slice(0,200))});
     // a year of every app's sample data first, so TODAY has something to draw
-    for(const [a,cfg] of Object.entries(APPS)){if(!cfg.sample)continue;await p.goto(BASE+a+'/');await settle(p,500);try{await p.evaluate(cfg.sample)}catch(e){}await p.waitForTimeout(1200)}
+    for(const [a,cfg] of Object.entries(APPS)){if(!cfg.sample)continue;await p.goto(BASE+a+'/');await settle(p,500);try{await p.evaluate(cfg.sample)}catch(e){}await p.waitForTimeout(1200);if(cfg.also)await p.evaluate(cfg.also)}
     for(const [app,cfg] of Object.entries(APPS)){if(only.length&&!only.includes(app))continue;
       let R=all.find(x=>x.app===app);if(!R){R={app,issues:[],notes:[]};all.push(R)}
       const I=(sev,area,msg)=>{if(!R.issues.some(i=>i.msg===msg))R.issues.push({sev,area,msg})};
@@ -55,6 +62,7 @@ const MARK=()=>{const sel='.card,.ui-hero,#today>section,#today>div>section';
       const o=await p.evaluate(()=>({sw:document.documentElement.scrollWidth,iw:innerWidth,txt:document.body.innerText.length}));
       if(o.sw>o.iw+1)I('high','layout',`${scheme}: page is ${o.sw}px wide on a ${o.iw}px screen`);
       if(o.txt<40){I('high','render',`${scheme}: page nearly empty`);continue}
+      const amiss=cfg.look&&await p.evaluate(cfg.look);if(amiss)I('high','layout',`${scheme}: ${amiss}`);
       const names=await p.evaluate(MARK);let drawn=0;
       for(let i=0;i<names.length;i++){const el=p.locator(`[data-wk="${i}"]`);
         try{await el.evaluate(e=>e.scrollIntoView({block:'center'}));await p.waitForTimeout(150);

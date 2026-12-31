@@ -71,7 +71,9 @@ backdrop, and a seam under the status bar), and the Chromium checks above couldn
 - **a page wider than the screen;**
 - **a card laid out but not drawn.** Each card is photographed as it is, then again with the card hidden. If the
   two pictures match, the card was never on screen;
-- **a card covered by something else** at its middle.
+- **a card covered by something else** at its middle;
+- **JOURNAL's account menu out of its place** on the Today card (ARCHITECTURE.md 2nn). The sample's year is in one
+  account, which has no menu, so the lane adds a trade in a second.
 
 Reduce Motion is on, so the backdrop is a still frame and two shots of the same thing match. WebKit on Linux is not
 iOS Safari, so a pass makes an iPhone-only bug less likely, not impossible. An app's run checks that app and TODAY;
@@ -147,6 +149,12 @@ And Sample data running to today (2mm): from TODAY's Settings on December 29, ev
 weekends, just after midnight, late at night) each app's sample has something today and this week and nothing later
 than now, JOURNAL's today empty only when its market is shut; and loaded again days later, none of the first one's
 notes stay.
+And JOURNAL's account (2nn): no menu with trades in one; with two, the Today card's tiles and list say what the account
+picked adds up to, worked out from the saved trades, and the page below agrees to the cent, also after a reload; the
+menu on the title's row at 402, 360 and 320 px with a long name; a new trade starting in the account, and one saved or
+imported under another taking the card there; TODAY's day and week shown for all accounts when the one picked didn't
+trade then; on a computer, the focus staying on the menu and a day of 60 trades leaving the tiles and the button under
+the title.
 And one filled button on each app's first screen with a year of sample data, REWIRE's habit rows with an Urge of
 their own only with two habits to break, a plain one that opens the form on its habit (2cc).
 And the premium pass (2ff): every log row with one chevron and no Edit or X, a tap on a row opening its entry (in
