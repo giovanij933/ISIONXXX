@@ -45,7 +45,7 @@ change. A copy that drifts is a bug.
 | TRAINING | `isx.training.v1` |
 | NUTRITION | `nj.meals.v1` `nj.settings.v1` (`nj.daily.v1` and `nj.mealnut.v1` local only) |
 | LEARN | `xl.progress.v1` `xl.events.v1` `xl.sessions.v1` `xl.drafts.v1` `xl.settings.v1` `xl.videos.v1` |
-| JOURNAL | `isx.journal.v1` (a trade's pictures in their own IndexedDB database, `isx.journal.pics`, local only: 2dd) |
+| JOURNAL | `isx.journal.v1` (local only: a trade's pictures, in their own IndexedDB database `isx.journal.pics`, 2dd; `isx.journal.acct`, the account picked, 2nn) |
 | REWIRE | `isx.rewire.v1` |
 | Shell | `isx.checkin.v1` (also read by the apps: `log`, the check-ins; `outs`, the check-outs, is TODAY's own; read only through `UI.checkins()`, 2q) |
 
@@ -1040,6 +1040,26 @@ changed (15 to 17 contracts, usually one to four of them below 1).
 `checkin.test.js` loads it from TODAY's Settings on that December 29 (every app's Today and Week has a figure), makes
 each app's sample on 14 dates and hours (Christmas week, the August week, holidays, weekends, just after midnight,
 late at night) and loads it twice, days apart. `sync.test.js` checks that a note of yours it replaces stays gone.
+
+**2nn. JOURNAL's account is picked on the Today card.** The page followed the account picked in the filters, but the
+Today card always added up every account, and the filters sat under its list of the day's trades: 2,700 px down on a day
+with 65. Now the card is that account's too: the four tiles, the day's list and the line under the title. The menu
+moved from the filters to the card's title row, because it says what the whole page is about, not only what's under the
+filters; the line under them names the account. With trades in one account there's no menu.
+- *It's remembered* on this device (`isx.journal.acct`, not synced). iOS closes the app in the background and a sync
+  reloads the page, and each time every account was back.
+- *What I've just added is never hidden.* A new trade starts in the account picked, with its usual market, size and
+  fees; a file without an account column is offered it. A trade saved or imported under another account takes the card
+  there, or to all accounts when an import has several. An account whose last trade is deleted gives way to all of them.
+- *Still every account:* the pre-market plan's max loss (a stop for the whole day), TODAY's Journal card and its plan's
+  weekly review, and LEARN's tables. So when TODAY opens JOURNAL on the day or on that review and the account picked
+  didn't trade then, all accounts are shown until the page next opens: the review of an older week would have opened,
+  and left the ring open.
+- *On a computer* 65 trades made the card 2,200 px tall, and the tiles and the button were spread down it, 700 px
+  apart. They stay under the title.
+The menu is one `<select>` for as long as the page is open, put back whenever the title's row is drawn anew, so a
+keyboard keeps its place on it. `checkin.test.js` adds each account up from the saved trades and compares every tile,
+then the page below it; the iPhone lane draws the menu in WebKit.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL

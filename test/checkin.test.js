@@ -831,6 +831,105 @@ async function main() {
     assert.ok(await p.evaluate(() => [...document.querySelectorAll('[data-v^="mis:"]')].some(e => e.textContent.includes('<b>bold</b>'))), 'the mistake shown as text in its card');
   });
 
+  await check("JOURNAL's account (2nn): picked on the Today card, which adds up that account's trades like the rest of the page, and remembered; a new trade starts in it; one saved or imported under another takes the card there, and TODAY's day or week never opens empty for it; one account, no menu; on a computer the menu keeps the focus and a busy day's tiles stay under the title", async p => {
+    const A = 'LIVE-6513891', B = 'MFF-50K-204417', LONG = 'TRADEIFY-SELECT-150K-1234567';
+    const start = async p => { await p.clock.install({ time: new Date('2026-12-16T14:00:00') }); await p.goto(BASE.replace(/ISIONXXX\/$/, 'JOURNAL/')); await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); boot() }) };   // a Wednesday
+    // trades in B: today (one from the evening before), on Monday, earlier in the month, in October and last year
+    const second = p => p.evaluate(B => {
+      [['2026-12-16T09:35:00', 30], ['2026-12-16T10:10:00', -12.25], ['2026-12-15T19:40:00', 8], ['2026-12-14T11:00:00', -40], ['2026-12-03T10:30:00', 55], ['2026-10-06T10:00:00', -21], ['2025-11-05T10:00:00', 90]].forEach(([d, pts], i) => { const at = new Date(d).getTime();
+        S.trades.push({ id: 'b' + i, account: B, contract: 'MNQH7', side: i % 2 ? 'Short' : 'Long', qty: 2, entry: 24000, exit: 24000 + (i % 2 ? -pts : pts), open: at - 6e4, close: at, mult: 2, fee: 1.48, comm: 0, note: '' }) });
+      save(); boot() }, B);
+    // what the card has to say, added up here from the saved trades (a trading day starts at 6 PM, a week on Monday)
+    const want = (p, acct) => p.evaluate(acct => {
+      const T = JSON.parse(localStorage.getItem('isx.journal.v1')).trades.filter(t => acct === 'all' || t.account === acct), two = n => String(n).padStart(2, '0'), now = '2026-12-16', pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+      const day = ms => { const d = new Date(ms); if (d.getHours() >= 18) d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }, net = t => (t.exit - t.entry) * (t.side === 'Short' ? -1 : 1) * t.qty * t.mult - t.fee - t.comm;
+      const tile = (label, from) => { const X = T.filter(t => day(t.close) >= from && day(t.close) <= now), D = {}; X.forEach(t => { D[day(t.close)] = (D[day(t.close)] || 0) + net(t) }); if (!X.length) return [label, '—', 'no trades yet'];
+        const v = Math.round(X.reduce((a, t) => a + net(t), 0) * 100) / 100, won = X.filter(t => net(t) > 0).length, green = Object.values(D).filter(v => v > 0).length;
+        return [label, (v > 0 ? '+' : v < 0 ? '-' : '') + '$' + Math.abs(Math.round(v)).toLocaleString('en-US'), label === 'Today' ? `${pl(X.length, 'trade')} · ${won} won` : `${pl(Object.keys(D).length, 'day')} · ${green} green`] };
+      return { menu: acct, tiles: [tile('Today', now), tile('Week', '2026-12-14'), tile('Month', '2026-12-01'), tile('Year', '2026-01-01')], log: T.filter(t => day(t.close) === now).length } }, acct);
+    const look = p => p.evaluate(() => ({ menu: document.querySelector('#top .ui-hero-top>.acc')?.value ?? null, log: document.querySelectorAll('#top .ui-hero-log li').length,
+      tiles: [...document.querySelectorAll('#top .ui-stat')].map(b => ['.ui-stat-l', 'b', 'small'].map(q => b.querySelector(q).textContent)) }));
+    // (a drawing asked for as a sheet closes comes a frame later, and a busy machine takes its time)
+    const says = async (p, acct, why) => { const w = await want(p, acct), same = g => JSON.stringify([g.menu, g.tiles, g.log]) === JSON.stringify([w.menu, w.tiles, w.log]); let got = await look(p);
+      for (const end = Date.now() + 5000; !same(got) && Date.now() < end; got = await look(p)) await p.waitForTimeout(50);
+      assert.deepEqual(got, w, why || acct) };
+    const pick = (p, acct) => p.selectOption('#top .acc', acct);
+
+    // the sample's year is in one account: nothing to pick, on the card or among the filters
+    await start(p);
+    assert.equal(await p.locator('.acc').count(), 0, 'one account, no menu'); assert.deepEqual(await p.evaluate(() => [...document.querySelectorAll('.bar select')].map(s => s.dataset.f)), ['stat', 'range']);
+    await second(p); assert.deepEqual(await p.locator('.acc option').allTextContents(), ['All accounts', A, B]); assert.equal(await p.locator('.bar .acc').count(), 0);
+    await says(p, 'all'); assert.doesNotMatch(await p.textContent('#scope'), /LIVE|MFF/);
+    for (const acct of [A, B]) {
+      await pick(p, acct); await says(p, acct);
+      assert.ok((await p.textContent('#scope')).startsWith(acct + ' · '), 'the line under the filters names it');
+      // the page below agrees: each tile shows its period there, with the tile's own amount to the cent
+      for (const k of ['today', 'week', 'month', 'year']) {
+        const got = await p.evaluate(k => { document.querySelector(`#top [data-v=${k}]`).click(); UI.paint.flush(); const t = document.querySelector(`#top [data-v=${k}]`).getAttribute('aria-label').match(/[+-]?\$[\d,]+\.\d\d/)[0].replace('+', '');
+          return [t, [...document.querySelectorAll('#app .card')].find(c => c.querySelector('.h')?.textContent === 'Equity curve').querySelector('.big').textContent] }, k);
+        assert.equal(got[1], got[0], `${acct}, ${k}`);
+      }
+      await p.click('#top [data-v=year]');
+    }
+    const T = await Promise.all([A, B, 'all'].map(a => want(p, a))); for (let i = 0; i < 4; i++) assert.equal(new Set(T.map(t => t.tiles[i][1])).size, 3, 'the accounts differ in every tile, or this proves nothing');
+
+    // remembered: iOS closes the app, and a sync reloads the page
+    await p.reload(); await p.waitForFunction(() => typeof sample === 'function'); await says(p, B, 'after a reload');
+
+    // TODAY adds up every account. Sent from there to its day or its week's review, an account that didn't trade in it
+    // gives way to all of them (it's picked again when the page next opens); one that did stays
+    await p.evaluate(() => { S.trades.push({ ...S.trades.find(t => t.id === 'b5'), id: 'old', account: 'OLD-1' }); save(); render() });
+    for (const act of ['today', 'week']) for (const [acct, then] of [[B, B], ['OLD-1', 'all']]) {
+      await pick(p, acct); await p.evaluate(act => { U.range = 'all'; render(); postMessage({ isx: 'do', act }, location.origin) }, act);
+      await p.waitForFunction(act => act === 'week' ? document.querySelector('dialog.rvd[open]') : U.range === '2026-12-16', act); await says(p, then, `${act} from TODAY with ${acct} picked`);
+      if (act === 'week') { assert.match(await p.textContent('dialog.rvd[open] .rvh h3'), /^Weekly review · Dec 14 – 1\d, 2026/); await shut(p, 'dialog.rvd [data-a=wkdone]') } else assert.match(await p.textContent('#scope'), /Dec 16, 2026$/);
+    }
+    assert.equal(await p.evaluate(() => localStorage.getItem('isx.journal.acct')), 'OLD-1'); await p.evaluate(() => ACT.del('old')); await pick(p, B);
+
+    // on the title's row, 44 px to the finger, clear of the title and inside the card, the longest name cut short
+    await p.evaluate(([B, L]) => { S.trades.push({ ...S.trades.find(t => t.account === B), id: 'long', account: L }); save(); pickA(L); render() }, [B, LONG]);
+    for (const w of [402, 360, 320]) {
+      await p.setViewportSize({ width: w, height: 780 }); await p.waitForTimeout(150);
+      const m = await p.evaluate(() => { const b = q => document.querySelector('#top ' + q).getBoundingClientRect(), a = b('.acc'), h = b('h2'), s = b('.ui-sub'), c = b('.ui-hero');
+        const r = document.createRange(); r.selectNodeContents(document.querySelector('#top h2')); const o = { h: a.height, row: Math.abs(a.top + a.height / 2 - h.top - h.height / 2), gap: a.left - r.getBoundingClientRect().right, right: c.right - a.right, under: s.top - a.bottom, over: document.documentElement.scrollWidth - innerWidth };
+          for (const k in o) o[k] = Math.round(o[k]); return o });
+      assert.ok(m.h >= 44 && m.row <= 2 && m.gap >= 8 && m.right >= 16 && m.right <= 24 && m.under >= 0 && m.over <= 0, `${w} px: ${JSON.stringify(m)}`);
+    }
+    await p.setViewportSize({ width: 402, height: 874 });
+    await p.evaluate(() => ACT.del('long')); await says(p, 'all', 'its last trade deleted: all accounts');
+
+    // + Trade starts in the account picked, in a market of its own, whichever account traded last
+    const form = async () => { await p.click('#top [data-a=add]'); await p.waitForSelector('#tf [name=entry]'); return p.evaluate(() => [tf.account.value, /^M/.test(tf.contract.value)]) };
+    for (const [acct, micro] of [[A, false], [B, true]]) { await pick(p, acct); assert.deepEqual(await form(), [acct, micro], 'a new trade in ' + acct); await shut(p, '#tf [data-a=x]') }
+    // saved in it, the card counts it; saved under another account, the card goes there
+    for (const acct of [B, 'SIM-9']) {
+      await form(); await p.fill('#tf [name=account]', acct); await p.fill('#tf [name=entry]', '24000'); await p.fill('#tf [name=exit]', '24010'); await shut(p, '#tf button.pri');
+      await says(p, acct, 'a trade saved under ' + acct);
+    }
+    // an import: a file without an account column is offered the account picked; new trades in another take the card
+    // there, in several, to all accounts
+    const imp = async (csv, n) => { await p.setInputFiles('#file', { name: 't.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) }); if (!/account/.test(csv)) { await p.waitForSelector('dialog.ui-cf[open] input'); assert.equal(await p.inputValue('dialog.ui-cf input'), await p.evaluate(() => U.acct)); await tap(p, 'dialog.ui-cf [data-cf=yes]') }
+      await p.waitForFunction(n => S.trades.filter(t => t.contract === 'ESZ6' && t.qty === 7).length === n, n) };
+    const row = (h, acct) => `2026-12-16 ${h}:30:00,${acct ? acct + ',' : ''}ESZ6,Long,7,6700,6705\n`;
+    await pick(p, B); await imp('closed,contract,side,qty,entry,exit\n' + row(11), 1); await says(p, B, 'imported into the account picked');
+    await imp('closed,account,contract,side,qty,entry,exit\n' + row(12, 'SIM-1'), 2); await says(p, 'SIM-1', 'imported into another');
+    await imp('closed,account,contract,side,qty,entry,exit\n' + row(12, A) + row(13, 'SIM-1'), 4); await says(p, 'all', 'imported into two');
+
+    // on a computer: picked from the list, or with an arrow key, the focus stays on the menu; and 60 trades in a day
+    // leave the tiles and the button under the title (the list beside them pushed them 700 px down)
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), q = await ctx.newPage(); q.on('pageerror', e => errs.push(`JOURNAL's account, computer: ${e.message}`));
+    try {
+      await start(q); await second(q); const on = () => q.evaluate(() => document.activeElement === document.querySelector('#top .acc'));
+      // one with nothing this year: the line under the title changes too, so the title's row, menu and all, is drawn anew
+      await q.evaluate(() => { S.trades.push({ ...S.trades.find(t => t.id === 'b6'), id: 'demo', account: 'DEMO-1' }); save(); render() });
+      await q.click('#top .acc'); await q.click(`.ui-sel-pop .ui-sel-opt:text-is("${B}")`); await says(q, B, 'picked from the list'); assert.ok(await on(), 'the focus is on the menu after a pick');
+      for (const acct of [A, 'DEMO-1', A]) { await q.keyboard.press(acct === 'DEMO-1' || await q.inputValue('#top .acc') === B ? 'ArrowUp' : 'ArrowDown'); await says(q, acct, 'picked with an arrow key'); assert.ok(await on(), `and after an arrow key (${acct})`) }
+      await q.evaluate(B => { const t = S.trades.find(t => t.id === 'b0'); for (let i = 0; i < 60; i++) S.trades.push({ ...t, id: 'c' + i, close: t.close + i * 6e4 }); save(); pickA(B); render() }, B); await says(q, B);
+      const y = await q.evaluate(() => { const b = q => document.querySelector('#top ' + q).getBoundingClientRect(); return [b('.ui-stats').top - b('.ui-sub').bottom, b('.ui-actions').top - b('.ui-stats').bottom, b('.ui-hero-side').height] });
+      assert.ok(y[0] < 40 && y[1] < 40 && y[2] > 1000, `a busy day: ${y}`);
+    } finally { await ctx.close() }
+  });
+
   await check("TODAY's header: ⋮ and the sync cloud side by side however TODAY opens (first, after another tab, with a database slow to open), and ⋮ opens Settings", async p => {
     // sync.js looks for TODAY's header once, as the page loads. After another tab, or while the app's script waits for a
     // key kept in the database alone, it isn't drawn yet: the cloud stayed in the window's corner, over ⋮, and took its taps
