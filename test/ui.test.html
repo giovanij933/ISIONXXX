@@ -41,6 +41,10 @@ t('week: no days renders nothing',()=>UI.week({days:[]})==='');
 
 // card
 t('card: no nested interactive controls',()=>{html(UI.card({id:'m',title:'MIND',actions:[{label:'Go',act:'go'}]}));return ![...stage.querySelectorAll('button')].some(b=>b.parentElement.closest('button'))});
+t('weekReview: a running week counts the days so far, from the first entry on, and today is no miss yet',()=>{const W=UI.weekReview,t0=W.day(new Date()),ws=W.mon(t0),i=[0,1,2,3,4,5,6].find(n=>W.add(ws,n)===t0),p=W.add(ws,-7);
+  return W.left(ws)===6-i&&W.left(p)===0&&W.counted(ws).length===i+1&&W.counted(ws,t0).length===1&&W.missed(ws,t0,()=>false).length===0&&W.missed(ws,'',()=>false).length===i&&W.missed(p,W.add(ws,-5),d=>d===W.add(ws,-4)).length===4});
+t("market: futures are shut at weekends, on New Year's Day, Good Friday and Christmas, a Sunday's kept on the Monday; the other US holidays are short sessions",()=>{const m=d=>{const x=UI.market(d);return (x.shut?'shut':x.short?'short':'open')+(x.name?' '+x.name:'')};
+  return [['2027-01-01',"shut New Year's Day"],['2027-01-02','shut'],['2027-01-04','open'],['2027-01-18','short Martin Luther King Jr. Day'],['2027-03-26','shut Good Friday'],['2027-07-05','short Independence Day'],['2027-11-25','short Thanksgiving'],['2027-12-24','shut Christmas'],['2022-12-26','shut Christmas'],['2023-01-02',"shut New Year's Day"],['2021-12-31','open']].every(([d,w])=>m(d)===w)});
 t('weekReview: opens the week asked for, steps back, a day row calls onDay and closes; sections only when they have something',()=>{let got=null;
   UI.weekReview({weeks:['2026-11-02','2026-11-10'],ws:'2026-11-09',build:ws=>({week:`W ${ws}`,days:[{k:ws,n:'x',v:'1',bar:.5,cls:'pos'}],good:['g'],questions:['q']}),onDay:k=>got=k});
   const d=document.querySelector('dialog.ui-wr[open]'),t=()=>d.querySelector('.ui-wr-t').textContent;
@@ -48,8 +52,10 @@ t('weekReview: opens the week asked for, steps back, a day row calls onDay and c
   d.querySelector('[data-wr-go]').click();const ok2=/Nov 2 – 8/.test(t());
   d.querySelector('[data-wr-day]').click();return ok1&&ok2&&got==='2026-11-02'&&!d.open});
 t('upNext: nothing planned gives nothing; a saved plan shows escaped, its picture kept to plain shapes',()=>{localStorage.removeItem('isx.plan.t1');const a=UI.upNext({app:'t1'});
-  localStorage.setItem('isx.plan.t1',JSON.stringify({v:1,app:'t1',sig:'',src:[],at:0,items:[{title:'<b>x</b>',sub:'s',act:'go',art:'<svg viewBox="0 0 2 2"><circle r="1" class="pa-p" onload="bad()"/><script>bad()<\/script></svg>'}]}));const s=html(UI.upNext({app:'t1'}));localStorage.removeItem('isx.plan.t1');
-  const pic=s.querySelector('.ui-nx-art');return a===''&&s.querySelector('.ui-nx-x b').textContent==='<b>x</b>'&&pic.querySelector('circle.pa-p')&&!pic.querySelector('script,[onload]')&&s.querySelector('[data-ui-nx]').dataset.uiNx==='go'});
+  // saved by the app's builder, then read back with another app's registered; the same plan saved yesterday is yesterday's
+  UI.planner('t1',[],()=>[{title:'<b>x</b>',sub:'s',act:'go',art:'<svg viewBox="0 0 2 2"><circle r="1" class="pa-p" onload="bad()"/><script>bad()<\/script></svg>'}]);UI.planner('t0',[],()=>[]);
+  const s=html(UI.upNext({app:'t1'})),pic=s.querySelector('.ui-nx-art'),p=JSON.parse(localStorage.getItem('isx.plan.t1'));localStorage.setItem('isx.plan.t1',JSON.stringify({...p,sig:'|2000-01-01'}));const old=UI.upNext({app:'t1'});['t0','t1'].forEach(k=>localStorage.removeItem('isx.plan.'+k));
+  return a===''&&old===''&&s.querySelector('.ui-nx-x b').textContent==='<b>x</b>'&&pic.querySelector('circle.pa-p')&&!pic.querySelector('script,[onload]')&&s.querySelector('[data-ui-nx]').dataset.uiNx==='go'});
 t('upNext: the row for this hour, here over TODAY\'s act (or no button), Return while running, no button once done, TODAY\'s words with a +',()=>{
   const h=new Date().getHours(),mk=items=>{UI.planner('t2',[],()=>items);return html(UI.upNext({app:'t2',id:'plan'}))},b=s=>s.querySelector('[data-ui-nx]');
   let s=mk([{title:'Later',act:'a',h0:(h+2)%24,h1:(h+3)%24},{title:'Now',act:'b',h0:h,h1:(h+1)%24}]);const r1=s.querySelector('.ui-nx-x b').textContent==='Now'&&b(s).dataset.uiNx==='b'&&s.querySelector('#plan');

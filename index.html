@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-W4pvxjzmRDGYg7i5KBgtkXkYv3MfcjkQIzEfPnNGYIc='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-IJntkWKMNf4mEy2HtPBR62CyBaa8j3cWngHam5io2pQ='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -187,15 +187,15 @@ dialog.ui-cf.dd{width:min(720px,calc(100vw - 48px))}dialog.ui-cf.dd.slh{width:mi
 .slpc-b span{font-size:11px;color:var(--text-muted)}.slpc-b.now span{color:var(--text-primary);font-weight:600}
 .slpc-ft{margin:10px 0 0;font-size:12px;color:var(--text-secondary)}
 .slpc-wkb{display:block;width:100%;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:12px;-webkit-tap-highlight-color:transparent}
-.slpc-wkb .slpc-ft{display:block}.slpc-more{float:right;margin-left:10px;color:var(--accent-text);font-weight:500}
+.slpc-wkb .slpc-ft{display:block}.slpc-few .slpc-ft{margin-top:6px}.slpc-more{float:right;margin-left:10px;color:var(--accent-text);font-weight:500}
 .slpc-wkb:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 .slh-seg{margin:2px 0 14px}.slh-body{min-height:min(58vh,480px)}
 .slh-ch{margin:4px 0 12px}.slh-bars{position:relative;display:grid;gap:4px;align-items:end;height:116px;padding-right:26px}.slh-30 .slh-bars{gap:2px}
 .slh-b{display:flex;align-items:flex-end;justify-content:center;height:100%;min-width:0}
 .slh-b i{display:block;width:100%;max-width:26px;border-radius:5px;background:color-mix(in srgb,var(--text-muted) 38%,transparent)}.slh-30 .slh-b i{border-radius:3px}
 .slh-b.ok i{background:linear-gradient(180deg,var(--info),var(--accent))}
-.slh-7{position:absolute;left:0;right:0;bottom:70%;border-top:1px dashed color-mix(in srgb,var(--text-muted) 60%,transparent);pointer-events:none}
-.slh-7 span{position:absolute;right:0;top:-7px;line-height:14px;font-size:10px;font-style:normal;color:var(--text-muted)}
+.slh-7{position:absolute;left:0;right:24px;bottom:70%;border-top:1px dashed color-mix(in srgb,var(--text-muted) 60%,transparent);pointer-events:none}
+.slh-7 span{position:absolute;right:-24px;top:-7px;line-height:14px;font-size:10px;font-style:normal;color:var(--text-muted)}
 .slh-lab{display:grid;gap:4px;margin-top:5px;padding-right:26px;font-size:11px;color:var(--text-muted);text-align:center}.slh-30 .slh-lab{gap:2px}
 .slh-g{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:0 0 14px}
 .slh-t{padding:10px 12px;border-radius:14px;background:color-mix(in srgb,var(--text-muted) 10%,transparent);min-width:0}
@@ -465,7 +465,7 @@ const preload=id=>{const t=TABS.find(x=>x.id===id);if(t&&!t.pane&&!document.getE
 function show(id,path){
   const t=pick(id);
   let f;
-  if(t.pane){f=$('#today');drawToday()}
+  if(t.pane)f=$('#today');
   else{
     const had=document.getElementById('f-'+t.id);f=frame(t,path);
     if(had&&path)f.src=path;
@@ -473,6 +473,9 @@ function show(id,path){
   }
   document.querySelectorAll('#apps>.pane').forEach(x=>x.classList.toggle('on',x===f));
   document.body.classList.toggle('app-on',!t.pane);   // an open app shows its own sync dot, so the shell's steps aside
+  // drawn once it's the page on screen: only then does the morning's check-in open by itself (slpAuto). Drawn before, a
+  // morning that began in another tab got it up to a minute later, over whatever you were doing
+  if(t.pane)drawToday();
   document.querySelectorAll('#apps>.ld').forEach(x=>x.hidden=x.id!=='ld-'+t.id);
   if(!modalOpen(f))setBar(false);   // switching tabs always brings the bar back
   document.querySelectorAll('#tabs button').forEach(b=>{const on=b.dataset.t===t.id;b.classList.toggle('on',on);b.setAttribute('aria-current',on?'page':'false')});
@@ -567,23 +570,21 @@ function tExtract(t){
     meter:{v:min,max:goal,lb:'Study minutes today',val:`${Math.round(min)} / ${goal}`},
     dots:week7().map(d=>set.has(ymd(d))?'on':'')};
 }
-function tJournal(){
-  const s=read('isx.journal.v1'),T=arr(s?.trades);if(!T.length)return null;
-  // same rules as JOURNAL: the trading day rolls over at the evening open, P&L is net of fees
-  const roll=s.roll??18,tday=ms=>{const d=new Date(ms);if(roll&&d.getHours()>=roll)d.setDate(d.getDate()+1);return ymd(d)};
-  const net=x=>(x.exit-x.entry)*(x.side==='Short'?-1:1)*x.qty*x.mult-(+x.fee||0)-(+x.comm||0);
-  const now=tday(Date.now()),D={};T.forEach(x=>{D[tday(x.close)]=(D[tday(x.close)]||0)+net(x)});
-  const N=T.filter(x=>tday(x.close)===now),pnl=N.reduce((a,x)=>a+net(x),0),w=N.filter(x=>net(x)>0).length;
-  // trading weeks run Monday to Friday; the weekend still shows the week that just ended (same as JOURNAL)
-  const nd=new Date(now+'T12:00:00');nd.setDate(nd.getDate()-(nd.getDay()+6)%7);const ws=ymd(nd);
-  const wk=Object.entries(D).filter(([d])=>d>=ws&&d<=now).reduce((a,[,v])=>a+v,0);
-  // the daily goal is journaling, not trading: on a weekday it's done once the day's notes are written (half way once
-  // trades are logged). At the weekend it's the week's review (JOURNAL's weekend plan; reviews are kept by the week's
-  // Monday, and Saturday and Sunday share it). P&L never decides it, so a red day that's reviewed still counts
-  const we=new Date(now+'T12:00:00').getDay()%6===0,noted=!!(s.notes||{})[now]?.trim(),rv=!!(s.reviews||{})[ws];
-  return {id:'journal',label:'Journal',done:we?rv:noted,meter:we?{v:rv?1:0,max:1,lb:"This week's review",val:rv?'Week reviewed':'Not reviewed yet'}:{v:noted?2:N.length?1:0,max:2,lb:"Today's journal",val:noted?'Notes written':N.length?'Trades logged · notes to write':'Not started'},big:N.length?money(pnl):'No trades',bigCls:N.length?(pnl>0?'pos':pnl<0?'neg':''):'',
-    sub:[N.length?`${plural(N.length,'trade')} · ${w} won`:'',`week <b class="${wk>0?'pos':wk<0?'neg':''}">${money(wk)}</b>`],
-    dots:week7().map(d=>{const v=D[ymd(d)];return v==null?'':v>0?'pos':v<0?'neg':'on'})};
+/* JOURNAL's ring is the day's notes: half way once the day has trades, closed once its notes are written. P&L never
+   decides it, so a red day that's written up still counts. It goes by TODAY's own date, not the trading day, which turns
+   over at the evening open: a ring closed at 4 PM used to open again at 6, for tomorrow's notes. While the market is shut
+   (UI.market, ARCHITECTURE.md 2pp) it's the week's review (JOURNAL keeps it by the week's Monday, so Saturday and Sunday
+   share it); with a session still to come that week, or no trades to look back on, that day has no ring */
+function tJournal(t){
+  const s=read('isx.journal.v1'),T=arr(s?.trades),has=v=>!!String(v??'').trim(),N=s?.notes||{};
+  if(!T.length&&!Object.values(N).some(has))return null;
+  const plus=(k,n)=>{const d=pd(k);d.setDate(d.getDate()+n);return ymd(d)};
+  if(UI.market(t).shut){
+    const ws=plus(t,-(pd(t).getDay()+6)%7),rv=!!(s.reviews||{})[ws];let n=plus(t,1);while(UI.market(n).shut)n=plus(n,1);
+    return {id:'journal',label:'Journal',done:rv?true:!T.length||n<=plus(ws,6)?null:false,meter:{v:rv?1:0,max:1}};
+  }
+  const roll=s.roll??18,tday=ms=>{const d=new Date(ms);if(roll&&d.getHours()>=roll)d.setDate(d.getDate()+1);return ymd(d)},noted=has(N[t]);
+  return {id:'journal',label:'Journal',done:noted,meter:{v:noted?2:T.some(x=>tday(x.close)===t)?1:0,max:2}};
 }
 // REWIRE's good habits that tick themselves off from another app's log
 const LK={meditate:['isx.mind.v1',e=>e.kind==='M'],breathwork:['isx.mind.v1',e=>e.kind==='B'],mjournal:['isx.mind.v1',e=>e.kind==='J'],mind:['isx.mind.v1'],
@@ -609,7 +610,8 @@ function tRewire(t){
   // not slipping isn't enough on its own: the win is doing today's good habits (or, with none set up, resisting an urge)
   const won=!slipT&&(gt?gd>=gt:urges>0),lf=G.filter((g,i)=>good[i]<(g.target||1)).length;
   // left: what the ring still needs, for a plan row that's done while the ring isn't (the danger hour beaten, habits left)
-  return {id:'rewire',label:'Rewire',done:won,slip:slipT,left:!won&&!slipT&&lf?`${plural(lf,'habit')} left`:'',ring:G.length?undefined:0,   // without good habits the bar is clean days toward the goal, not todaybig:top?`${span(top.ms)} clean`:`${gd} / ${gt}`,bigCls:slipT?'neg':'',
+  return {id:'rewire',label:'Rewire',done:won,slip:slipT,left:!won&&!slipT&&lf?`${plural(lf,'habit')} left`:'',ring:G.length?undefined:0,   // without good habits the bar is clean days toward the goal, not today
+    big:top?`${span(top.ms)} clean`:`${gd} / ${gt}`,bigCls:slipT?'neg':'',
     sub:[top&&B.length>1?`shortest of ${B.length} habits`:top?esc(top.b.name):'',slipT?'<b class="neg">slipped today</b>':'',urges?`${plural(urges,'urge')} resisted`:''],
     rows:clean.length>1?clean.map(c=>[esc(c.b.name),span(c.ms)]):null,
     meter:G.length?{v:gd,max:gt,lb:'Good habits today',val:`${gd} / ${gt}`}:top?{v:top.ms/864e5,max:top.b.goal||30,lb:`Goal ${top.b.goal||30} days`,val:`${Math.floor(top.ms/864e5)} / ${top.b.goal||30}`}:null,
@@ -644,6 +646,8 @@ const CIK='isx.checkin.v1',QW=['','Poor','Restless','OK','Good','Great'],EW=['',
 // read through UI.checkins (ui.js): every record rebuilt with its own types, so nothing stored reaches the page as it is
 const ciLog=()=>UI.checkins().log,ciOuts=()=>UI.checkins().outs;
 const wUnit=()=>read('isx.training.v1')?.wu||(/-US$/.test(navigator.language||'')?'lb':'kg');
+// a weight saved in the other unit (TRAINING's lb / kg switched since): shown in the one in use
+const wIn=(w,u)=>{const to=wUnit();return w==null||!u||u===to?w:r1(to==='kg'?w/2.2046226:w*2.2046226)};
 const r1=v=>Math.round(v*10)/10,avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 const SLP_GOAL=8;   // the ring's whole circle, in hours
 const ciNight=ms=>ymd(new Date(ms-4*36e5)),ciEve=h=>h>=19||h<4;
@@ -652,6 +656,8 @@ const ciClock=ms=>new Date(ms).toLocaleTimeString('en-US',{hour:'numeric',minute
 const ciHHMM=ms=>{const d=new Date(ms);return pad(d.getHours())+':'+pad(d.getMinutes())};
 // hours slept as "7 h 28 m", from the times themselves to the minute (the stored hours are rounded to a tenth for every
 // app that reads them); an old check-in without times stays "7.5 h"
+// (slH: a check-in's hours for an average or a longest night, from its times too, so the tiles agree with the rows)
+const slH=e=>e.bed&&e.wake?(e.wake-e.bed)/36e5:e.sleep;
 const ciHM=h=>{const m=Math.round(h*60);return `${Math.floor(m/60)} h${m%60?' '+(m%60)+' m':''}`},ciSl=e=>e.bed&&e.wake?ciHM((e.wake-e.bed)/36e5):`${e.sleep} h`;
 const ciSpan=(b,w)=>{const h=(w-b)/36e5;return h>0&&h<=16?h:null};
 // your usual bedtime as minutes after noon (11:30 PM = 690), from the last check-ins that have one; 11 PM before there are any
@@ -669,7 +675,7 @@ const ciToday=()=>ciNight(Date.now());
 let CI=null;   // the check-in being filled in (null when not editing)
 function ciDraft(t){
   const L=ciLog(),saved=L.find(e=>e.day===t),b=saved||L.filter(e=>e.day<t).sort((a,c)=>a.day<c.day?1:-1)[0]||{};
-  const d={day:t,sleep:b.sleep??7.5,q:b.q??3,energy:b.energy??3,w:b.w??null};
+  const d={day:t,sleep:b.sleep??7.5,q:b.q??3,energy:b.energy??3,w:wIn(b.w,b.u)??null};
   const o=!saved&&ciOuts().find(x=>x.night===ciPrev(t));
   // the times: a saved check-in's own (or, for one saved before there were times, its hours back from when it was
   // saved); a new one counts from last night's check-out to now, or from your usual bedtime, as a guess
@@ -757,7 +763,7 @@ function slpDraw(first){
 }
 function slpNight(){
   const o=ciOuts().find(x=>x.night===ciNight(Date.now())),at=o?.at||Date.now(),[clock,ap]=ciClock(at).split(' ');
-  const t=ciToday(),C=[tMind(t),tTrain(t),tFuel(t),tExtract(t),tJournal(),tRewire(t)].filter(c=>c&&c.done!=null),won=C.filter(c=>c.done).length;
+  const t=ciToday(),C=[tMind(t),tTrain(t),tFuel(t),tExtract(t),tJournal(t),tRewire(t)].filter(c=>c&&c.done!=null),won=C.filter(c=>c.done).length;
   return `<div class="slp-in"><div class="slp-sky" aria-hidden="true"></div>
     <div class="slp-moon">${SLP_MOON}</div>
     <p class="slp-clock" aria-label="Bedtime ${ciClock(at)}"><b>${clock}</b><span>${ap}</span></p>
@@ -773,7 +779,8 @@ function slpWake(){
   const date=pd(t).toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'}),hr=new Date().getHours();
   const tm=(k,lab,ms,ic)=>`<label class="slp-t slp-t-${k}"><span class="slp-i">${ic}</span><span class="slp-tv"><small>${lab}</small><b>${ms?ciClock(ms):'—'}</b></span>
     <input type="time" data-ci-t="${k}" value="${ms?ciHHMM(ms):''}" aria-label="${k==='bed'?'Went to bed at':'Woke up at'}"></label>`;
-  const hint=d.est&&d.estW?'No check-out last night and a late check-in, so these are your usual times. Tap one to change.'
+  // your usual times come from the check-ins you have: with none yet, 11 PM and 7 AM are guesses, and say so
+  const hint=!ciLog().some(e=>e.bed&&e.day!==t)&&(d.est||d.estW)?`No check-out last night, so ${d.est&&d.estW?'both times are guesses':d.est?'the bedtime is a guess':'the wake time is a guess'}. Tap ${d.est&&d.estW?'one':'it'} to change.`:d.est&&d.estW?'No check-out last night and a late check-in, so these are your usual times. Tap one to change.'
     :d.est?'No check-out last night, so this is your usual bedtime. Tap it to change.':d.estW?'A late check-in, so this is your usual wake time. Tap it to change.':'';
   return `<div class="slp-in"><div class="slp-sky" aria-hidden="true"></div>
     <header class="slp-hd"><p class="slp-k">${esc(date)}</p><h2 tabindex="-1">${ed?'Last night':hr>=4&&hr<12?'Good morning':hr>=4&&hr<18?'Good afternoon':'Good evening'}</h2></header>
@@ -816,13 +823,15 @@ function ciAct(k){
 // three check-outs, the usual bedtime and how far it wanders
 function slpWeek(t){
   const L=ciLog(),days=[...Array(7)].map((_,i)=>{const d=pd(t);d.setDate(d.getDate()-6+i);return ymd(d)});
-  const E=days.map(k=>L.find(e=>e.day===k&&e.sleep>0)),got=E.filter(Boolean);if(got.length<2)return '';
-  const a=avg(got.map(e=>e.sleep)),B=got.filter(e=>e.bed).map(e=>{const d=new Date(e.bed);return ((d.getHours()+12)%24)*60+d.getMinutes()});
-  let bed='';if(B.length>=3){const m=avg(B),dev=Math.round(avg(B.map(x=>Math.abs(x-m)))/5)*5;bed=` · bed ~${ciClock(new Date(2000,0,1,12,Math.round(m)).getTime())}${dev?` ±${dev} m`:''}`}
+  const E=days.map(k=>L.find(e=>e.day===k&&e.sleep>0)),got=E.filter(Boolean);
+  // too few nights this week for the strip: the way into the history stays
+  if(got.length<2){const n=L.filter(e=>e.sleep>0).length;return n?`<button type="button" class="slpc-wkb slpc-few" data-ci="hist" aria-label="${plural(n,'night')} logged. Open sleep history"><span class="slpc-ft" aria-hidden="true">${plural(n,'night')} logged<b class="slpc-more">History ›</b></span></button>`:''}
+  const a=avg(got.map(slH)),B=got.filter(e=>e.bed).map(e=>{const d=new Date(e.bed);return ((d.getHours()+12)%24)*60+d.getMinutes()});
+  let bed='';if(B.length>=3){const m=avg(B),dev=Math.round(avg(B.map(x=>Math.abs(x-m)))/5)*5;bed=' · '+nb(`bed ~${ciClock(new Date(2000,0,1,12,Math.round(m)).getTime())}${dev?` ±${dev} m`:''}`)}
   // the strip and its line open the sleep history (slpHist): Today, Week, Month, Year
   return `<button type="button" class="slpc-wkb" data-ci="hist" aria-label="Sleep, last 7 nights: ${ciHM(a)} on average, ${got.filter(e=>e.sleep>=7).length} of ${got.length} at 7 h or more. Open sleep history">
     <span class="slpc-wk" aria-hidden="true">${E.map((e,i)=>`<span class="slpc-b${e&&e.sleep>=7?' ok':''}${days[i]===t?' now':''}"><i style="height:${e?Math.max(6,Math.min(100,e.sleep/10*100)).toFixed(0):0}%"></i><span>${'SMTWTFS'[pd(days[i]).getDay()]}</span></span>`).join('')}</span>
-    <span class="slpc-ft" aria-hidden="true">${ciHM(a)} average · ${got.filter(e=>e.sleep>=7).length} of ${got.length} nights at 7 h+${bed}<b class="slpc-more">History ›</b></span></button>`;
+    <span class="slpc-ft" aria-hidden="true">${nb(ciHM(a)+' average')} · ${nb(`${got.filter(e=>e.sleep>=7).length} of ${got.length} nights at 7 h+`)}${bed}<b class="slpc-more">History ›</b></span></button>`;
 }
 /* ---------- sleep history (the Sleep card's week strip opens it) ----------
    One sheet with a Today / Week / Month / Year switch. Today is last night (or the last check-in) against your
@@ -838,12 +847,12 @@ const shClock=(m,noon)=>ciClock(new Date(2000,0,1,noon?12:0,Math.round(m)).getTi
 const shUsual=(M,noon)=>{if(M.length<2)return M.length?shClock(M[0],noon):'—';const m=avg(M),dev=Math.round(avg(M.map(x=>Math.abs(x-m)))/5)*5;return `~${shClock(m,noon)}${dev?` ±${dev} m`:''}`};
 const nb=x=>String(x).replace(/ /g,'\u00a0'),shWord=(W,v)=>v==null?'—':`${W[Math.round(v)]} (${r1(v)})`;
 function shStats(N,of){
-  const H=N.map(e=>e.sleep),W=N.filter(e=>e.w!=null).sort((a,b)=>a.day<b.day?-1:1),ok=H.filter(h=>h>=7).length;
+  const H=N.map(slH),W=N.filter(e=>e.w!=null).sort((a,b)=>a.day<b.day?-1:1).map(e=>({day:e.day,w:wIn(e.w,e.u)})),ok=N.filter(e=>e.sleep>=7).length;
   const tile=(k,v,s)=>`<div class="slh-t"><small>${k}</small><b>${v}</b>${s?`<span>${s}</span>`:''}</div>`;
   return `<div class="slh-g">${tile('Average night',H.length?nb(ciHM(avg(H))):'—',`${N.length} of ${of} ${of===1?'night':'nights'} logged`)}${tile('7 h or more',`${ok} of ${N.length}`,H.length?`shortest ${nb(ciHM(Math.min(...H)))}, longest ${nb(ciHM(Math.max(...H)))}`:'')}
     ${tile('Bedtime',shUsual(N.filter(e=>e.bed).map(e=>shMin(e.bed,1)),1))}${tile('Wake',shUsual(N.filter(e=>e.wake).map(e=>shMin(e.wake)),0))}
     ${tile('Sleep quality',shWord(QW,avg(N.map(e=>e.q).filter(Boolean))))}${tile('Energy',shWord(EW,avg(N.map(e=>e.energy).filter(Boolean))))}
-    ${W.length>=2?tile('Weight',`${W.at(-1).w} ${W.at(-1).u||wUnit()}`,`${W.at(-1).w-W[0].w>0?'+':''}${r1(W.at(-1).w-W[0].w)} since ${pd(W[0].day).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`):''}</div>`;
+    ${W.length>=2?tile('Weight',`${W.at(-1).w} ${wUnit()}`,`${W.at(-1).w-W[0].w>0?'+':''}${r1(W.at(-1).w-W[0].w)} since ${pd(W[0].day).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`):''}</div>`;
 }
 // bars on a 10 h scale with a line at 7 h: [label, hours or null, title]
 const shBars=(B,cls='')=>`<div class="slh-ch${cls}" role="img" aria-label="${esc(B.filter(b=>b[1]!=null).map(b=>`${b[2]}: ${ciHM(b[1])}`).join('; ')||'No nights in this range')}">
@@ -855,12 +864,12 @@ function shBody(r){
   const row=e=>`<li><span>${fd(e.day)}</span><span class="slh-tm">${e.bed&&e.wake?`${ciClock(e.bed)} → ${ciClock(e.wake)}`:''}</span><b class="${e.sleep>=7?'ok':''}">${ciSl(e)}</b></li>`;
   if(r==='day'){
     const e=by[t]||[...L].sort((a,b)=>a.day<b.day?1:-1)[0];if(!e)return '<p class="slh-none">No check-ins yet. Check in tomorrow morning and last night shows here.</p>';
-    const h=e.bed&&e.wake?(e.wake-e.bed)/36e5:e.sleep,M=[...Array(30)].map((_,i)=>by[day(i+1)]).filter(Boolean),m=M.length?avg(M.map(x=>x.sleep)):null,dm=m==null?null:Math.round((h-m)*60);
+    const h=slH(e),M=[...Array(30)].map((_,i)=>by[day(i+1)]).filter(Boolean),m=M.length?avg(M.map(slH)):null,dm=m==null?null:Math.round((h-m)*60);
     const rate=ciOuts().find(o=>o.night===ciPrev(e.day))?.day;
     return `<div class="slh-day">${e.day===t?'':`<p class="slh-k">Last check-in: ${fd(e.day,{weekday:'long',month:'short',day:'numeric'})}</p>`}<div class="slh-n"><span class="slh-ring">${slpRing(h,96)}</span><div><b>${esc(ciSl(e))}</b>
       <small>${[e.bed&&e.wake?`${ciClock(e.bed)} → ${ciClock(e.wake)}`:'',QW[e.q]&&lw(QW[e.q])+' sleep',EW[e.energy]&&lw(EW[e.energy])+' energy'].filter(Boolean).join(' · ')}</small>
       ${dm!=null&&M.length>=3?`<small class="slh-vs">${dm===0?'Right on':`${Math.abs(dm)>=60?ciHM(Math.abs(dm)/60):Math.abs(dm)+' m'} ${dm>0?'more':'less'} than`} your 30-night average (${ciHM(m)})</small>`:''}</div></div>
-      <ul class="dd-l slh-l">${rate?`<li><span>How the day before went</span><b>${DWD[rate]}</b></li>`:''}${e.w!=null?`<li><span>Weight</span><b>${e.w} ${e.u||wUnit()}</b></li>`:''}<li><span>Sleep quality</span><b>${QW[e.q]||'—'}</b></li><li><span>Energy</span><b>${EW[e.energy]||'—'}</b></li></ul></div>`;
+      <ul class="dd-l slh-l">${rate?`<li><span>How the day before went</span><b>${DWD[rate]}</b></li>`:''}${e.w!=null?`<li><span>Weight</span><b>${wIn(e.w,e.u)} ${wUnit()}</b></li>`:''}<li><span>Sleep quality</span><b>${QW[e.q]||'—'}</b></li><li><span>Energy</span><b>${EW[e.energy]||'—'}</b></li></ul></div>`;
   }
   if(r==='week'||r==='month'){
     const n=r==='week'?7:30,K=[...Array(n)].map((_,i)=>day(n-1-i)),N=K.map(k=>by[k]).filter(Boolean);
@@ -873,8 +882,8 @@ function shBody(r){
   const now=new Date(),Ms=[...Array(12)].map((_,i)=>new Date(now.getFullYear(),now.getMonth()-11+i,1)),key=d=>ymd(d).slice(0,7);
   const N=L.filter(e=>e.day>ymd(Ms[0])||e.day.startsWith(key(Ms[0]))),G=Ms.map(d=>N.filter(e=>e.day.startsWith(key(d))));
   const mn=(d,o)=>d.toLocaleDateString('en-US',o);
-  return `${shBars(Ms.map((d,i)=>[mn(d,{month:'narrow'}),G[i].length?avg(G[i].map(e=>e.sleep)):null,mn(d,{month:'long',year:'numeric'})]))}${shStats(N,N.length?Math.round((now-pd(N.map(e=>e.day).sort()[0]))/864e5)+1:0)}
-    <h4 class="slh-h">Each month</h4><ul class="dd-l slh-l">${Ms.map((d,i)=>[d,G[i]]).reverse().map(([d,g])=>`<li><span>${mn(d,{month:'long',year:d.getFullYear()!==now.getFullYear()?'numeric':undefined})}</span><span class="slh-tm">${g.length?plural(g.length,'night'):''}</span><b class="${g.length&&avg(g.map(e=>e.sleep))>=7?'ok':''}">${g.length?ciHM(avg(g.map(e=>e.sleep))):'—'}</b></li>`).join('')}</ul>`;
+  return `${shBars(Ms.map((d,i)=>[mn(d,{month:'narrow'}),G[i].length?avg(G[i].map(slH)):null,mn(d,{month:'long',year:'numeric'})]))}${shStats(N,N.length?Math.round((pd(t)-pd(N.map(e=>e.day).sort()[0]))/864e5)+1:0)}
+    <h4 class="slh-h">Each month</h4><ul class="dd-l slh-l">${Ms.map((d,i)=>[d,G[i]]).reverse().map(([d,g])=>`<li><span>${mn(d,{month:'long',year:d.getFullYear()!==now.getFullYear()?'numeric':undefined})}</span><span class="slh-tm">${g.length?plural(g.length,'night'):''}</span><b class="${g.length&&avg(g.map(slH))>=7?'ok':''}">${g.length?ciHM(avg(g.map(slH))):'—'}</b></li>`).join('')}</ul>`;
 }
 function slpHist(from){
   const d=document.createElement('dialog');d.className='ui-cf dd slh';d.setAttribute('aria-labelledby','slh-t');
@@ -891,12 +900,12 @@ function slpCard(){
   const now=new Date(),h=now.getHours(),t=ciToday(),L=ciLog(),ci=L.find(e=>e.day===t),eve=ciEve(h),out=eve&&ciOuts().find(o=>o.night===ciNight(+now));
   const lw=w=>w==='OK'?w:w.toLowerCase(),lastOut=!ci&&!eve&&ciOuts().find(o=>o.night===ciPrev(t));
   let top='';
-  if(out)top=`<div class="slpc-row slpc-night"><span class="slpc-ic">${SLP_MOON}</span><div><b>Sleeping since ${ciClock(out.at)}</b><small>Check in when you wake up</small></div>
+  if(out)top=`<div class="slpc-row slpc-night"><span class="slpc-ic">${SLP_MOON}</span><div><b>Sleeping since ${nb(ciClock(out.at))}</b><small>Check in when you wake up</small></div>
       <span class="slpc-btns"><button type="button" class="ui-btn ui-secondary" data-ci="still" aria-label="Still up: move tonight's bedtime to now">Still up</button><button type="button" class="ui-btn ui-ghost" data-ci="unout" aria-label="Clear tonight's check-out">Undo</button></span></div>`;
-  else if(ci){const sub=[ci.bed&&ci.wake?`${ciClock(ci.bed)} → ${ciClock(ci.wake)}`:'',QW[ci.q]&&lw(QW[ci.q])+' sleep',EW[ci.energy]&&lw(EW[ci.energy])+' energy',ci.w&&`${ci.w} ${ci.u||wUnit()}`].filter(Boolean).join(' · ');
+  else if(ci){const sub=[ci.bed&&ci.wake?`${ciClock(ci.bed)} → ${ciClock(ci.wake)}`:'',QW[ci.q]&&lw(QW[ci.q])+' sleep',EW[ci.energy]&&lw(EW[ci.energy])+' energy',ci.w&&nb(`${wIn(ci.w,ci.u)} ${wUnit()}`)].filter(Boolean).join(' · ');
     top=`<button type="button" class="slpc-row slpc-sum" data-ci="edit" aria-label="Last night: ${esc(ciSl(ci))} of sleep. ${esc(sub)}. Edit">
-      <span class="slpc-ring">${slpRing(ci.bed&&ci.wake?(ci.wake-ci.bed)/36e5:ci.sleep,58)}</span><div><b>${esc(ciSl(ci))}</b><small>${esc(sub)}</small></div><span class="slpc-chev" aria-hidden="true">›</span></button>`}
-  else if(!eve)top=`<div class="slpc-row slpc-ask"><span class="slpc-ic sun">${SLP_SUN}</span><div><b>How did you sleep?</b><small>${lastOut?`In bed since ${ciClock(lastOut.at)}`:'10 seconds, from your last answers'}</small></div>
+      <span class="slpc-ring">${slpRing(slH(ci),58)}</span><div><b>${esc(ciSl(ci))}</b><small>${esc(sub)}</small></div><span class="slpc-chev" aria-hidden="true">›</span></button>`}
+  else if(!eve)top=`<div class="slpc-row slpc-ask"><span class="slpc-ic sun">${SLP_SUN}</span><div><b>How did you sleep?</b><small>${lastOut?`In bed since ${nb(ciClock(lastOut.at))}`:L.length?'10 seconds, from your last answers':'It takes 10 seconds'}</small></div>
       <button type="button" class="ui-btn ui-primary" data-ci="wake">Check in</button></div>`;
   else top=`<div class="slpc-row slpc-ask"><span class="slpc-ic">${SLP_MOON}</span><div><b>No check-in this morning</b><small>Add it, or check out tonight</small></div>
       <button type="button" class="ui-btn ui-ghost" data-ci="wake">Add</button></div>`;
@@ -1093,7 +1102,8 @@ function tsetHTML(){
   const s=ciStore(),n=s.log.length+s.outs.length,on=window.ISXSync?.state==='ok';
   return `<form method="dialog"><h3 class="ui-cf-t" id="tsd-t">Settings</h3><div class="ui-set">${UI.appearance()}
     <div><span><b>Sync</b><small>${on?'On · TODAY and every app sync across your devices':'Keep TODAY and every app the same on all your devices'}</small></span><span class="ui-set-btns"><button type="button" data-ts="sync">Sync…</button></span></div>
-    <div><span><b>Sample data</b><small>A year of example data in every app and your sleep, to try them out. It replaces what's there${on?', on your other devices too':''}.</small></span><span class="ui-set-btns"><button type="button" data-ts="sample">Load…</button></span></div>
+    ${(x=>x.n?`<div><span><b>Sample data</b><small>${x.n.toLocaleString('en-US')} example entries in your apps and sleep. Removing them leaves what you added.</small></span><span class="ui-set-btns"><button type="button" data-ts="unsample">Remove…</button></span></div>`
+      :`<div><span><b>Sample data</b><small>A year of example data in every app and your sleep, to try them out. It replaces what's there${on?', on your other devices too':''}.</small></span><span class="ui-set-btns"><button type="button" data-ts="sample">Load…</button></span></div>`)(smpAll())}
     <div><span><b>Check-ins</b><small>${ciCount(s)} on this device. Download a copy, or restore one.</small></span><span class="ui-set-btns"><button type="button" data-ts="bak"${n?'':' disabled'}>Back up JSON</button><button type="button" data-ts="imp">Restore</button></span></div>
     <div><span><b>Delete check-ins</b><small>Every check-in and check-out${on?', on your other devices too':''}.</small></span><span class="ui-set-btns"><button type="button" class="ui-danger" data-ts="clear"${n?'':' disabled'}>Clear all</button></span></div>
   </div><input type="file" accept=".json,application/json" hidden data-ts-file>
@@ -1153,19 +1163,42 @@ function ciSample(){
   }
   return ciPut({log,outs},true);
 }
-function sampleAll(){
-  const T=TABS.filter(t=>!t.pane),ids=T.map(t=>t.id),done=new Set(),last={},asked={},reloaded=new Set();let fin=false,tk=0;
-  const end=()=>{if(fin)return;fin=true;clearInterval(tk);removeEventListener('message',on);const slept=ciSample();drawToday();
-    const miss=T.filter(t=>!done.has(t.id)).map(t=>t.label);
-    if(!slept)return UI.toast(`Sample data loaded${miss.length?`, except in ${miss.join(' and ')}`:''}, but not your sleep: ${ciErr}`);
-    UI.toast(!miss.length?'Sample data loaded in all six apps':`Sample data loaded, except in ${miss.join(' and ')}: reopen the app and try again`)};
-  const on=e=>{if(e.origin!==location.origin||e.data?.isx!=='sampled')return;const id=ids.find(i=>document.getElementById('f-'+i)?.contentWindow===e.source);
-    if(id){done.add(id);if(done.size===ids.length)end()}};
+// every app does one thing in its own frame: `what` is asked until the app answers `said` (above); end(missing) gets the
+// names of the ones that never did, and how many entries each answer counted
+function askAll(what,said,end){
+  const T=TABS.filter(t=>!t.pane),ids=T.map(t=>t.id),done=new Set(),last={},asked={},reloaded=new Set();let fin=false,tk=0,n=0;
+  const over=()=>{if(fin)return;fin=true;clearInterval(tk);removeEventListener('message',on);end(T.filter(t=>!done.has(t.id)).map(t=>t.label),n)};
+  const on=e=>{if(e.origin!==location.origin||e.data?.isx!==said)return;const id=ids.find(i=>document.getElementById('f-'+i)?.contentWindow===e.source);
+    if(id&&!done.has(id)){done.add(id);n+=+e.data.n||0;if(done.size===ids.length)over()}};
   const ask=()=>ids.forEach(id=>{if(done.has(id))return;preload(id);const f=document.getElementById('f-'+id);if(!f?.dataset.ready)return;
     const now=Date.now();
     if(asked[id]&&!reloaded.has(id)&&now-asked[id]>6000){reloaded.add(id);delete f.dataset.ready;last[id]=0;try{f.contentWindow.location.reload()}catch(e){}return}
-    if(now-(last[id]||0)>6000){last[id]=now;asked[id]??=now;f.contentWindow.postMessage({isx:'sample'},location.origin)}});
-  addEventListener('message',on);UI.toast('Loading sample data…');ask();tk=setInterval(ask,1000);setTimeout(end,40000);
+    if(now-(last[id]||0)>6000){last[id]=now;asked[id]??=now;f.contentWindow.postMessage({isx:what},location.origin)}});
+  addEventListener('message',on);ask();tk=setInterval(ask,1000);setTimeout(over,40000);
+}
+function sampleAll(){
+  UI.toast('Loading sample data…');
+  askAll('sample','sampled',miss=>{const slept=ciSample();drawToday();
+    if(!slept)return UI.toast(`Sample data loaded${miss.length?`, except in ${miss.join(' and ')}`:''}, but not your sleep: ${ciErr}`);
+    UI.toast(!miss.length?'Sample data loaded in all six apps':`Sample data loaded, except in ${miss.join(' and ')}: reopen the app and try again`)});
+}
+/* Settings › Sample data › Remove… (ARCHITECTURE.md 2oo): the sample goes from every app and from the sleep here, and what
+   you added stays. Each app takes out its own (UI.sampled in ui.js, which knows a sample's records); TODAY's are the
+   check-ins saved a whole number of minutes after waking and the check-outs on a whole minute: your own are saved at the
+   moment you tap, to the millisecond. Undo puts everything back. */
+const smpCi=e=>e?.wake>0&&(e.at-e.wake)%6e4===0,smpCo=o=>o?.at>0&&o.at%6e4===0;
+function smpAll(){
+  const A=TABS.filter(t=>!t.pane).map(t=>({t,x:UI.sampleIn(t.id)})),s=ciStore(),c=s.log.filter(smpCi).length+s.outs.filter(smpCo).length;
+  return {n:A.reduce((a,{x})=>a+x.n,0)+c,own:[...A.filter(({x})=>x.own).map(({t,x})=>`${t.label} ${x.own.toLocaleString('en-US')}`),...(k=>k?[`Sleep ${k}`]:[])(s.log.length+s.outs.length-c)],habits:A.some(({t,x})=>t.id==='rewire'&&x.n)};
+}
+function unsampleAll(){
+  UI.toast('Removing the sample data…');
+  askAll('unsample','unsampled',(miss,n)=>{
+    const was=ciStore(),L=was.log.filter(smpCi),O=was.outs.filter(smpCo),ok=!(L.length+O.length)||ciPut({...was,log:was.log.filter(e=>!smpCi(e)),outs:was.outs.filter(o=>!smpCo(o))});drawToday();
+    if(miss.length)return UI.toast(`Sample data removed, except in ${miss.join(' and ')}: reopen the app and try again`);
+    if(!ok)return UI.toast(`Sample data removed from the apps, but not your sleep: ${ciErr}`);
+    UI.undo('Sample data removed',()=>{TABS.forEach(t=>document.getElementById('f-'+t.id)?.contentWindow?.postMessage({isx:'resample'},location.origin));
+      const s2=ciStore();ciMerge(s2,{log:L,outs:O});ciPut(s2);drawToday();UI.toast('Sample data is back')},{ms:15000})});
 }
 function tsetOpen(from){
   const d=document.createElement('dialog');d.className='ui-cf tsd';d.setAttribute('aria-labelledby','tsd-t');d.innerHTML=tsetHTML();
@@ -1188,6 +1221,9 @@ function tsetOpen(from){
     else if(k==='sample'){const on=window.ISXSync?.state==='ok';
       UI.confirm({title:'Load sample data in every app?',body:`MIND, TRAINING, NUTRITION, LEARN, JOURNAL and REWIRE each get a year of example data, and TODAY a year of sleep check-ins and check-outs, in place of what's there now${on?', here and on your other devices':''}.`,ok:'Load samples',danger:true})
         .then(ok=>{if(ok){d.close();sampleAll()}})}
+    else if(k==='unsample'){const x=smpAll(),on=window.ISXSync?.state==='ok';
+      UI.confirm({title:'Remove the sample data?',body:`The ${x.n.toLocaleString('en-US')} example entries are deleted from all six apps and your sleep${on?', here and on your other devices':''}. ${x.own.length?`What you added stays: ${x.own.join(', ')}.`:'You haven\'t added anything of your own yet, so every app starts empty.'}${x.habits?' Your REWIRE habits stay, counting from today.':''}`,ok:'Remove',danger:true})
+        .then(ok=>{if(ok){d.close();unsampleAll()}})}
     else if(k==='clear'){const s=ciStore(),on=window.ISXSync?.state==='ok';
       UI.confirm({title:'Delete all check-ins?',body:`${ciCount(s)} are deleted${on?' here and on your other devices':''}. TRAINING's readiness and the insights lose your sleep and energy with them. Back up first if you might want them.`,ok:'Delete all',danger:true})
         .then(ok=>{if(!ok)return;const prev=ciStore();if(!ciPut({...prev,log:[],outs:[]}))return;d.close();drawToday();
@@ -1210,8 +1246,10 @@ function weekHTML(){
   const rows=[];let rc=0,rt=0;const best=THIS.map(()=>[0,0]);
   // a row: its dots (one per day, from the day's ring), its number, and the change on the same days last week
   // the five rings are MIND, TRAINING, NUTRITION, LEARN and REWIRE (a slip is a ring not closed; a rest day doesn't count);
-  // JOURNAL's dots are its green and red days, not a ring
-  const add=(id,label,ringOf,num,ext,chg,say)=>{const cells=D7.map((k,i)=>{if(i>wd)return '';const r=ringOf(k);
+  // JOURNAL's dots are its green and red days, not a ring. An app's dots start on the first day it has anything from
+  // (A, f: its records and their times): the first weekend counted the days before you started as rings missed
+  const since=(A,f)=>{const v=A.reduce((a,e)=>{const x=f(e);return x>0&&x<a?x:a},Infinity);return v===Infinity?day(wd):dayAt(v)},iso=x=>Date.parse(x.time);
+  const add=(id,label,from,ringOf,num,ext,chg,say)=>{const cells=D7.map((k,i)=>{if(i>wd||k<from)return '';const r=ringOf(k);
       const c=r===true?'on':r==='pos'?'pos':r==='neg'?'neg':r==='half'?'half':r===false?'off':'';
       if(id!=='journal'&&(c==='on'||c==='off'||c==='neg'||c==='half'&&id==='rewire')){rt++;best[i][1]++;if(c==='on'){rc++;best[i][0]++}}return c});
     if(!num)return;rows.push({id,label,cells,num,ext,chg,say})};
@@ -1219,22 +1257,23 @@ function weekHTML(){
   // MIND: minutes; TRAINING: workouts; NUTRITION: protein a day; LEARN: study minutes; REWIRE: urges beaten, slips; JOURNAL: net
   const mL=arr(read('isx.mind.v1')?.log),mm=K=>mL.filter(e=>inK(K)(dayAt(e.at))).reduce((a,e)=>a+(+e.mins||0),0);
   if(mL.length){const a=mm(THIS),b=mm(LAST),dd=new Set(mL.filter(e=>inK(THIS)(dayAt(e.at))).map(e=>dayAt(e.at))).size;
-    add('mind','Mind',k=>tMind(k)?.done??null,hm(a),plural(dd,'day'),ch(pct(a,b)),`${hm(a)} over ${plural(dd,'day')}`)}
+    add('mind','Mind',since(mL,e=>e.at),k=>tMind(k)?.done??null,hm(a),plural(dd,'day'),ch(pct(a,b)),`${hm(a)} over ${plural(dd,'day')}`)}
   const tL=arr(read('isx.training.v1')?.log).filter(e=>e.type!=='S'),tw=K=>new Set(tL.filter(e=>inK(K)(dayAt(e.at))).map(e=>dayAt(e.at))).size;
-  if(tL.length){const a=tw(THIS),b=tw(LAST);add('training','Train',k=>{const x=tTrain(k);return x?.done===true?true:x?.rest?'half':x?.done??null},plural(a,'workout'),'',ch(pct(a,b)),`${plural(a,'workout')}`)}
+  if(tL.length){const a=tw(THIS),b=tw(LAST);add('training','Train',since(tL,e=>e.at),k=>{const x=tTrain(k);return x?.done===true?true:x?.rest?'half':x?.done??null},plural(a,'workout'),'',ch(pct(a,b)),`${plural(a,'workout')}`)}
   const nd=read('nj.daily.v1'),days=nd?.days||{},pT=nd?.protein||0,pr=K=>{const L=K.filter(k=>days[k]);return L.length?sum(L,k=>days[k].p)/L.length:null};
-  if(arr(read('nj.meals.v1')).length){const a=pr(THIS),b=pr(LAST);add('nutrition','Nutrition',k=>tFuel(k)?.done??null,a!=null?`${fi(a)} g protein`:'Meals logged',a!=null?'a day':'',a!=null&&b?ch(pct(a,b)):null,a!=null?`${fi(a)} g protein a day${pT?`, target ${fi(pT)} g`:''}`:'meals logged')}
+  if(arr(read('nj.meals.v1')).length){const a=pr(THIS),b=pr(LAST);add('nutrition','Nutrition',since(arr(read('nj.meals.v1')),iso),k=>tFuel(k)?.done??null,a!=null?`${fi(a)} g protein`:'Meals logged',a!=null?'a day':'',a!=null&&b?ch(pct(a,b)):null,a!=null?`${fi(a)} g protein a day${pT?`, target ${fi(pT)} g`:''}`:'meals logged')}
   const xS=arr(read('xl.sessions.v1')),xm=K=>xS.filter(x=>inK(K)(dayAt(Date.parse(x.time)))).reduce((a,x)=>a+(+x.min||0),0);
   if(xS.length){const a=xm(THIS),b=xm(LAST),P=read('xl.progress.v1')||{},ls=Object.values(P).filter(p=>p&&p.done&&THIS.includes(p.date)).length;
-    add('learn','Learn',k=>tExtract(k)?.done??null,hm(a),ls?plural(ls,'lesson'):'',ch(pct(a,b)),`${hm(a)} of study${ls?`, ${plural(ls,'lesson')} done`:''}`)}
+    add('learn','Learn',since([...xS,...arr(read('xl.events.v1'))],iso),k=>tExtract(k)?.done??null,hm(a),ls?plural(ls,'lesson'):'',ch(pct(a,b)),`${hm(a)} of study${ls?`, ${plural(ls,'lesson')} done`:''}`)}
   const rw=read('isx.rewire.v1'),rL=arr(rw?.log),rb=K=>rL.filter(e=>e.t==='resist'&&inK(K)(dayAt(e.at))).length,rs=K=>rL.filter(e=>e.t==='slip'&&inK(K)(dayAt(e.at))).length;
   if(arr(rw?.bad).length||arr(rw?.good).length){const a=rb(THIS),sl=rs(THIS);
-    add('rewire','Rewire',k=>{const x=tRewire(k);return !x?null:x.slip?'neg':x.done?true:'half'},sl?plural(sl,'slip'):'No slips',`${a} beaten`,null,`${sl?plural(sl,'slip'):'no slips'}, ${plural(a,'urge')} beaten`)}
-  const js=read('isx.journal.v1'),jT=arr(js?.trades);
+    add('rewire','Rewire',since([...arr(rw?.bad).map(b=>({at:b.start})),...rL],e=>e.at),k=>{const x=tRewire(k);return !x?null:x.slip?'neg':x.done?true:'half'},sl?plural(sl,'slip'):'No slips',`${a} beaten`,null,`${sl?plural(sl,'slip'):'no slips'}, ${plural(a,'urge')} beaten`)}
+  // JOURNAL's figures are those of the account picked there (its menu, ARCHITECTURE.md 2nn), while that account has trades
+  const js=read('isx.journal.v1'),jA=arr(js?.trades),ac=localStorage.getItem('isx.journal.acct'),jM=ac?jA.filter(x=>x.account===ac):[],jT=jM.length?jM:jA;
   if(jT.length){const roll=js.roll??18,td=ms=>{const d=new Date(ms);if(roll&&d.getHours()>=roll)d.setDate(d.getDate()+1);return ymd(d)};
     const net=x=>(x.exit-x.entry)*(x.side==='Short'?-1:1)*x.qty*x.mult-(+x.fee||0)-(+x.comm||0),J={};jT.forEach(x=>{const k=td(x.close);J[k]=(J[k]||0)+net(x)});
     const a=sum(THIS,k=>J[k]),b=sum(LAST,k=>J[k]),dn=THIS.filter(k=>J[k]!=null);
-    if(dn.length)add('journal','Journal',k=>J[k]==null?null:J[k]>0?'pos':J[k]<0?'neg':'half',`<b class="${a>0?'pos':a<0?'neg':''}">${money(a)}</b>`,plural(dn.length,'day'),b?{v:a-b,t:`${a-b>=0?'↑':'↓'} ${money(Math.abs(a-b)).replace(/^\+/,'')}`}:null,`${money(a)} over ${plural(dn.length,'trading day')}`)}
+    if(dn.length)add('journal','Journal','',k=>J[k]==null?null:J[k]>0?'pos':J[k]<0?'neg':'half',`<b class="${a>0?'pos':a<0?'neg':''}">${money(a)}</b>`,plural(dn.length,'day'),b?{v:a-b,t:`${a-b>=0?'↑':'↓'} ${money(Math.abs(a-b)).replace(/^\+/,'')}`}:null,`${money(a)} over ${plural(dn.length,'trading day')}`)}
   if(!rows.length)return '';
   // the best day: the highest share of rings closed, then the most closed (Monday's 5 of 5 beats Friday's 4 of 4 with
   // a rest day), then the later day
@@ -1248,7 +1287,7 @@ function weekHTML(){
     ${rows.map(r=>`<button type="button" class="yw-r" data-go="${r.id}" data-act="week" aria-label="${r.label}: ${esc(r.say.replace(/<[^>]+>/g,''))}${r.chg?`, ${r.chg.v>0?'up':r.chg.v<0?'down':'level'} ${r.chg.t.replace(/[↑↓] /,'')} on the same days last week`:''}. Open ${r.label}'s weekly review">
       <span class="yw-l">${r.label}</span>${r.cells.map(c=>`<i class="yd ${c}" aria-hidden="true"></i>`).join('')}<span class="yw-v"><span>${r.num}</span>${r.ext||r.chg?`<small>${r.ext}${r.ext&&r.chg?' · ':''}${r.chg?`<b class="${r.chg.v>0?'pos':r.chg.v<0?'neg':''}">${r.chg.t}</b>`:''}</small>`:''}</span></button>`).join('')}</div>
     ${big&&Math.abs(big.chg.v)>=10?`<p class="yw-n">Biggest change: <b>${big.label}</b>, ${big.chg.v>0?'up':'down'} ${Math.abs(big.chg.v)}% on the same days last week.</p>`:''}
-    <div class="sub ft">A dot is a ring closed that day; a light one, a rest day or a clean day with habits left. Changes compare Monday to ${wn(wd)} with the same days last week.</div></section>`;
+    <div class="sub ft">A dot is a ring closed that day; a light one, a rest day or a clean day with habits left. Changes compare Monday to ${wn(wd)} with the same days last week.${jM.length&&jM.length<jA.length&&rows.some(r=>r.id==='journal')?` Journal is ${esc(ac)}, the account picked there.`:''}</div></section>`;
 }
 /* The storage card. Nearly every browser keeps the apps' data in its database (db.js), with room for hundreds of MB or
    more. localStorage, about 5 M characters shared by everything on this web address, only holds a quick copy of each
@@ -1355,7 +1394,7 @@ function planHTML(t,C,next){
     if(r===first&&!run&&next?.id===a.id)planNx={id:a.id,act:act||'',bl};
     const art=x?.art?planArt(x.art):'';
     return `<li class="pl-r pl-${a.id}${r.ok?' done':''}${r.wait||r.old?' old':''}">${arts?`<span class="pl-art" aria-hidden="true">${art}</span>`:''}<div class="pl-x"><span class="pl-a"><i aria-hidden="true"></i>${l}${r.ok?'<em>✓ Done</em>':''}${em?`<em>${em}</em>`:''}</span>
-      <b class="pl-t">${esc(ti)}</b>${run?`<span class="pl-s pl-clk" data-run="${esc(JSON.stringify({t0:+run.t0||0,mins:+run.mins||0,paused:!!run.paused,saved:run.saved!==false}))}"></span>`:su?`<span class="pl-s">${esc(su)}</span>`:''}</div>
+      <b class="pl-t">${esc(ti).replace(/\d+(?:-\d+)+/g,'<span class="ui-nb">$&</span>')}</b>${run?`<span class="pl-s pl-clk" data-run="${esc(JSON.stringify({t0:+run.t0||0,mins:+run.mins||0,paused:!!run.paused,saved:run.saved!==false}))}"></span>`:su?`<span class="pl-s">${esc(su)}</span>`:''}</div>
       ${UI.button({label:bl,act:act||null,variant:va,attrs:{'data-go':a.id,'aria-label':ar}})}</li>`};
   // quiet next to real sessions; on a new device they're all there is, so they're outlined
   const none=a=>`<li class="pl-r pl-${a.id} none">${arts?'<span class="pl-art" aria-hidden="true"></span>':''}<div class="pl-x"><span class="pl-a"><i aria-hidden="true"></i>${a.label}</span>
@@ -1363,8 +1402,8 @@ function planHTML(t,C,next){
       ${UI.button({label:'Start',variant:R.length?'ghost':'secondary',attrs:{'data-go':a.id,'aria-label':`Start using ${a.label}: ${EMPTY[a.id]}`}})}</li>`;
   // no count of its own: the hero has the day's ("5 to do today"), and a second number here disagreed with it whenever a
   // row has no ring (JOURNAL's at the weekend). It only says when everything's done, or what's left to set up
-  const all=!next&&R.length&&R.every(r=>r.ok);
-  return `<section class="pl" aria-labelledby="pl-h"><div class="tch"><h2 class="h" id="pl-h">Today's plan</h2>${all||!R.length?`<span class="st${all?' ok':''}">${all?'✓ All done':plural(N.length,'app')+' to set up'}</span>`:''}</div>
+  const all=!next&&R.length&&R.every(r=>r.ok),done=all&&!N.length;
+  return `<section class="pl" aria-labelledby="pl-h"><div class="tch"><h2 class="h" id="pl-h">Today's plan</h2>${all||!R.length?`<span class="st${done?' ok':''}">${done?'✓ All done':plural(N.length,'app')+' to set up'}</span>`:''}</div>
     <ol class="pl-l">${R.map(row).join('')}${N.map(none).join('')}</ol></section>`;
 }
 /* ---------- TODAY, fluid: rings that fill as you go, motion with meaning ---------- */
@@ -1377,17 +1416,20 @@ const PREV={ring:{},done:{}};let firstDraw=true;
 // Next up's button: the plan row's for that app when its row is the one to do (planHTML keeps it in planNx), so the two
 // never offer different things (Urge beside Pick a swap); otherwise the app's usual first action
 let planNx=null;
-function heroHTML(wins,next,t){
-  const won=wins.filter(c=>c.done).length,all=wins.length&&won===wins.length,h=new Date().getHours();
-  const hello=h<5?'Still up':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
+// a perfect day: every ring closed, once three apps or all of them are in use. On the first evening one meditation, with
+// five apps still to set up, said "Everything done today. Perfect day. 1/1"
+const perfect=(wins,C)=>wins.length>0&&wins.every(c=>c.done)&&(wins.length>2||C.every(Boolean));
+function heroHTML(wins,next,t,C){
+  const won=wins.filter(c=>c.done).length,all=perfect(wins,C),un=C.filter(c=>!c).length,h=new Date().getHours();
+  const hello=h<4?'Still up':h<12?'Good morning':h<18?'Good afternoon':'Good evening';
   return `<section class="hero${all?' perfect':''}" aria-labelledby="hero-h">
-    <div class="hero-top"><div><h2 id="hero-h">${hello}</h2><p class="hero-sub">${!wins.length?'Log something in any app to start your day.':all?'Everything done today. Perfect day.':won?`${won} of ${wins.length} done · ${wins.length-won} to go`:`${wins.length} to do today`}</p></div>
+    <div class="hero-top"><div><h2 id="hero-h">${hello}</h2><p class="hero-sub">${!wins.length?'Log something in any app to start your day.':all?'Everything done today. Perfect day.':won===wins.length?`${won} done today · ${plural(un,'app')} to set up`:won?`${won} of ${wins.length} done · ${wins.length-won} to go`:`${wins.length} to do today`}</p></div>
       ${wins.length?`<p class="hero-n" aria-hidden="true"><b>${won}</b>/${wins.length}</p>`:''}</div>
     ${wins.length?`<ul class="rings" aria-label="Today's progress">${wins.map(c=>{const f=ringOf(c),from=PREV.ring[c.id]??0;
       return `<li><button type="button" class="ring${c.done?' done':''}${c.rest?' rest':''}" data-go="${c.id}" data-act="today" aria-label="${c.label}: ${c.done?'done':c.rest?'rest day':Math.round(f*100)+'%'}, open today in ${c.label}">
         <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="rt" cx="22" cy="22" r="18"/><circle class="rf" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="${(from*100).toFixed(1)} 100" data-to="${(f*100).toFixed(1)}"/>${c.done?'<path class="ck" d="M15.5 22.5l4.5 4.5 8.5-9"/>':''}</svg><span>${c.label}</span></button></li>`}).join('')}</ul>`:''}
     ${next?(n=>`<button type="button" class="nx" data-go="${next.id}" data-act="${esc(n.act)}"><span>Next up · ${next.label}</span><b>${esc(n.bl)}</b></button>`)(planNx?.id===next.id?planNx:{act:QA[next.id][0][0],bl:QA[next.id][0][1]})
-      :wins.length?`<p class="nx-none">${all?'Everything done today ✓':'Nothing else due today'}</p>`:''}
+      :wins.length?`<p class="nx-none">${all?'Everything done today ✓':won===wins.length?'Done for today ✓':'Nothing else due today'}</p>`:''}
   </section>`;
 }
 // MIND's kinds of session
@@ -1398,12 +1440,12 @@ function animateToday(el){
   el.querySelectorAll('.rf[data-to]').forEach(r=>{const to=r.dataset.to;calm?r.setAttribute('stroke-dasharray',`${to} 100`):requestAnimationFrame(()=>requestAnimationFrame(()=>r.setAttribute('stroke-dasharray',`${to} 100`)))});
 }
 // something just got done: its ring pops, and the whole day gets a moment when it's complete
-function celebrate(el,wins){
-  if(firstDraw){wins.forEach(c=>PREV.done[c.id]=!!c.done);return}
-  const fresh=wins.filter(c=>c.done&&PREV.done[c.id]===false);wins.forEach(c=>PREV.done[c.id]=!!c.done);
+function celebrate(el,wins,C){
+  // an app with nothing in it yet, or no ring today, counts as not done: the first log ever closes its ring like any other
+  const fresh=firstDraw?[]:wins.filter(c=>c.done&&!PREV.done[c.id]);PREV.done=Object.fromEntries(wins.map(c=>[c.id,!!c.done]));
   if(!fresh.length)return;
   fresh.forEach(c=>{el.querySelector(`.ring[data-go="${c.id}"]`)?.classList.add('pop')});
-  const all=wins.length&&wins.every(c=>c.done);
+  const all=perfect(wins,C);
   UI.toast(all?'Perfect day: everything done ✓':`${fresh.map(c=>c.label).join(' + ')} done ✓`);
   if(all){el.querySelector('.hero')?.classList.add('burst');setTimeout(()=>UI.bloom([...el.querySelectorAll('.ring svg')]),650)}
 }
@@ -1411,13 +1453,13 @@ function celebrate(el,wins){
 let lastToday='';
 function drawToday(){
   const el=$('#today');if(!el)return;
-  dacZone();const t=ymd(new Date()),C=[tMind(t),tTrain(t),tFuel(t),tExtract(t),tJournal(),tRewire(t)];
+  dacZone();const t=ymd(new Date()),C=[tMind(t),tTrain(t),tFuel(t),tExtract(t),tJournal(t),tRewire(t)];
   const wins=C.filter(c=>c&&c.done!=null);
   const next=wins.find(c=>!c.done&&!c.rest);
   const plan=planHTML(t,C,next);   // first: it picks the row Next up follows (planNx)
   const d=new Date(),date=d.toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short'});
   const html=`<div class="ui-edge" aria-hidden="true"></div><div class="in"><header class="th top"><h1 class="brand"><a class="ui-brand-a" href="personal/" title="ISIONXXX homepage"><span class="ui-brand-mark" role="img" aria-label="ISIONXXX"></span><span class="ui-sr">TODAY</span></a></h1><div class="acts"><span class="dt"><i>${date.split(',')[0]}, </i>${date.split(', ').slice(1).join(', ')}</span><button type="button" class="tset" data-tset aria-haspopup="dialog" aria-label="Settings" title="Settings"><span class="ui-more-h"></span><span class="ui-more-v"></span></button></div></header>
-    ${stoHTML()}${heroHTML(wins,next,t)}${slpCard()}${plan}
+    ${stoHTML()}${heroHTML(wins,next,t,C)}${slpCard()}${plan}
     ${weekHTML()}${insHTML()}</div>`;
   // only touch the page when something changed
   if(html!==lastToday){
@@ -1425,7 +1467,7 @@ function drawToday(){
     // sync.js looks for this header once, as the page loads. Opened on another tab, or with a slow database, it isn't
     // drawn yet, and the cloud waits in the corner, on top of ⋮. Taken off the page, sync.js puts it back in the header
     $('body>#isx-sync')?.remove();
-    animateToday(el);celebrate(el,wins);UI.animate(el);firstDraw=false;
+    animateToday(el);celebrate(el,wins,C);UI.animate(el);firstDraw=false;
   }
   runTick();
   if(el.classList.contains('on')&&!document.hidden)slpAuto(t);
@@ -1471,7 +1513,9 @@ addEventListener('message',e=>{
 // act 'today' (rings): the app opens filtered to today
 function openAct(id,act){
   id=pick(id).id;show(id);const f=document.getElementById('f-'+id);
-  if(act&&f){const go=()=>f.contentWindow.postMessage({isx:'do',act},location.origin);f.dataset.ready?go():f.addEventListener('load',()=>setTimeout(go,60),{once:true})}
+  // the app hears it once its own script runs (ISXDB.started, db.js): that can be a while after its page has loaded, when
+  // the script waits for the database, and a message sent before was lost
+  if(act&&f){const go=()=>Promise.resolve(f.contentWindow.ISXDB?.started).then(()=>f.contentWindow.postMessage({isx:'do',act},location.origin));f.dataset.ready?go():f.addEventListener('load',go,{once:true})}
 }
 addEventListener('hashchange',()=>show(location.hash.slice(1)));
 // the app opens on TODAY; a link to a tab (#fuel) opens that tab

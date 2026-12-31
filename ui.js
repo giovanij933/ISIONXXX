@@ -14,6 +14,7 @@
    UI.haptic(kind) is a tick under the finger; choices, main buttons, deletes and a sheet's swipe already tick on their own.
    UI.appearance() is the Settings row for Auto / Light / Dark; UI.theme() reads the choice, UI.theme(v) sets it.
    UI.checkins() is the one reader of TODAY's check-ins (isx.checkin.v1): every record rebuilt with its own types.
+   UI.market(day) says whether US futures trade that day; UI.sampleIn / sampled / sampleRow take a loaded sample out again.
    UI.gl(canvas, setup) draws a 3D moment with Three.js where the device can, and gives null where it can't; on it,
    UI.orb (the breathing orb), and UI.bloom (light rising from what was just done).
 */
@@ -235,7 +236,8 @@
   const confirmSheet = ({ title, body, ok = 'OK', cancel = 'Cancel', danger = false } = {}) => sheet({ title, body, ok, cancel, danger });
   const ask = ({ title, body, value = '', placeholder = '', ok = 'OK', cancel = 'Cancel' } = {}) => sheet({ title, body, ok, cancel, input: { value, placeholder } });
   let undoEl, undoT, undoFn;
-  function undoHide() { clearTimeout(undoT); undoFn = null; if (undoEl) undoEl.classList.remove('ui-on') }
+  // while it shows, the app's other toasts sit above it (ui.css, html.ui-has-undo): one drawn over it hid the button
+  function undoHide() { clearTimeout(undoT); undoFn = null; if (undoEl) undoEl.classList.remove('ui-on'); document.documentElement.classList.remove('ui-has-undo') }
   function undo(msg, fn, { ms = 6000 } = {}) {
     haptic('warn');
     if (!undoEl) {
@@ -249,6 +251,7 @@
     }
     if (!undoEl.isConnected) document.body.appendChild(undoEl);
     clearTimeout(undoT); undoFn = fn; undoEl.firstChild.textContent = msg;
+    document.documentElement.style.setProperty('--ui-undo-h', undoEl.offsetHeight + 'px'); document.documentElement.classList.add('ui-has-undo');
     requestAnimationFrame(() => undoEl.classList.add('ui-on')); undoT = setTimeout(undoHide, ms);
   }
 
@@ -330,9 +333,19 @@
         // today's entries, in a side panel on wide screens (header + count, or a placeholder until there are some)
         const n = log.filter(x => x && isFinite(x.at)).length, rows = tlRows(log), when = esc(String(title).toLowerCase()), hid = 'ui-hl-' + String(key).replace(/[^\w-]/g, '_');   // from the key, not a running count: the same data gives the same HTML, so UI.paint can tell nothing changed
         return `<div class="ui-hero-side${n ? '' : ' ui-empty'}"><div class="ui-hero-side-h"><span id="${hid}">Logged ${when}</span>${n ? `<span>${n} ${n === 1 ? 'entry' : 'entries'}</span>` : ''}</div>
-          ${n ? `<ol class="ui-tl ui-hero-log" aria-labelledby="${hid}">${rows}</ol>` : `<p class="ui-hero-none">Nothing logged yet ${when}. It shows up here as you go.</p>`}</div>`;
+          ${n > HL_MAX ? `<button type="button" class="ui-hl-b" data-ui-hl="${esc(key)}" aria-controls="${hid}l" aria-expanded="${HL.has(key)}">${hlWords(n - HL_KEEP, HL.has(key))}</button>` : ''}
+          ${n ? `<ol id="${hid}l" class="ui-tl ui-hero-log${n > HL_MAX && !HL.has(key) ? ' ui-folded' : ''}" aria-labelledby="${hid}">${rows}</ol>` : `<p class="ui-hero-none">Nothing logged yet ${when}. It shows up here as you go.</p>`}</div>`;
       })()}</section>`;
   }
+  // a long day (JOURNAL's sixty trades) is folded to its last entries, so the card stays a card and the page under it is
+  // within reach; a tap shows them all, and it stays that way for that card until the app is opened again
+  const HL = new Set(), HL_MAX = 12, HL_KEEP = 8;
+  const hlWords = (n, on) => on ? `Show the last ${HL_KEEP} only` : `Show ${n} earlier`;
+  document.addEventListener('click', e => {
+    const b = e.target.closest?.('[data-ui-hl]'); if (!b) return;
+    const k = b.dataset.uiHl, on = !HL.has(k), ol = document.getElementById(b.getAttribute('aria-controls')); on ? HL.add(k) : HL.delete(k);
+    b.setAttribute('aria-expanded', on); b.textContent = hlWords((ol?.children.length || 0) - HL_KEEP, on); ol?.classList.toggle('ui-folded', !on);
+  });
 
   /* ---------- timeline: what happened today, in order ----------
      { title='Today so far', items: [{ at (ms), tag?, text, tone?: 'pos'|'neg' }], empty, color? }            */
@@ -667,7 +680,8 @@
     });
     // a fresh open starts clean
     const show = HTMLDialogElement.prototype.showModal;
-    HTMLDialogElement.prototype.showModal = function () { this.__dirty = false; this.style.transform = ''; return show.call(this) };
+    // and at its top: a <dialog> keeps the scroll its last sheet was left at, so the next one opened with its title cut off
+    HTMLDialogElement.prototype.showModal = function () { this.__dirty = false; this.style.transform = ''; const r = show.call(this); this.scrollTop = 0; return r };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installFluid); else installFluid();
   // no half-built first frame: the page stays hidden (ui.css) until it has parsed and the app's own script, which runs
@@ -744,6 +758,7 @@
      const L = F.list(rows, { at, row, day, cols, page, per, prev, next })   rows as F.apply gave them. The newest come
      first, under a header for each day with that day's totals, 20 to a page ("Page 2 of 33", an arrow either side).
        at(r)       the row's time (ms)
+       on(r)       optional: the day it belongs to ('YYYY-MM-DD') when that isn't the time's own date (JOURNAL's trading day)
        row(r, d)   the row's <tr>; d is true under a day header, so the row can give its time alone (UI.tm: "2:45 PM")
        day(rs)     the totals on the right of a day's header (HTML), from all of that day's rows in this view: a day
                    that runs over two pages has its header, with the whole day's totals, on both
@@ -774,7 +789,8 @@
     if (!days) body = k ? `<tbody>${top.map(r => o.row(r, false)).join('')}</tbody>` : '';
     else {
       // a row whose time can't be read goes under "No date" (and each pass takes at least one row, so it always ends)
-      const dk = r => { const d = dayOf(o.at(r)); return isFinite(d) ? d : null }, all = new Map();
+      const own = r => { const [y, m, d] = String(o.on(r)).split('-').map(Number); return new Date(y, m - 1, d).getTime() };
+      const dk = r => { const d = o.on ? own(r) : dayOf(o.at(r)); return isFinite(d) ? d : null }, all = new Map();
       for (const r of rows) { const d = dk(r); let a = all.get(d); if (!a) all.set(d, a = []); a.push(r) }
       for (let i = 0; i < k;) {
         const d = dk(top[i]), part = [];
@@ -837,7 +853,9 @@
         `<label class="ui-lf-v ui-lf-allv"><input type="checkbox" data-all> Select all</label><div class="ui-lf-vals">` +
         vals.map(v => `<label class="ui-lf-v"><input type="checkbox" data-v="${esc(v)}"> <span>${v === '' ? '<em>(Empty)</em>' : esc(v)}</span><small>${n.get(v)}</small></label>`).join('') + '</div>';
     } else if (type === 'num') {
-      body = `<div class="ui-lf-rng"><label>Min${c.unit ? ` (${esc(c.unit)})` : ''}<input type="number" inputmode="decimal" step="any" data-r="min" value="${b.min ?? ''}"></label><label>Max${c.unit ? ` (${esc(c.unit)})` : ''}<input type="number" inputmode="decimal" step="any" data-r="max" value="${b.max ?? ''}"></label></div>`;
+      // amounts below 0 in it: the keyboard of numbers and signs, since the decimal pad has no minus
+      const kb = f.all.some(r => +c.get(r) < 0) ? '' : ' inputmode="decimal"';
+      body = `<div class="ui-lf-rng"><label>Min${c.unit ? ` (${esc(c.unit)})` : ''}<input type="number"${kb} step="any" data-r="min" value="${b.min ?? ''}"></label><label>Max${c.unit ? ` (${esc(c.unit)})` : ''}<input type="number"${kb} step="any" data-r="max" value="${b.max ?? ''}"></label></div>`;
     }
     lfPop = document.createElement('div'); lfPop.className = 'ui-lf-pop'; lfPop.setAttribute('role', 'dialog'); lfPop.setAttribute('aria-label', `${c.label}: sort and filter`);
     lfPop.innerHTML = `<div class="ui-lf-s">${S.map((t, k) => `<button type="button" data-s="${k ? -1 : 1}">${t}</button>`).join('')}</div>${body}
@@ -1472,7 +1490,8 @@
      decimal field is a text field, not type=number, because its pad types the phone's own decimal mark, a comma in
      much of the world, and a number field can't take a comma: it reads "7,5" as nothing, or as 75 (MEDITATE's minutes
      and TRAINING's load already were text fields for this). Here a comma typed in one becomes a point as it's typed, so
-     the app reads "7.5"; and one with a min, a max or a step (every field that was type=number) is checked as a number
+     the app reads "7.5"; a price with thousands, "21,450.25", drops its commas instead (it was refused, and "21,450"
+     was saved as 21.45: data-big says a field holds amounts that large). One with a min, a max or a step (every field that was type=number) is checked as a number
      field would be (a number, in range, on its step), the message showing on Save the browser's own way. A field with
      none of them keeps its own reading (MEDITATE's minutes also take 12:30). */
   const DEC = 'input[inputmode=decimal]:not([type=number])';
@@ -1488,9 +1507,22 @@
     }
     el.setCustomValidity(m);
   }
+  // what was typed or pasted, as a number is written. __cm: the point in this field was typed as a comma
+  function decRead(el, v) {
+    if (!v) el.__cm = false;
+    // pasted with its thousands: "21,450.25", and "21,450" where amounts are that large
+    if (/^\s*-?\$?\d{1,3}(,\d{3})+\.\d*\s*$/.test(v) || el.dataset.big != null && /^\s*-?\$?\d{1,3}(,\d{3})+\s*$/.test(v)) { el.__cm = false; return v.replace(/[,$\s]/g, '') }
+    // typed key by key, the first comma has become a point by now ("21.450"): it was for thousands when a point follows
+    // the three digits, or where amounts are that large
+    const m = el.__cm && /^(-?\d{1,3})\.(\d{3})([.,]\d*)?$/.exec(v);
+    if (m && (m[3] || el.dataset.big != null)) { el.__cm = false; return m[1] + m[2] + (m[3] || '').replace(',', '.') }
+    if (v.includes(',')) { el.__cm = true; return v.replace(/,/g, '.') }
+    return v;
+  }
   document.addEventListener('input', e => {
     const el = e.target; if (!el.matches?.(DEC)) return;
-    if (el.value.includes(',')) { const a = el.selectionStart, b = el.selectionEnd; el.value = el.value.replace(/,/g, '.'); try { el.setSelectionRange(a, b) } catch (x) {} }
+    const was = el.value, to = decRead(el, was);
+    if (to !== was) { const a = Math.max(0, el.selectionStart - (was.length - to.length)); el.value = to; try { el.setSelectionRange(a, a) } catch (x) {} }
     decCheck(el);
   }, true);   // before the app's own listeners: they read the point
   // checked again before a form is sent (the app may have filled a field in itself) and as one is left
@@ -1540,7 +1572,7 @@
   /* ---------- up next: the session Start would begin, under Today in every app ----------
      UI.upNext({app, extra}) → the card's HTML. Every app puts it right after its Today hero, so it sits in the same
      place in all six (ARCHITECTURE.md, 2n). It's the row TODAY's plan shows for the app, built fresh from the app's
-     UI.planner builder (the saved plan before the app has registered one): the plan's picture (UI.planArt),
+     UI.planner builder (registered before the app's first paint): the plan's picture (UI.planArt),
      title and detail, and a button that sends the plan's act the way TODAY does ({isx:'do'}), so it starts exactly
      what TODAY's row would. A row can carry here: {act, btn}, what its button does inside the app instead, where TODAY's
      act only leads to it (REWIRE's "plan" opens the danger-hour row; in the app the button logs the swap), or act ''
@@ -1549,12 +1581,14 @@
      (NUTRITION's Why this?, REWIRE's habits); id, the card's id (TODAY's act can point at it). Nothing planned → ''. */
   const nxRow = (items, h) => { const win = x => typeof x.h0 === 'number' && typeof x.h1 === 'number', inW = x => x.h0 <= x.h1 ? h >= x.h0 && h < x.h1 : h >= x.h0 || h < x.h1;
     return items.find(x => x && win(x) && inW(x)) || items.find(x => x && !win(x)) };
+  // "4-4-4-4" is one word: it broke after a hyphen
+  const nobr = h => h.replace(/\d+(?:-\d+)+/g, '<span class="ui-nb">$&</span>');
   function upNext({ app, extra = '', id = '' } = {}) {
-    // the builder's rows when the app has registered it, else the saved plan (a page's first paint comes before that);
-    // either way the picture goes through planArt, so both give the same HTML and the first redraw changes nothing
+    // the builder's rows: every app registers it before its first paint. The saved plan stands in only while it is
+    // today's and of the data there is: yesterday's once stayed on the page all morning, "✓ Done today", with no Start
     let items = null;
     if (planReg && (!app || planReg.app === app)) try { items = (planReg.build() || []).filter(Boolean) } catch (e) { items = null }
-    if (!items && app) { const p = planOf(app); items = p && Array.isArray(p.items) ? p.items : null }
+    if (!items && app) { const p = planOf(app); items = p && p.fresh && Array.isArray(p.items) ? p.items : null }
     const x = items && nxRow(items, new Date().getHours());
     const at = id ? ` id="${esc(id)}"` : '';
     // a labelled region, so a screen reader can jump to it like the hero (one per page, so a fixed id)
@@ -1569,7 +1603,7 @@
     const svg = planArt(x.art), pic = svg ? `<span class="ui-nx-art" aria-hidden="true">${svg}</span>` : '';
     const tag = run ? `<span class="ui-nx-s ui-nx-run">● ${run.paused ? 'Paused' : 'Running'}</span>` : done ? '<span class="ui-nx-s ui-nx-ok">✓ Done today</span>' : '';
     return `<section class="card ui-nx${done ? ' ui-nx-done' : ''}"${at} aria-labelledby="ui-nx-t">${head(tag)}
-      <div class="ui-nx-r">${pic}<div class="ui-nx-x"><b>${esc(x.title)}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ''}</div>${act
+      <div class="ui-nx-r">${pic}<div class="ui-nx-x"><b>${nobr(esc(x.title))}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ''}</div>${act
         ? button({ label, variant: run ? 'primary' : 'secondary', attrs: { 'data-ui-nx': act, 'aria-label': `${label.replace(/^\W+/, '')}: ${x.title}` } }) : ''}</div>${extra}</section>`;
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ui-nx]'); if (b) window.postMessage({ isx: 'do', act: b.dataset.uiNx }, location.origin) });
@@ -1664,6 +1698,94 @@
       outs: clean(s?.outs, checkoutRow, 'night', (a, b) => a.at > b.at)
     };
   }
+
+  /* ---------- the futures market's days ----------
+     UI.market('YYYY-MM-DD') says whether US futures trade that day: { shut, short, name }. shut: Saturday, Sunday and the
+     three holidays they stay closed (New Year's Day, Good Friday, Christmas; one that falls on a Sunday is kept on Monday,
+     a Saturday Christmas on Friday). short: a holiday they trade half a day on (MLK, Presidents, Memorial, Juneteenth,
+     Independence, Labor, Thanksgiving). name: the holiday's. One rule for JOURNAL, TODAY and the samples (ARCHITECTURE.md
+     2pp). */
+  function market(day) {
+    const [y, m, dd] = String(day).split('-').map(Number), d = new Date(y, m - 1, dd), w = d.getDay(), is = (mo, x) => m === mo && dd === x;
+    const nth = (mo, wd, n) => 1 + (wd - new Date(y, mo - 1, 1).getDay() + 7) % 7 + 7 * (n - 1);
+    // the weekday a fixed date is kept on: Friday for a Saturday, Monday for a Sunday
+    const kept = (mo, x) => { const k = new Date(y, mo - 1, x), v = k.getDay(); k.setDate(x + (v === 6 ? -1 : v === 0 ? 1 : 0)); return is(k.getMonth() + 1, k.getDate()) };
+    // Easter (the anonymous Gregorian algorithm); Good Friday is two days before
+    const a = y % 19, b = Math.floor(y / 100), c = y % 100, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - Math.floor(b / 4) - g + 15) % 30;
+    const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, q = Math.floor((a + 11 * h + 22 * l) / 451);
+    const gf = new Date(y, Math.floor((h + l - 7 * q + 114) / 31) - 1, (h + l - 7 * q + 114) % 31 - 1), mem = new Date(y, 5, 0); mem.setDate(mem.getDate() - (mem.getDay() + 6) % 7);
+    const closed = is(1, 1) || is(1, 2) && w === 1 ? "New Year's Day" : is(gf.getMonth() + 1, gf.getDate()) ? 'Good Friday' : kept(12, 25) ? 'Christmas' : '';
+    const half = closed ? '' : is(1, nth(1, 1, 3)) ? 'Martin Luther King Jr. Day' : is(2, nth(2, 1, 3)) ? "Presidents' Day" : is(5, mem.getDate()) ? 'Memorial Day' : kept(6, 19) ? 'Juneteenth'
+      : kept(7, 4) ? 'Independence Day' : is(9, nth(9, 1, 1)) ? 'Labor Day' : is(11, nth(11, 4, 4)) ? 'Thanksgiving' : '';
+    return { shut: w === 0 || w === 6 || !!closed, short: !!half, name: closed || half };
+  }
+
+  /* ---------- the sample, taken out again ----------
+     Every app can load a year of sample data, and TODAY loads it in all of them. Once the apps are in real use it has to
+     go without taking the entries made since with it (ARCHITECTURE.md 2oo). A sample marks its records: their ids start
+     'smp'. One loaded before they did (until January 2027) is known by how it was made: an id starts with the moment it
+     was made, and a sample's hundreds of records about a whole year are made within milliseconds, in the sample's own
+     shape. Nothing logged by hand looks like that, and an import of a year from elsewhere doesn't have the shape
+     (JOURNAL's flat $2.50 a side, whole minutes, several sets to a row).
+       UI.sampleIn(app, rows?) → { ids, n, own, has(id) }: the sample's records among an app's (read from what it saved
+         when rows isn't given), how many, how many are the owner's, and whether an id is the sample's
+       UI.sampled({ app, what: [one, many], also?, take, close }): an app's part (also: what goes with the records, in
+         words). take() removes the sample's records and what it
+         changed around them, and returns the function that puts them back. TODAY's {isx:'unsample'} runs it and gets
+         {isx:'unsampled', n}; {isx:'resample'} undoes it (TODAY's Undo)
+       UI.sampleRow(): a row for the app's Settings, while there is a sample in it: Remove… asks, then offers Undo */
+  const jget = k => { try { return JSON.parse(localStorage.getItem(k)) } catch (e) { return null } };
+  const minute = ms => ms % 6e4 === 0, SMP_OLD = Date.UTC(2027, 0, 15);
+  // each app's records, when each one was, and how much of a batch has the shape of a sample's (0 to 1)
+  const share = f => B => B.filter(f).length / B.length;
+  // TRAINING's sample: a day's exercises follow each other at set gaps (9 minutes, 2 after a stretch, 5 after cardio)
+  const paced = B => { const L = [...B].sort((a, b) => a.at - b.at); let n = 0, k = 0;
+    L.forEach((e, i) => { const q = L[i - 1]; if (q && e.at - q.at < 3 * 36e5) { n++; if (e.at - q.at === (q.type === 'S' ? 2 : q.type === 'C' ? q.mins + 5 : 9) * 6e4) k++ } }); return n ? k / n : 0 };
+  const FOOD = new Set(["Greek yogurt", "Apple", "Almonds (1 oz)", "Banana", "Cottage cheese (1 cup)", "Dark chocolate (1 oz)", "Peanut butter toast", "Orange", "Peach", "Watermelon (2 cups)", "Pear", "Protein shake",
+    "Burrito bowl (restaurant)", "Sushi (12 pieces)", "Burger and fries", "Pizza (3 slices)", "Chicken shawarma plate", "Pad thai", "Steak dinner", "Hotel breakfast", "Fish tacos", "Poke bowl", "Seafood pasta",
+    "Thanksgiving dinner", "Christmas dinner", "New Year's Eve party food", "Pumpkin pie (slice)"]);
+  const SMP = {
+    journal: [() => jget('isx.journal.v1')?.trades, t => t.close, share(t => t.comm === t.fee && t.fee === 2.5 * t.qty)],
+    mind: [() => jget('isx.mind.v1')?.log, e => e.at, share(e => minute(e.at) && e.pre != null)],
+    training: [() => jget('isx.training.v1')?.log, e => e.at, paced],
+    nutrition: [() => jget('nj.meals.v1'), m => Date.parse(m.time), share(m => minute(Date.parse(m.time)) && (m.kind === 'bowl' ? m.servings === 1 && !m.note : FOOD.has(m.name)))],
+    learn: [() => [jget('xl.sessions.v1'), jget('xl.events.v1')].flatMap(a => Array.isArray(a) ? a : []), x => Date.parse(x.time), () => 1],
+    rewire: [() => jget('isx.rewire.v1')?.log, e => e.at, share(e => minute(e.at))]
+  };
+  function sampleIn(app, rows) {
+    const [read, when, like] = SMP[app], R = (rows || read() || []), L = (Array.isArray(R) ? R : []).filter(r => r && typeof r.id === 'string');
+    const ids = new Set(), made = id => /^[0-9a-z]{9,}$/.test(id) ? parseInt(id.slice(0, 8), 36) : 0, spans = [];
+    const old = L.map(r => [made(r.id), r]).filter(([t, r]) => /^smp/.test(r.id) ? (ids.add(r.id), false) : t > 1.6e12 && t < SMP_OLD).sort((a, b) => a[0] - b[0]);
+    for (let i = 0, j; i < old.length; i = j) {
+      for (j = i + 1; j < old.length && old[j][0] - old[j - 1][0] < 1000;) j++;
+      if (j - i < 100) continue;
+      const B = old.slice(i, j), W = B.map(([, r]) => when(r)).filter(Number.isFinite);
+      if (W.reduce((a, w) => Math.max(a, w), 0) - W.reduce((a, w) => Math.min(a, w), Infinity) < 300 * 864e5 || like(B.map(([, r]) => r)) < .8) continue;
+      B.forEach(([, r]) => ids.add(r.id)); spans.push([B[0][0] - 1000, B.at(-1)[0]]);
+    }
+    // an id that isn't a record's own (a habit the sample made): marked, or made in the same moment
+    const has = id => ids.has(id) || /^smp/.test(id) || spans.some(([a, b]) => made(String(id)) >= a && made(String(id)) <= b);
+    return { ids, n: ids.size, own: L.length - ids.size, has };
+  }
+  let smp = null, smpBack = null;
+  const count = (n, [one, many]) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
+  function sampled(o) { smp = o }
+  const unsample = () => { const n = smp ? sampleIn(smp.app).n : 0; if (n) smpBack = smp.take(); return n };   // asked again (TODAY does until it hears back), the way back stays
+  function sampleRow(more = '') {
+    const x = smp && sampleIn(smp.app);
+    return x?.n ? `<div><span><b>Sample data</b><small>${count(x.n, smp.what)} from the sample${x.own ? `; the ${x.own === 1 ? 'one' : x.own.toLocaleString('en-US')} you added stay${x.own === 1 ? 's' : ''}` : ''}.</small></span><span class="ui-set-btns">${more}<button type="button" class="btn" data-ui-unsample>Remove…</button></span></div>` : '';
+  }
+  addEventListener('message', e => {
+    if (e.origin !== location.origin || !smp) return;
+    if (e.data?.isx === 'unsample') { const n = unsample(); e.source?.postMessage({ isx: 'unsampled', n }, location.origin) }
+    else if (e.data?.isx === 'resample') { const back = smpBack; smpBack = null; back?.() }
+  });
+  document.addEventListener('click', e => {
+    if (!smp || !e.target.closest?.('[data-ui-unsample]')) return;
+    const x = sampleIn(smp.app), on = window.ISXSync?.state === 'ok';
+    confirmSheet({ title: 'Remove the sample data?', body: `${count(x.n, smp.what)} from the sample ${x.n === 1 ? 'is' : 'are'} deleted${smp.also ? ', with ' + smp.also : ''}${on ? ', on your other devices too' : ''}. ${x.own ? `The ${count(x.own, smp.what)} you added ${x.own === 1 ? 'stays' : 'stay'}.` : "You haven't added anything of your own yet, so the app starts empty."}`, ok: 'Remove', danger: true })
+      .then(ok => { if (!ok) return; smp.close?.(); unsample(); const back = smpBack; smpBack = null; if (back) undo('Sample data removed', back, { ms: 12000 }) });
+  });
 
   /* ---------- appearance: Auto (the device's), Light or Dark ----------
      One choice for TODAY and every app on this device: they share an origin, so one localStorage key (isx.theme:
@@ -1906,7 +2028,7 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
   function wrDraw(ws) {
     const { weeks, build, onDay } = wrCfg, i = weeks.indexOf(ws), R = build(ws) || {}, today = wrDay(new Date());
     const a = new Date(ws + 'T12:00:00'), b = new Date(wrAdd(ws, 6) + 'T12:00:00'), md = x => x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    const lab = `${md(a)} – ${a.getMonth() === b.getMonth() ? b.getDate() : md(b)}, ${b.getFullYear()}`;
+    const lab = `<span class="ui-nb">${md(a)} – ${a.getMonth() === b.getMonth() ? b.getDate() : md(b)}, ${b.getFullYear()}</span>`;   // on one line, under the words on a phone
     const sec = (h, body) => body ? `<section class="ui-wr-s"><h4>${esc(h)}</h4>${body}</section>` : '';
     const list = (a, tag = 'ul') => a && a.length ? `<${tag}>${a.map(x => `<li>${x}</li>`).join('')}</${tag}>` : '';
     const days = (R.days || []).filter(x => x.k <= today).map(x => {
@@ -1944,12 +2066,19 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
     wrDlg.querySelector('.ui-wr-t').id = 'ui-wr-t'; wrDlg.querySelector('[data-wr="done"]').focus({ preventScroll: true });
   }
   weekReview.mon = wrMon; weekReview.add = wrAdd; weekReview.day = wrDay;
+  // how much of a week there is to judge. left(ws): its days still to come, 0 once it's Sunday; a week that isn't over is
+  // told as it stands, not as short of a goal. counted(ws, first): its days so far, from the day the app was first used
+  // (the first weekend's review listed Monday to Thursday, before there was anything to miss). missed(ws, first, has):
+  // those of them before today with nothing in them: today isn't missed until it's over
+  weekReview.left = ws => { const t = wrDay(new Date()); let n = 0; for (let i = 0; i < 7; i++) if (wrAdd(ws, i) > t) n++; return n };
+  weekReview.counted = (ws, first) => [0, 1, 2, 3, 4, 5, 6].map(i => wrAdd(ws, i)).filter(k => k <= wrDay(new Date()) && (!first || k >= first));
+  weekReview.missed = (ws, first, has) => weekReview.counted(ws, first).filter(k => k < wrDay(new Date()) && !has(k));
   // the words every review uses, so the seven read alike: "3 sessions", "1,240", "2h 05m", an average, "Tuesday",
   // "Monday, Tuesday and Friday", "+0.8"
   const wrN = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
   weekReview.t = {
     pl: (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, n0: v => wrN.format(Math.round(v || 0)),
-    hm: m => { m = Math.round(m || 0); return m >= 60 ? `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m` : `${m} min` },
+    hm: m => { m = Math.round(m || 0); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}m` : ''}` : `${m} min` },
     avg: a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null,
     wd: k => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' }),
     and: a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1),
@@ -2038,5 +2167,5 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      filters above the one card that says what to do. */
   function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
 
-  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, held, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, version: '1.21.0' };
+  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, held, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, market, sampleIn, sampled, sampleRow, version: '1.22.0' };
 })();

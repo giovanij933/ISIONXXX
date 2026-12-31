@@ -89,6 +89,8 @@
 
   const put = (k, v) => { const s = JSON.stringify(v); try { setRaw.call(ls, k, s); wrote(k, s); return true } catch (e) { if (isFull(e)) failed(k, s); return false } };
   let cfg = get(CFG), state = cfg ? 'idle' : 'off', msg = '', last = 0, timer = 0, busy = false, again = false, pending = false;
+  // tries that failed in a row; whether GitHub refused the token (the sheet then takes a new one); a setup being made
+  let tries = 0, refused = false, joining = false;
   // after a sync changed a key, the app's in-memory copy is stale until the page reloads: pre[k] is what it last knew
   const pre = {};
 
@@ -98,6 +100,11 @@
   const isRecArr = a => Array.isArray(a) && a.length > 0 && a.every(isRec);
   const recLike = a => Array.isArray(a) && (a.length === 0 || a.every(isRec));
   const eq = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  // the same data whatever order its records and fields are in: an entry made on each of two devices leaves the two with
+  // the same entries in a different order, and compared as text each then uploaded its own order for ever
+  const canon = x => Array.isArray(x) ? (isRecArr(x) ? [...x].sort((p, q) => p.id < q.id ? -1 : 1) : x).map(canon)
+    : isObj(x) ? Object.fromEntries(Object.keys(x).sort().map(k => [k, canon(x[k])])) : x;
+  const same = (a, b) => eq(a, b) || eq(canon(a), canon(b));
   function ids(x, out = new Set()) {
     if (Array.isArray(x)) x.forEach(v => { if (isRec(v)) out.add(v.id); ids(v, out) });
     else if (isObj(x)) for (const k in x) ids(x[k], out);
@@ -177,26 +184,43 @@
     return JSON.stringify({ v: 1, iv: b64(iv), ct: b64(ct) });
   }
   async function open(text) {
-    const o = JSON.parse(text);
+    let o; try { o = JSON.parse(text) } catch (e) { throw oops('GitHub\'s answer was cut short', true) }
     try { return JSON.parse(dec.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, await key(), unb64(o.ct)))) }
     catch (e) { throw new Error('Wrong passphrase for this gist') }
   }
 
   /* ---------- gist ---------- */
+  // soft: passing (no signal for a moment, GitHub busy, two uploads at once), so it is tried again before anyone is told
+  const oops = (m, soft = false) => Object.assign(new Error(m), { soft });
+  // a request nobody answers (a phone that slept through it) is given up after a minute: sync used to wait for it for
+  // good. What goes up, and what comes down once GitHub has answered, gets the time a weak signal needs (20 KB a second):
+  // a year of trades is about 4 MB, and given up halfway it would start over for ever
+  async function ask(url, opt) {
+    const stop = new AbortController(); let t = setTimeout(() => stop.abort(), 60e3 + (opt.body?.length || 0) / 20);
+    try { const res = await fetch(url, { ...opt, signal: stop.signal }); clearTimeout(t); t = setTimeout(() => stop.abort(), 240e3); return { status: res.status, ok: res.ok, text: await res.text() } }
+    catch (e) { throw oops(stop.signal.aborted ? 'GitHub didn\'t answer in time' : 'Couldn\'t reach GitHub', true) }
+    finally { clearTimeout(t) }
+  }
+  // no-cache: the browser keeps the last answer and asks GitHub whether it still holds, so the seven apps in TODAY don't
+  // each download the whole gist every time you come back to them
   async function gh(url, opt = {}) {
-    const res = await fetch(url, { cache: 'no-store', ...opt, headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + cfg.token, ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } });
-    if (res.status === 401) throw new Error('GitHub token rejected');
-    if (res.status === 404) throw new Error('Gist not found (check the sync code)');
-    if (!res.ok) throw new Error('GitHub ' + res.status);
-    return res.json();
+    const res = await ask(url, { cache: opt.method ? 'no-store' : 'no-cache', ...opt, headers: { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + cfg.token, ...(opt.body ? { 'Content-Type': 'application/json' } : {}) } });
+    let o = null; try { o = JSON.parse(res.text) } catch (e) {}
+    if (res.status === 401) throw Object.assign(oops('GitHub no longer accepts the token (they run out)'), { token: true });
+    if (res.status === 404) throw oops('Gist not found (check the sync code)');
+    if (res.status === 403 && !/rate limit|abuse/i.test(o?.message || '')) throw Object.assign(oops('This GitHub token isn\'t allowed to write gists'), { token: true });
+    if (!res.ok) throw oops(`GitHub is busy (${res.status})`, true);
+    if (!o) throw oops('GitHub\'s answer was cut short', true);
+    return o;
   }
   const fname = k => k.replace(/[^\w.-]/g, '_') + '.enc';
   async function fileText(f) {
     if (!f) return null;
     if (!f.truncated) return f.content;
-    const r = await fetch(f.raw_url, { cache: 'no-store' });
-    if (!r.ok) throw new Error('GitHub ' + r.status);
-    return r.text();
+    // over 1 MB, at an address of its own for each version: once here, it needn't come again
+    const r = await ask(f.raw_url, { cache: 'force-cache' });
+    if (!r.ok) throw oops(`GitHub is busy (${r.status})`, true);
+    return r.text;
   }
 
   /* ---------- last synced copy ----------
@@ -210,18 +234,101 @@
   const tx1 = (mode, f) => idb().then(db => new Promise((res, rej) => { const t = db.transaction('base', mode), q = f(t.objectStore('base')); t.oncomplete = () => res(q.result); t.onerror = t.onabort = () => rej(t.error) }));
   const tx = (mode, f) => tx1(mode, f).catch(() => { idbP = null; return tx1(mode, f) });
   const baseSet = (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => put(BASE(k), v));
-  const baseRm = k => tx('readwrite', s => s.delete(k)).catch(() => {});
+  // every app's, not only this page's: a copy another app kept made it read everything as deleted here the next time
+  // this device joined. The lists of deletions go first, at once, and a copy without its list doesn't count (below)
+  const forget = () => { [...Object.keys(ls), ...(get('isx.db.only') || [])].filter(k => /^isx\.sync\.(base|del)\./.test(k)).forEach(k => ls.removeItem(k)); return tx('readwrite', s => s.clear()).catch(() => {}) };
   async function baseGet(k) {
+    // no list of deletions: this app hasn't synced since this device was connected (or its data was lost here, below)
+    if (ls.getItem(DEL(k)) == null) return null;
     const old = get(BASE(k));
     if (old != null) { try { await tx('readwrite', s => s.put(old, k)); ls.removeItem(BASE(k)) } catch (e) {} return old }
     // a copy that can't be read is not "never synced": merged without it, the gist's older values would replace the
-    // changes made here. A key this device has synced before (its list of deletions is kept) isn't synced this time
-    try { return (await tx('readonly', s => s.get(k))) ?? null } catch (e) { if (ls.getItem(DEL(k)) != null) throw new Error('Could not read the last synced copy, so nothing was synced'); return null }
+    // changes made here, so nothing is synced this time
+    try { return (await tx('readonly', s => s.get(k))) ?? null } catch (e) { throw oops('Could not read the last synced copy, so nothing was synced', true) }
   }
 
   /* ---------- sync ---------- */
   function setState(s, m = '') { state = s; msg = m; paint() }
+  // set up, changed or stopped in another app: every open one follows, where it went on with the setup it had read when
+  // it opened (an app went on syncing after "Stop syncing", or stayed off until it was closed and opened again)
+  function reread() {
+    if (joining) return;
+    const c = get(CFG); if (eq(c, cfg)) return;
+    cfg = c; ck = null; tries = 0; refused = false; clearTimeout(timer);
+    if (cfg) { setState('idle'); schedule(200) } else setState('off');
+  }
+  addEventListener('storage', e => { if (e.storageArea === ls && (e.key === CFG || e.key == null)) reread() });
+  // one page at a time: the apps open in TODAY uploaded at the same moment, and GitHub refused some of them. A page that
+  // fell asleep with the turn is waited for 20 s, no longer
+  async function turn(f) {
+    if (!navigator.locks) return f();
+    const stop = new AbortController(), t = setTimeout(() => stop.abort(), 20e3); let mine = false;
+    try { return await navigator.locks.request('isx-sync', { signal: stop.signal }, () => { mine = true; clearTimeout(t); return f() }) }
+    catch (e) { if (mine) throw e; return f() }
+    finally { clearTimeout(t) }
+  }
+  // one key brought together with what the gist holds (remote): base is the copy both started from, known the deletions
+  // made since. What it gives is saved here first; null when there is nothing to upload
+  function mix(k, base, known, remote) {
+    const local = get(k), rDel = remote?.del || [], have = ids(local), had = ids(base);
+    // ids that were in the last synced copy and are gone here were deleted on this device
+    // nothing here at all (never written, or lost) deletes nothing: the gist's records come back below
+    const gone = local == null ? [] : [...had].filter(i => !have.has(i));
+    // ids deleted before and here again since the last sync were brought back on purpose (a backup restored after
+    // Clear all): they stay. A device with no synced copy yet can't tell, so its deletions still apply
+    const back = base == null ? new Set() : new Set([...have].filter(i => !had.has(i)));
+    const del = new Set([...known, ...gone, ...rDel].filter(i => !back.has(i)));
+    const rData = remote ? remote.data : null;
+    const merged = dedupe(local == null ? rData : rData == null ? local : merge(base, local, rData, del), del);
+    if (merged == null) return null;
+    // a merge this device couldn't save isn't uploaded either: the next sync would read the copy here as deletions
+    const moved = !same(merged, local);
+    if (moved) { if (!(k in pre) && !NORELOAD) pre[k] = local; if (!put(k, merged)) return null }
+    return { data: merged, del: [...del], moved };
+  }
+  async function pass() {
+    const url = `${API}/${cfg.gist}`, mine = cfg, files = {}, done = {}, read = {};
+    // stopped, or set up anew, while this was under way: nothing more goes up, and what it knows isn't kept
+    const still = () => { if (cfg !== mine || !eq(get(CFG), mine)) throw oops('The sync setup changed', true) };
+    let g = await gh(url), here = false;
+    for (const k of KEYS) {
+      const text = await fileText(g.files[fname(k)]), remote = text ? await open(text) : null, base = await baseGet(k);
+      // a deletion lasts as long as the gist lists it: once another device brings the record back (mix), this one
+      // forgets it too instead of deleting the record again
+      const listed = new Set(remote?.del || []), known = get(DEL(k), []).filter(i => !remote || listed.has(i));
+      const m = mix(k, base, known, remote); if (!m) continue;
+      here ||= m.moved; done[k] = m; read[k] = { text, remote };
+      if (!remote || !same(m.data, remote.data) || m.del.length !== (remote.del || []).length) files[k] = m;
+    }
+    // GitHub takes two uploads made at the same moment and keeps the later one. Its answer says which version the upload
+    // replaced: another than the one read above, and a device's changes (an edit, a deletion) lie under this one's. They
+    // are read from that version, brought together with what is here, and uploaded again
+    for (let n = 0; n < 4 && Object.keys(files).length; n++) {
+      const up = {}; for (const k in files) { up[fname(k)] = { content: await seal({ data: files[k].data, del: files[k].del }) }; delete files[k] }
+      still();
+      const was = g.history?.[0]?.version, r = await gh(url, { method: 'PATCH', body: JSON.stringify({ files: up }) });
+      const [now, under] = (r.history || []).map(h => h.version);
+      if (!was || !under || now === was || under === was) break;
+      const t = await gh(`${url}/${under}`);
+      for (const k in done) {
+        const text = up[fname(k)] && await fileText(t.files[fname(k)]); if (!text || text === read[k].text) continue;
+        // both started from the version read above
+        const remote = await open(text), m = mix(k, read[k].remote?.data ?? null, done[k].del, remote); if (!m) continue;
+        here ||= m.moved; read[k] = { text, remote };
+        if (!same(m.data, done[k].data) || m.del.length !== done[k].del.length) files[k] = m;
+        done[k] = m;
+      }
+      g = r;
+    }
+    still();
+    // the last synced copy is what the gist now holds, so it is kept only once the upload has worked: kept before it,
+    // a failed upload made the next sync take the gist's older values over the changes made here. One that can't be kept
+    // is forgotten (see baseGet): next to an older one, an edit from another device would look like a conflict and lose
+    for (const k in done) if (await baseSet(k, done[k].data) === false) ls.removeItem(DEL(k)); else put(DEL(k), done[k].del);
+    return here;
+  }
   async function sync() {
+    if (joining) return; reread();
     if (!cfg || !KEYS.length) return;
     // with db.js, data that lives in the database alone reads as empty until it has been opened. One that never answers
     // (iOS, now and then, for an app back from the background) is said, where sync waited for it without a word
@@ -229,44 +336,23 @@
       return setState('error', 'The database on this device isn\'t answering, so nothing was synced. Close the app and open it again');
     if (busy) { again = true; return }
     if (!navigator.onLine) return setState('offline');
-    busy = true; setState('busy');
+    busy = true; clearTimeout(timer); if (tries < 4) setState('busy');
+    let next = 0;
     try {
-      const g = await gh(`${API}/${cfg.gist}`), files = {}, synced = [];
-      let changedHere = false;
-      for (const k of KEYS) {
-        const remoteText = await fileText(g.files[fname(k)]);
-        const remote = remoteText ? await open(remoteText) : null;
-        const base = await baseGet(k), local = get(k), rDel = new Set(remote?.del || []);
-        // a deletion lasts as long as the gist lists it: once another device brings the record back (below), this one
-        // forgets it too instead of deleting the record again. Deletions made here since are in gone
-        const baseDel = new Set(get(DEL(k), []).filter(i => !remote || rDel.has(i)));
-        // ids that were in the last synced copy and are gone here were deleted on this device
-        // nothing here at all (never written, or lost) deletes nothing: the gist's records come back below
-        const gone = local == null ? [] : [...ids(base)].filter(i => !ids(local).has(i));
-        // ids deleted before and here again since the last sync were brought back on purpose (a backup restored after
-        // Clear all): they stay. A device with no synced copy yet can't tell, so its deletions still apply
-        const back = base == null ? new Set() : new Set([...ids(local)].filter(i => !ids(base).has(i)));
-        const del = new Set([...baseDel, ...gone, ...rDel].filter(i => !back.has(i)));
-        const rData = remote ? remote.data : null;
-        const merged = dedupe(local == null ? rData : rData == null ? local : merge(base, local, rData, del), del);
-        if (merged == null) continue;
-        // a merge this device couldn't save isn't uploaded either: the next sync would read the copy here as deletions
-        if (!eq(merged, local)) { if (!(k in pre) && !NORELOAD) pre[k] = local; if (!put(k, merged)) continue; changedHere = true }
-        const doc = { data: merged, del: [...del] };
-        if (!remote || !eq(doc.data, remote.data) || doc.del.length !== (remote.del || []).length) files[fname(k)] = { content: await seal(doc) };
-        synced.push([k, merged, [...del]]);
-      }
-      if (Object.keys(files).length) await gh(`${API}/${cfg.gist}`, { method: 'PATCH', body: JSON.stringify({ files }) });
-      // the last synced copy is what the gist now holds, so it is kept only once the upload has worked: kept before it,
-      // a failed upload made the next sync take the gist's older values over the changes made here
-      for (const [k, m, d] of synced) { await baseSet(k, m); put(DEL(k), d) }
-      last = Date.now(); setState('ok');
-      if (changedHere) { pending = true; reloadWhenIdle() }
+      const here = await turn(() => cfg ? pass() : false);
+      last = Date.now(); tries = 0; refused = false; if (cfg) setState('ok');
+      if (here) { pending = true; reloadWhenIdle() }
     } catch (e) {
-      setState('error', e.message || String(e));
+      if (!cfg) return setState('off');
+      // passing trouble is tried again after 2, 8 and 20 seconds, the cloud still going; after that it goes red, says
+      // why, and goes on trying every minute (it waited five)
+      refused = !!e.token;
+      if (e.soft && ++tries < 4) next = [2e3, 8e3, 20e3][tries - 1];
+      else { setState('error', e.message || String(e)); if (e.soft) next = 60e3 }
     } finally {
       busy = false;
-      if (again) { again = false; schedule(500) }
+      if (again) { again = false; next = Math.max(next, 500) }
+      if (next && cfg) schedule(next);
     }
   }
   function schedule(ms = DEBOUNCE) { clearTimeout(timer); timer = setTimeout(sync, ms) }
@@ -295,8 +381,12 @@
     }
     if (this !== ls) return setRaw.call(this, k, v);
     k = String(k); v = String(v);
+    // nothing here where this device has synced before: the data was lost (Clear all leaves an empty copy, never none).
+    // The last synced copy goes with it, or all it holds would be read as deleted here, and deleted everywhere
+    const lost = KEYS.includes(k) && ls.getItem(k) == null;
     try { setRaw.call(this, k, v) } catch (e) { if (isFull(e)) failed(k, v); throw e }
     wrote(k, v);
+    if (lost) ls.removeItem(DEL(k));
     if (cfg && KEYS.includes(k)) schedule();
   };
 
@@ -304,21 +394,32 @@
   const code = c => btoa(JSON.stringify({ t: c.token, g: c.gist, p: c.pass }));
   const uncode = s => { const o = JSON.parse(atob(s.trim())); if (!o.t || !o.g || !o.p) throw 0; return { token: o.t, gist: o.g, pass: o.p } };
   async function connect(c) {
-    cfg = c; ck = null;
-    if (!cfg.gist) {
-      const g = await gh(API, { method: 'POST', body: JSON.stringify({ public: false, description: 'ISIONXXX sync (encrypted)', files: { 'README.md': { content: 'Encrypted data for the ISIONXXX apps. Do not edit.' } } }) });
-      cfg.gist = g.id;
-    } else await gh(`${API}/${cfg.gist}`);
-    put(CFG, cfg);
-    // a fresh connection starts from "nothing synced yet": everything here is merged in, nothing is deleted
-    await Promise.all(KEYS.map(k => { ls.removeItem(BASE(k)); ls.removeItem(DEL(k)); return baseRm(k) }));
+    joining = true; clearTimeout(timer); cfg = c; ck = null; tries = 0; refused = false;
+    try {
+      if (!cfg.gist) {
+        const g = await gh(API, { method: 'POST', body: JSON.stringify({ public: false, description: 'ISIONXXX sync (encrypted)', files: { 'README.md': { content: 'Encrypted data for the ISIONXXX apps. Do not edit.' } } }) });
+        cfg.gist = g.id;
+      } else {
+        // a wrong passphrase is said now, by any of the apps' files, before an app that has none there uploads with it
+        const g = await gh(`${API}/${cfg.gist}`), f = Object.keys(g.files || {}).find(n => /\.enc$/.test(n));
+        if (f) await open(await fileText(g.files[f]));
+      }
+      // a fresh connection starts from "nothing synced yet": everything here is merged in, nothing is deleted. Before the
+      // setup is kept: the other open apps start syncing the moment it is
+      forget();
+      put(CFG, cfg);
+    } finally { joining = false }
     await sync();
     if (state === 'error') throw new Error(msg);
   }
   function disconnect() {
-    cfg = null; put(CFG, null); ls.removeItem(CFG);
-    Object.keys(ls).filter(k => k.startsWith('isx.sync.base.') || k.startsWith('isx.sync.del.')).forEach(k => ls.removeItem(k));
-    setState('off');
+    cfg = null; tries = 0; refused = false; clearTimeout(timer); put(CFG, null); ls.removeItem(CFG); forget(); setState('off');
+  }
+  // a new GitHub token for the same gist and passphrase: they run out (after 30 days unless a longer time was chosen)
+  async function renew(token) {
+    const old = cfg; joining = true; cfg = { ...cfg, token };
+    try { await gh(`${API}/${cfg.gist}`); put(CFG, cfg); refused = false; tries = 0 } catch (e) { cfg = old; throw e } finally { joining = false }
+    await sync();
   }
 
   /* ---------- ui: a small badge, and a dialog ---------- */
@@ -363,6 +464,7 @@
   #isx-sd .row .pri{background:var(--accent);color:var(--on-accent)}#isx-sd .row .pri:disabled{opacity:.6}
   #isx-sd .row .ghost{flex:0 0 auto;background:none;color:var(--text-secondary);font-weight:500}
   #isx-sd button.off{display:block;margin:12px auto 0;min-height:44px;padding:0 16px;border:0;background:none;color:var(--error-text);font:500 15px var(--ui-f);cursor:pointer;border-radius:999px}
+  #isx-sd .tok{margin:0 0 18px}#isx-sd .tok[hidden]{display:none}#isx-sd .tok .row{margin-top:14px}
   #isx-sd .err{color:var(--error-text);margin:12px 0 0}#isx-sd .err:empty{display:none}
   #isx-sd p.db{margin:18px 0 0;font-size:12px;color:var(--text-muted);text-align:center}
   #isx-sd button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -376,6 +478,8 @@
     padding:12px 40px 12px 14px;font:13px/1.5 var(--ui-f);box-shadow:var(--shadow-pop)}
   #isx-full b{color:var(--error-text);display:block;margin-bottom:2px}
   #isx-full button{position:absolute;top:6px;right:6px;width:32px;height:32px;background:none;border:0;color:var(--text-primary);font-size:14px;cursor:pointer}`;
+  // the copy of the sheet that slides away when it closes (ui.js) has no id: its class gives it the same look
+  css.textContent = css.textContent.replace(/#isx-sd(?![\w-])/g, ':is(#isx-sd,.isx-sd)');
   const badge = document.createElement('button');
   badge.id = 'isx-sync'; badge.type = 'button'; badge.setAttribute('aria-label', 'Sync settings');
   const ago = t => { const s = Math.round((Date.now() - t) / 1000); return s < 60 ? 'now' : s < 3600 ? Math.round(s / 60) + 'm' : Math.round(s / 3600) + 'h' };
@@ -387,17 +491,29 @@
     const said = { off: 'Sync is off', busy: 'Syncing', ok: ago(last) === 'now' ? 'Synced just now' : 'Synced ' + ago(last) + ' ago', error: 'Sync error', offline: 'Offline, will sync when back online', idle: 'Sync' }[state] || 'Sync';
     badge.setAttribute('aria-label', said + (msg ? ': ' + msg : '') + '. Sync settings');
     badge.title = said + (msg ? ': ' + msg : '');
+    // the open sheet says the same as the cloud, as it changes
+    const st = document.querySelector('#isx-sd[open] .st'); if (!st || !cfg) return;
+    if (st.outerHTML !== status()) st.outerHTML = status();
+    document.querySelector('#isx-sd .tok').hidden = !refused;
   }
+  const status = () => {
+    const said = state === 'ok' ? (ago(last) === 'now' ? 'Synced just now' : 'Synced ' + ago(last) + ' ago') : state === 'error' ? 'Not syncing' : state === 'busy' ? 'Syncing…'
+      : state === 'offline' ? 'Offline' : 'Connected';
+    const more = state === 'error' ? esc(msg) + '. What you record stays on this device until it syncs.' : state === 'offline' ? 'It will sync when you are back online.' : '';
+    return `<div class="st ${({ ok: 'ok', busy: 'busy', error: 'error', offline: 'offline' })[state] || 'idle'}">${ICON}<div><b>${said}</b>${more ? `<small>${more}</small>` : ''}</div></div>`;
+  };
+  const NEWTOKEN = 'https://github.com/settings/tokens/new?scopes=gist&amp;description=ISIONXXX%20sync';
   const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   function dialog() {
     let d = document.getElementById('isx-sd');
-    if (!d) { d = document.createElement('dialog'); d.id = 'isx-sd'; document.body.appendChild(d) }
+    if (!d) { d = document.createElement('dialog'); d.id = d.className = 'isx-sd'; document.body.appendChild(d) }
     const draw = (mode, note = '') => {
       if (cfg) {
-        const said = state === 'ok' ? (ago(last) === 'now' ? 'Synced just now' : 'Synced ' + ago(last) + ' ago') : state === 'error' ? 'Sync error' : state === 'busy' ? 'Syncing…'
-          : state === 'offline' ? 'Offline' : 'Connected';
         d.innerHTML = `<h3>Sync</h3>
-          <div class="st ${({ ok: 'ok', busy: 'busy', error: 'error', offline: 'offline' })[state] || 'idle'}">${ICON}<div><b>${said}</b>${state === 'error' ? `<small>${esc(msg)}</small>` : state === 'offline' ? '<small>It will sync when you are back online.</small>' : ''}</div></div>
+          ${status()}
+          <div class="tok"${refused ? '' : ' hidden'}><p><a href="${NEWTOKEN}" target="_blank" rel="noopener">Make a new token on GitHub</a> (classic, scope <b>gist</b>, expiration <b>No expiration</b>) and paste it here. Do the same on your other devices. Nothing is lost meanwhile.</p>
+            <label for="isx-sd-fresh">New GitHub token</label><input id="isx-sd-fresh" name="fresh" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="ghp_…">
+            <p class="err" role="alert"></p><div class="row"><button type="button" class="pri" data-x="token">Use this token</button></div></div>
           <p>All ISIONXXX apps on this site share this setup. Your data is encrypted before it leaves this device.</p>
           <label for="isx-sd-out">Sync code for your other devices</label><textarea id="isx-sd-out" rows="3" readonly>${esc(code(cfg))}</textarea>
           <small class="hint">Paste it on another device to connect it. Treat it like a password: it opens your data.</small>
@@ -409,7 +525,7 @@
           <p>Keep every app the same on your phone and your computer. Your data is encrypted on this device before it leaves.</p>
           <div class="seg" role="tablist" aria-label="How to connect"><button type="button" role="tab" aria-selected="${mode === 'new'}" data-m="new" class="${mode === 'new' ? 'on' : ''}">First device</button><button type="button" role="tab" aria-selected="${mode === 'code'}" data-m="code" class="${mode === 'code' ? 'on' : ''}">I have a sync code</button></div>
           ${mode === 'new' ? `<p>Your data goes to a private, encrypted gist on your GitHub. You need a GitHub token that can only touch gists:
-            <a href="https://github.com/settings/tokens/new?scopes=gist&description=ISIONXXX%20sync" target="_blank" rel="noopener">create one here</a> (classic token, scope <b>gist</b>, no expiry or a long one).</p>
+            <a href="${NEWTOKEN}" target="_blank" rel="noopener">create one here</a> (classic token, scope <b>gist</b>, expiration <b>No expiration</b>: the 30 days it offers would stop sync after a month).</p>
             <label for="isx-sd-token">GitHub token</label><input id="isx-sd-token" name="token" autocomplete="off" spellcheck="false" placeholder="ghp_…">
             <label for="isx-sd-pass">Passphrase</label><input id="isx-sd-pass" name="pass" type="password" autocomplete="new-password"><small class="hint">It encrypts your data. Write it down.</small>
             <label for="isx-sd-gist">Existing gist id <span>(optional)</span></label><input id="isx-sd-gist" name="gist" autocomplete="off" spellcheck="false"><small class="hint">Leave it blank to create one.</small>`
@@ -426,7 +542,13 @@
       d.querySelectorAll('[data-x]').forEach(b => b.onclick = async () => {
         const x = b.dataset.x, v = n => (d.querySelector(`[name=${n}]`)?.value || '').trim();
         if (x === 'close') return d.close();
-        if (x === 'now') { await sync(); return draw() }
+        if (x === 'now') return void sync();
+        if (x === 'token') {
+          const err = d.querySelector('.tok .err'); if (!v('fresh')) { err.textContent = 'Paste the new token first'; return }
+          b.textContent = 'Checking…'; b.disabled = true;
+          try { await renew(v('fresh')); draw() } catch (e) { err.textContent = e.token ? 'GitHub didn\'t accept that token' : e.message; b.textContent = 'Use this token'; b.disabled = false }
+          return;
+        }
         if (x === 'copy') { try { await navigator.clipboard.writeText(code(cfg)); b.textContent = 'Copied' } catch (e) { d.querySelector('textarea').select() } return }
         if (x === 'off') {
           const msg = 'Your data stays here and in the gist.', go = ok => { if (ok) { disconnect(); draw('new') } };
@@ -459,8 +581,11 @@
     // keep it there if the app re-renders its header
     new MutationObserver(() => { if (!badge.isConnected) place() }).observe(document.body, { childList: true, subtree: true });
     if (sessionStorage.getItem('isx.sync.reloaded')) { sessionStorage.removeItem('isx.sync.reloaded'); last = Date.now(); setState('ok', 'Updated from another device') }
-    if (cfg) { sync(); setInterval(() => { if (!document.hidden) sync() }, EVERY) }
-    document.addEventListener('visibilitychange', () => { if (!document.hidden && cfg && Date.now() - last > 15e3) sync() });
+    if (cfg) sync();
+    // the setup came back with the rest of the data (db.js: a browser that lost its localStorage)
+    window.ISXDB?.ready.then(reread);
+    setInterval(() => { if (cfg && !document.hidden) sync() }, EVERY);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) return; reread(); if (cfg && Date.now() - last > 15e3) sync() });
     addEventListener('online', () => cfg && sync());
     setInterval(paint, 30e3);
   }

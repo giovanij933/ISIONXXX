@@ -13,7 +13,8 @@
      later). It also lets a copy of an app that hasn't updated yet keep reading and writing the same data.
    - On open, the two are compared: a key whose localStorage copy differs from the database was written by such an
      app, or after the database write was cut short, so the copy is taken into the database. A key the copy no longer
-     has was deleted the same way.
+     has was deleted the same way. With no copy of anything, though, and a database that has data, nothing was deleted:
+     the browser lost its localStorage. Everything is copied back, and the app's script waits for that.
    - A key that no longer fits in localStorage lives in the database alone (listed in isx.db.only): its copy is
      removed to free the space, the save succeeds instead of failing, and on the next open the app's script waits the
      few milliseconds it takes to read it back.
@@ -33,6 +34,8 @@
   const ONLY = readOnly();            // keys that live in the database alone
   const MEM = new Map();              // their values, once read
   const HELD = new Map();             // keys another page deleted, until this page knows whether they moved (below)
+  // localStorage empty when the page opened: a first open, or a browser that lost it (hydrate, below, tells them apart)
+  let bare = false; try { bare = !ls.length } catch (e) {}
   let db = null, hydrated = false, broken = false, early = false;
   const idb = (() => { try { return window.indexedDB || null } catch (e) { return null } })();
   let ok, fail; const ready = new Promise(r => { ok = r });
@@ -177,17 +180,25 @@
     const D = new Map(keys.map((k, i) => [k, vals[i]]));
     list(D.get(ONLYK)).forEach(k => ONLY.add(k));
     const L = new Map(); for (let i = 0; i < ls.length; i++) { const k = ls.key(i); if (k !== ONLYK) L.set(k, raw.get.call(ls, k)) }
+    // localStorage was lost and no page has put it back yet (the mark below is the first thing written after that)
+    const lost = bare && !L.has('isx.db.asked') && keys.some(k => !k.startsWith('isx.db.')), back = [];
+    // a first open whose database was slow to answer started with all there is
+    if (bare && !lost) early = false;
     L.forEach((v, k) => {
-      if (ONLY.has(k)) {
-        // an app that hasn't updated wrote a key that lives in the database alone: keep the database's (it holds
-        // everything this device saved), park the other next to it, and free the space
+      if (ONLY.has(k) || lost && early && D.has(k)) {
+        // an app that hasn't updated wrote a key that lives in the database alone (or this page's app, which couldn't
+        // wait any longer, wrote its empty start): keep the database's (it holds everything this device saved), park
+        // the other next to it, and free the space
         if (D.has(k) && D.get(k) !== v) queue('isx.db.parked.' + k + '.' + Date.now(), v);
         try { raw.del.call(ls, k) } catch (e) {}
+        L.delete(k);
       } else if (D.get(k) !== v) queue(k, v);
     });
     D.forEach((v, k) => {
       if (ONLY.has(k)) MEM.set(k, v);
-      else if (!L.has(k) && !k.startsWith('isx.db.')) queue(k, null);
+      else if (L.has(k) || k.startsWith('isx.db.')) return;
+      else if (!lost) queue(k, null);
+      else { try { raw.set.call(ls, k, v) } catch (e) { ONLY.add(k); MEM.set(k, v) } back.push([k, v]) }
     });
     // listed but missing from the database (it was cleared): nothing to read, so it is no longer "database only"
     const gone = [...ONLY].filter(k => !D.has(k)); gone.forEach(k => ONLY.delete(k)); saveOnly(gone);
@@ -198,6 +209,8 @@
     // ask the browser, once, to keep this site's data under storage pressure (installed apps usually get it; Firefox
     // asks the person, so not on every open)
     try { if (!raw.get.call(ls, 'isx.db.asked')) { raw.set.call(ls, 'isx.db.asked', '1'); navigator.storage?.persist?.() } } catch (e) {}
+    // sync.js, which had read its setup and counted the storage before this, hears of what came back
+    back.forEach(([k, v]) => fire(k, null, v));
   }
   // a first open WebKit fails is tried once more before the page runs without the database
   const opened = idb ? hydrate().catch(() => { try { db?.close() } catch (e) {} db = null; return new Promise(r => setTimeout(r, 300)).then(hydrate) })
@@ -216,9 +229,9 @@
     go();
   }
   const parsed = new Promise(r => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', r, { once: true }) : r());
-  // nothing lives in the database alone: start as soon as the page is parsed, as before; otherwise wait for it to be
-  // read (a few ms), but never more than 8 s
-  Promise.all([parsed, ONLY.size ? Promise.race([ready, new Promise(r => setTimeout(() => { if (!hydrated) early = true; r() }, 8000))]) : null]).then(run);
+  // nothing lives in the database alone: start as soon as the page is parsed, as before; otherwise, or with an empty
+  // localStorage, wait for it to be read (a few ms), but never more than 8 s (4 with nothing to go by)
+  Promise.all([parsed, ONLY.size || bare ? Promise.race([ready, new Promise(r => setTimeout(() => { if (!hydrated) early = true; r() }, ONLY.size ? 8000 : 4000))]) : null]).then(run);
 
   async function info() {
     await ready;
