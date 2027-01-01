@@ -1233,6 +1233,10 @@ day's loss limit came late.
   are filled in from the last trades that had them, and blank when there are none. It only asks for what's missing.
 - When it knows both it asks nothing and says "$1.24 fees a contract as last time".
 - A file whose fee columns are all $0 (NinjaTrader without a commission template) is asked about too.
+- *Nothing comes in twice.* A trade filed under DEFAULT came from a file without accounts. When its file is imported
+  again with one, it's the same trade: it gets the account, and the fees it lacked ("63 already here, now with their
+  account and fees"). So what was imported at $0 is put right by importing the same file again. The same fills under two
+  named accounts stay two trades.
 - Every import can be undone whole for ten seconds.
 - `UI.ask` takes several labelled fields for it.
 

@@ -179,9 +179,10 @@ kept, and what comes next waits for it (2rr); a week begun on a Friday without m
 what's left of it (2ss), with its date once and no "0 of 1 day on target" before the next morning (2vv); and files as
 Tradovate, NinjaTrader and TopstepX export them, each trade's side, size, prices, fees and time compared (2tt).
 And an import that asks once for what its file leaves out (2xx): the account and each market's fees, filled in the next
-time and not asked again, the trades' net worked out with them, and Undo taking the whole import out. And JOURNAL
-working each of 2,400 trades out once (2ww), however many filters, months and sheets are opened, and again after an
-edit, a deletion, a new trade or another rollover, with the page the same as one opened fresh.
+time and not asked again, the trades' net worked out with them, trades imported without them getting them from the same
+file with nothing in twice, and Undo taking the whole import out. And JOURNAL working each of 2,400 trades out once
+(2ww), however many filters, months and sheets are opened, and again after an edit, a deletion, a new trade or another
+rollover, with the page the same as one opened fresh.
 
 And the logs as a timeline (2gg), in all six apps on a 360 px phone: every day starts with its header ("Today",
 "Yesterday", "Mon, Dec 7"), 20 rows a page, each under a day giving its time alone, "Page 1 of N" for N twenties with

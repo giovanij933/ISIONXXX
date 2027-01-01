@@ -1682,7 +1682,7 @@ async function main() {
     assert.match((await sub('2027-11-26T09:00:00'))[0], /^Day after Thanksgiving · short session$/);
   });
 
-  await check('An import asks once for what its file leaves out (2xx): the account, and what a contract costs in each market; then it takes the last fees by itself, says so, and comes off whole with Undo', async p => {
+  await check('An import asks once for what its file leaves out (2xx): the account, and what a contract costs in each market; then it takes the last fees by itself, says so, and comes off whole with Undo. What was imported without them gets them from the same file, and nothing comes in twice', async p => {
     await alone(p, 'JOURNAL', '2027-01-05T16:10:00', J0());
     const give = (name, csv) => p.setInputFiles('#file', { name, mimeType: 'text/csv', buffer: Buffer.from(csv) }), F = p.locator('dialog.ui-cf[open] input');
     const asked = async () => { await F.first().waitFor(); await p.waitForTimeout(350); return p.evaluate(() => [...document.querySelectorAll('dialog.ui-cf[open] input')].map(i => [i.closest('label')?.textContent.trim() || '', i.value])) };
@@ -1704,6 +1704,16 @@ async function main() {
     // a platform that says $0 (NinjaTrader without a commission template) is asked about, the last fees filled in
     await give('NinjaTrader Grid.csv', 'Instrument,Account,Market pos.,Qty,Entry price,Exit price,Entry time,Exit time,Commission\nMNQ 03-27,SIM,Long,2,21450.25,21460.25,1/5/2027 1:31:05 PM,1/5/2027 1:33:10 PM,$0.00\n');
     assert.deepEqual(await asked(), [['MNQ, $ a contract', '1.24']]); await F.nth(0).fill('0'); await yes(); await n(6); assert.deepEqual((await fees())[5], ['SIM', 'MNQ', 0]);
+    // imported before it asked: under DEFAULT, at $0. The same file again gives them their account and fees and brings in only what's new; Undo puts both back
+    const A = [['MNQH7', 3, 21450.25, 21460.25, '01/04/2027', '09:31:05', '09:33:10'], ['NQH7', 1, 21440, 21445, '01/04/2027', '10:44:30', '10:50:00']], B = [['MNQH7', 2, 21450.25, 21460.25, '01/05/2027', '09:31:05', '09:33:10']];
+    await p.evaluate(() => { S.trades = S.trades.slice(0, 2).map(t => ({ ...t, account: 'DEFAULT', fee: 0 })); save(); render() });
+    await give('Performance.csv', perf([...A, ...B])); assert.deepEqual(await asked(), [['Account', ''], ['MNQ, $ a contract', ''], ['NQ, $ a contract', '']]);
+    await F.nth(0).fill('6513891'); await F.nth(1).fill('1.24'); await F.nth(2).fill('4.5'); await yes(); await n(3); assert.deepEqual(await fees(), [['6513891', 'MNQ', 3.72], ['6513891', 'NQ', 4.5], ['6513891', 'MNQ', 2.48]]);
+    await p.waitForFunction(() => /^Imported 1 trade · 2 already here, now with their account and fees/.test([...document.querySelectorAll('.ui-undo')].at(-1)?.textContent)); await tap(p, '.ui-undo-b'); await n(2); assert.deepEqual(await fees(), [['DEFAULT', 'MNQ', 0], ['DEFAULT', 'NQ', 0]]);
+    await give('Position History.csv', H + '6513891,NQH7,1,21440,21445,01/04/2027 10:44:30,01/04/2027 10:50:00\n'); await asked(); await F.nth(0).fill('4.5'); await yes(); await p.waitForFunction(() => S.trades[1].account === '6513891'); assert.deepEqual(await fees(), [['DEFAULT', 'MNQ', 0], ['6513891', 'NQ', 4.5]], 'from a file with accounts too');
+    // the same fills in a second account are trades of their own; and a file that has some trades already starts from their account
+    await give('Performance.csv', perf(A)); await asked(); await F.nth(1).fill('1.24'); await yes(); await p.waitForFunction(() => S.trades[0].fee === 3.72); await give('Performance.csv', perf(A)); await asked(); await F.nth(0).fill('APEX-2'); await yes(); await n(4);
+    await p.evaluate(() => { S.trades.push({ ...S.trades[3], id: 'later', account: 'APEX-3', open: Date.now() - 1e5, close: Date.now() }); S.trades.splice(2, 2); save(); render() }); await give('Performance.csv', perf([...A, ...B])); assert.deepEqual((await asked())[0], ['Account', '6513891']); await yes(); await n(4); assert.deepEqual((await fees())[3], ['6513891', 'MNQ', 2.48]);
     // the sample's fees aren't mine
     await p.evaluate(() => { S.trades = []; sample() }); const k = await p.evaluate(() => S.trades.length); await give('Position History.csv', H + '6513891,NQH7,1,21470,21480,01/05/2027 10:51:05,01/05/2027 10:53:10\n');
     assert.deepEqual(await asked(), [['NQ, $ a contract', '']]); await yes(); await n(k + 1);
