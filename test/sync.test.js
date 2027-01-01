@@ -28,13 +28,19 @@ async function main() {
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   let failed = 0, passed = 0;
   const errs = [];
+  // PART=2/2: every other check, from the second on, so that all.sh can run the two halves at once
+  const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number); let nth = 0;
+  // a check still waiting after four minutes (on a question nobody answers, say) fails: it held the whole run up to its
+  // time limit, without a word of which one it was
+  const ended = f => { let t; return Promise.race([f, new Promise((_, no) => { t = setTimeout(() => no(new Error('still waiting after 4 minutes')), 24e4) })]).finally(() => clearTimeout(t)) };
   // one gist per check; each device is a browser context (its own storage) syncing to it with the same sync code
   const check = async (name, fn) => {
+    if (nth++ % PARTS !== PART - 1) return;
     // NET.failPatch: every upload fails (the connection dropped as iOS suspended the app, or GitHub said no).
     // NET.answer(request): what GitHub answers instead (a status, or 'abort' for no connection). NET.slow: how long an
-    // upload takes, ms. NET.ups: the uploads so far. Like GitHub's, the gist has a version for each upload (VERS), and an
-    // answer lists them, the newest first
-    const GIST = {}, NET = { failPatch: false, failed: 0, answer: null, slow: 0, ups: 0 }, VERS = [{ version: 'v0', files: {} }], ctxs = [];
+    // upload takes, ms. NET.ups: the uploads so far. NET.before(context): what happens while an upload of that device is
+    // on its way. Like GitHub's, the gist has a version for each upload (VERS), and an answer lists them, the newest first
+    const GIST = {}, NET = { failPatch: false, failed: 0, answer: null, slow: 0, ups: 0, before: null }, VERS = [{ version: 'v0', files: {} }], ctxs = [];
     // init: a script each of the device's pages runs first (a database that fails, a localStorage that's full)
     const device = async (plant, init) => {
       const c = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
@@ -45,7 +51,7 @@ async function main() {
         if (no === 'abort') return r.abort();
         if (no) return r.fulfill({ status: no, contentType: 'application/json', body: '{"message":"test"}' });
         if (q.method() === 'PATCH' && NET.failPatch) { NET.failed++; return r.abort() }
-        if (q.method() === 'PATCH') { const f = JSON.parse(q.postData()).files; NET.ups++; await new Promise(ok => setTimeout(ok, NET.slow / 2));
+        if (q.method() === 'PATCH') { const f = JSON.parse(q.postData()).files; NET.ups++; await NET.before?.(c); await new Promise(ok => setTimeout(ok, NET.slow / 2));
           for (const k in f) { if (f[k] == null) delete GIST[k]; else GIST[k] = f[k].content } VERS.push({ version: 'v' + VERS.length, files: { ...GIST } }) }
         const files = Object.entries(at ? VERS.find(v => v.version === at[1]).files : GIST).map(([k, v]) => [k, { filename: k, content: v, truncated: false }]), history = VERS.slice().reverse().map(v => ({ version: v.version }));
         if (q.method() === 'PATCH') await new Promise(ok => setTimeout(ok, NET.slow / 2));
@@ -63,7 +69,7 @@ async function main() {
       p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
       return p;
     };
-    try { await fn(device, GIST, NET); passed++; console.log('PASS ' + name); }
+    try { await ended(fn(device, GIST, NET)); passed++; console.log('PASS ' + name); }
     catch (e) { failed++; console.log('FAIL ' + name + '\n  ' + String(e && e.stack || e).split('\n').slice(0, 4).join('\n  ')); }
     for (const c of ctxs) await c.close();
   };
@@ -293,7 +299,7 @@ async function main() {
     const mac = await device(); await up(mac, 'JOURNAL'); await go(mac); await mac.waitForTimeout(600); await go(phone);
     const n = async p => (await stored(p, 'isx.journal.v1')).trades.length;
     assert.deepEqual([await n(phone), await n(mac)], [4, 4]);
-    await mac.evaluate(() => importCSV('Account,Contract,Side,Qty,Entry,Exit,Opened,Closed\n' + Array(3).fill('B,MNQH7,Long,1,21500,21510,2027-01-04 09:31:05,2027-01-04 09:32:05').join('\n'))); await mac.waitForTimeout(3500); await go(mac); await go(phone); await phone.waitForTimeout(600);
+    await mac.evaluate(() => importCSV('Account,Contract,Side,Qty,Entry,Exit,Opened,Closed,Fee\n' + Array(3).fill('B,MNQH7,Long,1,21500,21510,2027-01-04 09:31:05,2027-01-04 09:32:05,1.24').join('\n'))); await mac.waitForTimeout(3500); await go(mac); await go(phone); await phone.waitForTimeout(600);
     assert.deepEqual([await n(phone), await n(mac)], [7, 7], 'three more, imported on the mac');
   });
 
@@ -360,9 +366,80 @@ async function main() {
     assert.equal(NET.ups - before, 1, 'one upload, not given up and started over');
   });
 
-  await check('no browser JavaScript errors', async () => { assert.deepEqual(errs, []) });
+  // a year of it kept quick (ARCHITECTURE.md 2ww)
+  const fails = p => p.evaluate(() => ISXSync.sync()).catch(() => {}).then(() => p.waitForFunction(() => ISXSync.state === 'error', null, { timeout: 20000 })).then(() => p.evaluate(() => ISXSync.msg));
+  const deals = n => Array.from({ length: n }, (_, i) => ({ id: 'd' + i, account: 'APEX-1', contract: 'MNQH7', side: i % 3 ? 'Long' : 'Short', qty: 1 + i % 5, entry: 21000 + i % 997 / 4, exit: 21005 + i % 613 / 4, open: 1799e9 + i * 4e5, close: 1799e9 + i * 4e5 + 9e4, mult: 2, fee: 2.22, comm: 0, note: '' }));
+  await check('From February 2027 what goes up is packed, a fifth of the size or less, and every device reads both kinds; one that can\'t says so, sends nothing and keeps its own', async (device, GIST, NET) => {
+    const F = 'isx.journal.v1.enc', kind = () => JSON.parse(GIST[F]).v, n = async p => (await stored(p, 'isx.journal.v1')).trades.length;
+    const at = async (p, day) => { await p.context().clock.install({ time: new Date(day + 'T12:00:00') }); await up(p, 'JOURNAL') };
+    const add = async (p, id) => { await p.evaluate(t => { S.trades.push(t); save() }, { ...trade(id, 5, 21500), open: 18e11, close: 18e11 + 1e6 + id.length * 1e3 }); await go(p); await p.waitForTimeout(400); await settle(p) };
+    const jan = await device({ 'isx.journal.v1': { trades: deals(2000), notes: {}, plans: {}, reviews: {}, roll: 18, maxLoss: null } }); await at(jan, '2027-01-20'); await go(jan);
+    const plain = GIST[F].length; assert.equal(kind(), 1, 'in January as it was, which a device that hasn\'t updated can read');
+    const feb = await device(); await at(feb, '2027-02-02'); await go(feb); await feb.waitForTimeout(400); await settle(feb); assert.equal(await n(feb), 2000, 'February reads January\'s');
+    await add(feb, 'x'); assert.equal(kind(), 2); assert.ok(GIST[F].length < plain / 5, `packed: ${GIST[F].length} of ${plain} characters`);
+    await go(jan); await jan.waitForTimeout(400); await settle(jan); assert.equal(await n(jan), 2001, 'and a device still on January\'s date reads the packed one');
+    // a browser that can't pack sends it as before; the others go on
+    const lite = await device(null, () => { delete window.CompressionStream }); await at(lite, '2027-02-02'); await go(lite); await lite.waitForTimeout(400); await settle(lite); await add(lite, 'xx'); assert.deepEqual([kind(), await n(lite)], [1, 2002]);
+    await go(feb); await feb.waitForTimeout(400); await settle(feb); await add(feb, 'xxx'); assert.deepEqual([kind(), await n(feb)], [2, 2003]);
+    // one that can't unpack, and a format newer than this version: said, nothing sent, nothing lost
+    const before = NET.ups, file = GIST[F], none = await device({ 'isx.journal.v1': { trades: [trade('own', 5, 21000)], notes: {}, plans: {}, reviews: {}, roll: 18, maxLoss: null } }, () => { delete window.CompressionStream; delete window.DecompressionStream });
+    await at(none, '2027-02-02'); assert.match(await fails(none), /too old to read/); assert.equal(await n(none), 1);
+    GIST[F] = JSON.stringify({ ...JSON.parse(file), v: 3 }); assert.match(await fails(feb), /newer version/); assert.deepEqual([await n(feb), NET.ups - before], [2003, 0]);
+    GIST[F] = file; await go(feb);
+  });
+
+  await check('With nothing changed a sync reads nothing again, and an entry goes up without it: only another device\'s change is decrypted', async (device, GIST, NET) => {
+    const count = () => { const d = SubtleCrypto.prototype.decrypt; window.__read = 0; SubtleCrypto.prototype.decrypt = function (...a) { window.__read++; return d.apply(this, a) } };
+    const phone = await device({ 'isx.mind.v1': { log: [sit('x', 60)], notes: {}, goal: 70 } }, count); await up(phone, 'MEDITATE'); await go(phone);
+    const read = () => phone.evaluate(() => window.__read), r0 = await read(), u0 = NET.ups; for (let i = 0; i < 3; i++) await go(phone);
+    assert.deepEqual([await read() - r0, NET.ups - u0], [0, 0], 'nothing changed');
+    await phone.evaluate(e => { S.log.push(e); save() }, sit('new', 1)); await go(phone); assert.deepEqual([await read() - r0, NET.ups - u0], [0, 1], 'an entry of its own');
+    const mac = await device(); await up(mac, 'MEDITATE'); await go(mac); await mac.waitForTimeout(400); await settle(mac); assert.deepEqual((await mindOf(mac)).ids, ['new', 'x']);
+    await mac.evaluate(() => { S.log = S.log.filter(e => e.id !== 'x'); S.goal = 90; save() }); await go(mac);
+    await go(phone); await phone.waitForTimeout(400); await settle(phone); assert.deepEqual([(await mindOf(phone)).ids, (await mindOf(phone)).goal], [['new'], 90], 'the other\'s deletion and goal');
+    // the file gone from the gist is put back from what is here
+    delete GIST['isx.mind.v1.enc']; await go(phone); assert.ok(GIST['isx.mind.v1.enc']);
+  });
+
+  await check('Four uploads in a row that each met another device\'s: what the last one brought together still goes up', async (device, GIST, NET) => {
+    const start = { 'isx.mind.v1': { log: [sit('x', 60)], notes: {}, goal: 70 } }, phone = await device(start), mac = await device(start);
+    await up(phone, 'MEDITATE'); await go(phone); await up(mac, 'MEDITATE'); await go(mac); await go(phone);
+    for (const p of [phone, mac]) await p.evaluate(() => document.body.insertAdjacentHTML('beforeend', '<dialog open></dialog>'));   // (a sheet open: no reload, which would read it all anew)
+    let n = 0; NET.before = async c => { if (c !== phone.context() || n === 4) return; n++; await mac.evaluate(e => { S.log.push(e); save(); return ISXSync.sync() }, sit('m' + n, n)) };
+    await phone.evaluate(e => { S.log.push(e); save() }, sit('p', 30)); await go(phone).catch(() => {}); assert.equal(n, 4); await phone.waitForTimeout(2500); await settle(phone);
+    const ipad = await device(); await up(ipad, 'MEDITATE'); await go(ipad); await ipad.waitForTimeout(400); await settle(ipad);
+    assert.deepEqual((await mindOf(ipad)).ids, ['m1', 'm2', 'm3', 'm4', 'p', 'x'], 'a third device has all of it');
+  });
+
+  await check('One entry listed twice is one entry: it isn\'t taken for a twin and deleted', async device => {
+    const x = sit('x', 60), phone = await device({ 'isx.mind.v1': { log: [x, { ...x }, sit('y', 50)], notes: {}, goal: 70 } }); await up(phone, 'MEDITATE'); await go(phone);
+    const mac = await device(); await up(mac, 'MEDITATE'); await go(mac); await mac.waitForTimeout(400); await settle(mac); await go(phone); await phone.waitForTimeout(400); await settle(phone);
+    assert.deepEqual([await mindOf(phone), await mindOf(mac)].map(m => m.ids), [['x', 'y'], ['x', 'y']]);
+  });
+
+  // the merge by itself, on made-up edits on two devices from one copy (taken out of sync.js: no page needed)
+  await check('The merge, on 12,000 made-up pairs of edits: nothing recorded is lost, nothing deleted comes back, both devices end the same', async () => {
+    const src = await fs.readFile(path.join(SITE, 'ISIONXXX/sync.js'), 'utf8'), a = src.indexOf('/* ---------- merge ---------- */'), b = src.indexOf('/* ---------- crypto ---------- */'); assert.ok(a > 0 && b > a);
+    const { merge, dedupe, same, ids } = new Function(src.slice(a, b) + '\nreturn { merge, dedupe, same, ids };')();
+    let seed = 7919, uid = 0; const r = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, ri = n => Math.floor(r() * n), copy = x => JSON.parse(JSON.stringify(x));
+    const rec = () => ({ id: 'r' + uid++, at: uid * 6e4, mins: ri(4) * 5, ...(r() < .3 ? { note: 'n' + ri(3) } : {}), ...(r() < .2 ? { reps: [{ id: 'q' + uid++, t: uid }] } : {}) });
+    const doc = () => ({ log: Array.from({ length: ri(9) }, rec), goal: ri(4) * 10, notes: Object.fromEntries(Array.from({ length: ri(4) }, () => ['d' + ri(6), 'n' + ri(3)])) });
+    const edit = x => { x = copy(x); for (let n = ri(5); n--;) { const L = x.log, i = ri(L.length || 1);
+      [() => L[i] && (L[i].mins = ri(60)), () => L[i] && (L[i].note = 'e' + ri(9)), () => L.splice(i, 1), () => L.push(rec()), () => L.sort(() => r() - .5), () => { x.goal = ri(99) }, () => { x.notes['d' + ri(6)] = 'e' + ri(9) }][ri(7)]() } return x };
+    for (let i = 0; i < 12000; i++) {
+      const base = doc(), L = edit(base), R = edit(base), was = JSON.stringify([base, L, R]), had = ids(base), gone = [...had].filter(x => !ids(L).has(x) || !ids(R).has(x));
+      const one = new Set(gone), two = new Set(gone), A = dedupe(merge(base, L, R, one), one), B = dedupe(merge(base, R, L, two), two), at = `round ${i}: ${was}`;
+      assert.equal(JSON.stringify([base, L, R]), was, 'what came in is left alone');
+      const want = [...new Set([...ids(L), ...ids(R)])].filter(x => !gone.includes(x)).sort(); assert.deepEqual([...ids(A)].sort(), want, at); assert.deepEqual([...ids(B)].sort(), want, at);
+      // one device's edits alone are taken whole; brought together again, nothing moves
+      assert.ok(same(dedupe(merge(base, L, base, new Set([...had].filter(x => !ids(L).has(x)))), new Set()), L) && same(dedupe(merge(base, base, R, new Set([...had].filter(x => !ids(R).has(x)))), new Set()), R), at);
+      assert.ok(same(merge(A, A, copy(A), new Set()), A), at);
+    }
+  });
+
   await browser.close(); server.close();
-  console.log(`\n${failed ? `FAIL: ${failed} sync check${failed === 1 ? '' : 's'} failed` : `PASS: ${passed} sync checks`}`);
+  if (errs.length) { failed++; console.log('FAIL browser JavaScript errors\n  ' + errs.slice(0, 5).join('\n  ')) } else { passed++; console.log('PASS no browser JavaScript errors') }
+  console.log(`\n${failed ? `FAIL: ${failed} sync check${failed === 1 ? '' : 's'} failed` : `PASS: ${passed} sync checks${PARTS > 1 ? ` (part ${PART} of ${PARTS}, ${nth} in all)` : ''}`}`);
   process.exit(failed ? 1 : 0);
 }
 main().catch(e => { console.error(e); process.exit(1) });

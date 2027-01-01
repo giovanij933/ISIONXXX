@@ -202,25 +202,27 @@
      The browser's dialogs are grey system alerts titled with the site's address, on an iPhone home-screen app too.
        UI.confirm({ title, body, ok = 'OK', cancel = 'Cancel', danger }) → Promise<boolean>
        UI.ask({ title, body, value, placeholder, ok, cancel }) → Promise<string | null>   (null when cancelled)
+       UI.ask({ title, body, fields: [{ label, value, placeholder, num }], … }) → Promise<string[] | null>   several at
+         once, each with its label (num: an amount, typed on the number pad); the first one still empty has the focus
        UI.undo(message, undoFn, { ms = 6000 })   a toast with an Undo button (⌘Z / Ctrl+Z too) while it shows
      A single delete should happen at once and offer UI.undo; UI.confirm is for what can't be taken back (delete
      everything, replace from a backup, discard a session in progress). The sheet is a <dialog>, so it gets the
      apps' glass, rises as a sheet on phones, closes on Escape, a tap outside or a swipe down, and gives focus back. */
-  function sheet({ title, body, ok, cancel, danger, input }) {
+  function sheet({ title, body, ok, cancel, danger, input, fields }) {
     return new Promise(resolve => {
-      const back = document.activeElement, d = document.createElement('dialog'), id = uid('cf'), no = input ? null : false;
+      const back = document.activeElement, d = document.createElement('dialog'), id = uid('cf'), F = fields || (input ? [input] : []), no = F.length ? null : false;
+      const field = f => { const i = `<input class="ui-cf-in" type="text" autocomplete="off"${f.num ? ' inputmode="decimal"' : ''}${f.label ? '' : ` aria-labelledby="${id}t"`} value="${esc(f.value ?? '')}" placeholder="${esc(f.placeholder || '')}">`; return f.label ? `<label class="ui-cf-l">${esc(f.label)}${i}</label>` : i };
       d.className = 'ui-cf'; d.setAttribute('aria-labelledby', id + 't'); if (body) d.setAttribute('aria-describedby', id + 'b');
-      d.innerHTML = `<form><h3 id="${id}t" class="ui-cf-t">${esc(title)}</h3>${body ? `<p id="${id}b" class="ui-cf-b">${esc(body)}</p>` : ''}${input
-        ? `<input class="ui-cf-in" type="text" autocomplete="off" aria-labelledby="${id}t" value="${esc(input.value ?? '')}" placeholder="${esc(input.placeholder || '')}">` : ''}
+      d.innerHTML = `<form><h3 id="${id}t" class="ui-cf-t">${esc(title)}</h3>${body ? `<p id="${id}b" class="ui-cf-b">${esc(body)}</p>` : ''}${F.map(field).join('')}
         <div class="ui-cf-a"><button type="button" class="ui-btn ui-secondary" data-cf="no">${esc(cancel)}</button><button type="submit" class="ui-btn ${danger ? 'ui-danger-fill' : 'ui-primary'}" data-cf="yes">${esc(ok)}</button></div></form>`;
-      const inp = d.querySelector('input');
+      const inps = [...d.querySelectorAll('input')], inp = inps.find(x => !x.value) || inps[0];
       let done = false;
       const finish = v => {
         if (done) return; done = true; if (d.open) d.close(); setTimeout(() => d.remove(), 400);
         try { if (back && back.isConnected) back.focus({ preventScroll: true }) } catch (e) {}
         resolve(v);
       };
-      d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); finish(input ? inp.value.trim() : true) });
+      d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); const v = inps.map(x => x.value.trim()); finish(fields ? v : input ? v[0] : true) });
       d.querySelector('[data-cf=no]').addEventListener('click', () => finish(no));
       d.addEventListener('close', () => finish(no));   // Escape, a swipe down, or closed by the page
       d.addEventListener('click', e => {               // a tap on the backdrop, outside the sheet
@@ -234,7 +236,7 @@
     });
   }
   const confirmSheet = ({ title, body, ok = 'OK', cancel = 'Cancel', danger = false } = {}) => sheet({ title, body, ok, cancel, danger });
-  const ask = ({ title, body, value = '', placeholder = '', ok = 'OK', cancel = 'Cancel' } = {}) => sheet({ title, body, ok, cancel, input: { value, placeholder } });
+  const ask = ({ title, body, value = '', placeholder = '', fields, ok = 'OK', cancel = 'Cancel' } = {}) => sheet({ title, body, ok, cancel, fields, input: { value, placeholder } });
   let undoEl, undoT, undoFn;
   // while it shows, the app's other toasts sit above it (ui.css, html.ui-has-undo): one drawn over it hid the button
   function undoHide() { clearTimeout(undoT); undoFn = null; if (undoEl) undoEl.classList.remove('ui-on'); document.documentElement.classList.remove('ui-has-undo') }
@@ -364,10 +366,10 @@
      render pop and are passed to onDone (not on the first render). Nothing moves under Reduce Motion.          */
   const MEM = { ring: new Map(), count: new Map(), done: new Map(), tl: new Set(), tlInit: false, chart: new Map() };
   function countUp(node, from, to) {
-    const re = /-?\d[\d,]*(\.\d+)?/, m = to.match(re); if (!m) return;
-    const end = +m[0].replace(/,/g, ''), fm = from && from.match(re), start = fm ? +fm[0].replace(/,/g, '') : 0, dp = m[1] ? m[1].length - 1 : 0;
+    const re = /[-−]?\d[\d,]*(\.\d+)?/, num = x => +x[0].replace(/,/g, '').replace('−', '-'), m = to.match(re); if (!m) return;
+    const end = num(m), fm = from && from.match(re), start = fm ? num(fm) : 0, dp = m[1] ? m[1].length - 1 : 0;
     if (start === end) return;
-    const fmt = v => { const s = Math.abs(v).toFixed(dp), [i, f] = s.split('.'); return (v < 0 ? '-' : '') + (m[0].includes(',') ? Number(i).toLocaleString('en-US') : i) + (f ? '.' + f : '') };
+    const fmt = v => { const s = Math.abs(v).toFixed(dp), [i, f] = s.split('.'); return (v < 0 ? '−' : '') + (m[0].includes(',') ? Number(i).toLocaleString('en-US') : i) + (f ? '.' + f : '') };
     const t0 = performance.now(), D = 650;
     // the number gets its own layer while it counts (ui.css .ui-counting), so each frame repaints the number, not the page
     node.classList.add('ui-counting');
@@ -503,7 +505,7 @@
     const t = document.createElement('template'); t.innerHTML = html;
     const nu = cardsOf(t.content);
     if (!sound || !nu || nu.shape !== st.shape || nu.list.length !== st.slots.length) {
-      root.replaceChildren(t.content); LATER.delete(root);
+      lgKeep(root, root, () => root.replaceChildren(t.content)); LATER.delete(root);
       if (nu) PAINT.set(root, { html, shape: nu.shape, n: root.childElementCount, slots: nu.list.map(el => ({ el, src: el.outerHTML, next: null, fresh: 2 })) });
       else PAINT.delete(root);
       return;
@@ -529,7 +531,15 @@
   }
   // fresh: 1 = replaced on screen (UI.animate draws its charts in), 2 = replaced, whether on screen not yet known
   // (UI.animate looks), 3 = replaced off screen (nothing moves), 0 = seen to
-  function put(s, el, src, fresh) { s.el.replaceWith(el); s.el = el; s.src = src; s.next = null; s.fresh = fresh }
+  function put(s, el, src, fresh) { lgKeep(s.el, el, () => s.el.replaceWith(el)); s.el = el; s.src = src; s.next = null; s.fresh = fresh }
+  // the log's filter chips scroll sideways on a phone: drawn again (a filter was picked), they stay where you had them,
+  // the one you tapped still in front of you
+  const LGR = 'table.ui-lg>thead>tr', LGX = new WeakMap();
+  addEventListener('scroll', e => { if (e.target.matches?.(LGR)) LGX.set(e.target, e.target.scrollLeft) }, { capture: true, passive: true });
+  function lgKeep(from, to, draw) {
+    const was = from.querySelector(LGR), x = was && LGX.get(was); draw();
+    const row = x && to.querySelector(LGR); if (row) { row.scrollLeft = x; LGX.set(row, x) }
+  }
   // a card replaced later, off screen: it is simply there. What UI.animate remembers is brought up to date, so the
   // next change to it animates from here
   function putLater(root, st, s, r) {
@@ -806,7 +816,7 @@
     if (!days) body = k ? `<tbody>${top.map(r => o.row(r, false)).join('')}</tbody>` : '';
     else {
       // a row whose time can't be read goes under "No date" (and each pass takes at least one row, so it always ends)
-      const own = r => { const [y, m, d] = String(o.on(r)).split('-').map(Number); return new Date(y, m - 1, d).getTime() };
+      const DAY = new Map(), own = r => { const k = String(o.on(r)); let t = DAY.get(k); if (t === undefined) { const [y, m, d] = k.split('-').map(Number); DAY.set(k, t = new Date(y, m - 1, d).getTime()) } return t };
       const dk = r => { const d = o.on ? own(r) : dayOf(o.at(r)); return isFinite(d) ? d : null }, all = new Map();
       for (const r of rows) { const d = dk(r); let a = all.get(d); if (!a) all.set(d, a = []); a.push(r) }
       for (let i = 0; i < k;) {
@@ -983,7 +993,7 @@
   // on desktop, dropdowns open as a glass list like the ··· menu instead of the browser's own; phones and tablets keep
   // their native picker. The select stays the real control: picking sets its value and fires input + change, so every
   // app's handlers work unchanged. data-native opts out.
-  let selPop = null, selFor = null;
+  let selPop = null, selFor = null, selTop = 0;
   const selDesk = matchMedia('(hover: hover) and (pointer: fine)');
   const selOk = s => selDesk.matches && s && s.tagName === 'SELECT' && !s.multiple && !(s.size > 1) && !s.disabled && !('native' in s.dataset);
   const selClose = (refocus) => {
@@ -1011,7 +1021,7 @@
     if ('popover' in HTMLElement.prototype) pop.popover = 'manual';   // top layer, so it also opens above dialogs
     // inside an open dialog the list must live in the dialog: everything outside a modal dialog is inert
     (s.closest('dialog[open]') || document.body).append(pop); try { pop.showPopover?.() } catch (e) {}
-    const r = s.getBoundingClientRect(), vh = innerHeight, gap = 6;
+    const r = s.getBoundingClientRect(), vh = innerHeight, gap = 6; selTop = r.top;
     pop.style.minWidth = r.width + 'px';
     const below = vh - r.bottom - gap - 8, above = r.top - gap - 8, up = below < 220 && above > below;
     pop.style.maxHeight = Math.max(120, Math.min(360, up ? above : below)) + 'px';
@@ -1045,7 +1055,8 @@
     }
   }, true);
   addEventListener('resize', () => selClose());
-  addEventListener('scroll', e => { if (selPop && !selPop.contains(e.target)) selClose() }, true);
+  // closed when its control moves away from it. A scroll from just before it opened is still reported after, and isn't one
+  addEventListener('scroll', e => { if (selPop && !selPop.contains(e.target) && Math.abs(selFor.getBoundingClientRect().top - selTop) > 2) selClose() }, true);
 
   // no page zoom: the apps stay fixed like a native app. iOS ignores user-scalable=no, so pinches are stopped here too
   ['gesturestart', 'gesturechange'].forEach(t => document.addEventListener(t, e => e.preventDefault(), { passive: false }));
@@ -1717,11 +1728,12 @@
   }
 
   /* ---------- the futures market's days ----------
-     UI.market('YYYY-MM-DD') says whether US futures trade that day: { shut, short, name }. shut: Saturday, Sunday and the
-     three holidays they stay closed (New Year's Day, Good Friday, Christmas; one that falls on a Sunday is kept on Monday,
-     a Saturday Christmas on Friday). short: a holiday they trade half a day on (MLK, Presidents, Memorial, Juneteenth,
-     Independence, Labor, Thanksgiving). name: the holiday's. One rule for JOURNAL, TODAY and the samples (ARCHITECTURE.md
-     2pp). */
+     UI.market('YYYY-MM-DD') says whether US futures trade that day: { shut, short, early, name }. shut: Saturday, Sunday
+     and the three holidays they stay closed (New Year's Day, Good Friday, Christmas; one that falls on a Sunday is kept on
+     Monday, a Saturday Christmas on Friday). short: a holiday they trade half a day on (MLK, Presidents, Memorial,
+     Juneteenth, Independence, Labor, Thanksgiving). early: a trading day of its own beside a holiday that ends early too
+     (the day after Thanksgiving, Christmas Eve, July 3). name: the day's. One rule for JOURNAL, TODAY and the samples
+     (ARCHITECTURE.md 2pp). */
   function market(day) {
     const [y, m, dd] = String(day).split('-').map(Number), d = new Date(y, m - 1, dd), w = d.getDay(), is = (mo, x) => m === mo && dd === x;
     const nth = (mo, wd, n) => 1 + (wd - new Date(y, mo - 1, 1).getDay() + 7) % 7 + 7 * (n - 1);
@@ -1734,7 +1746,8 @@
     const closed = is(1, 1) || is(1, 2) && w === 1 ? "New Year's Day" : is(gf.getMonth() + 1, gf.getDate()) ? 'Good Friday' : kept(12, 25) ? 'Christmas' : '';
     const half = closed ? '' : is(1, nth(1, 1, 3)) ? 'Martin Luther King Jr. Day' : is(2, nth(2, 1, 3)) ? "Presidents' Day" : is(5, mem.getDate()) ? 'Memorial Day' : kept(6, 19) ? 'Juneteenth'
       : kept(7, 4) ? 'Independence Day' : is(9, nth(9, 1, 1)) ? 'Labor Day' : is(11, nth(11, 4, 4)) ? 'Thanksgiving' : '';
-    return { shut: w === 0 || w === 6 || !!closed, short: !!half, name: closed || half };
+    const eve = closed || half || w === 0 || w === 6 ? '' : is(11, nth(11, 4, 4) + 1) ? 'Day after Thanksgiving' : is(12, 24) ? 'Christmas Eve' : is(7, 3) ? 'July 3' : '';
+    return { shut: w === 0 || w === 6 || !!closed, short: !!half, early: !!eve, name: closed || half || eve };
   }
 
   /* ---------- the sample, taken out again ----------
@@ -2017,7 +2030,7 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
     let rs = els.map(e => e.getBoundingClientRect()).filter(on);
     if (rs.length === 1 && rs[0].width > 120) { const r = rs[0], y = r.top + Math.min(r.height, 140) / 2; rs = [.1, .3, .5, .7, .9].map(f => ({ left: r.left + r.width * f - 12, top: y - 12, width: 24, height: 24 })) }
     if (!rs.length) rs = [.25, .5, .75].map(f => ({ left: innerWidth * f - 12, top: innerHeight * .35, width: 24, height: 24 }));
-    const host = document.querySelector('dialog[open]') || [...document.querySelectorAll('.modal:not(.hidden),.po:not(.hidden)')].pop() || document.body;
+    const host = document.querySelector('dialog[open]:not(.ui-ghost)') || [...document.querySelectorAll('.modal:not(.hidden),.po:not(.hidden)')].pop() || document.body;
     const c = document.createElement('canvas'); c.className = 'ui-bloom'; c.setAttribute('aria-hidden', 'true'); host.append(c);
     let h = null; const end = () => { h?.dispose(); h = null; c.remove() }; setTimeout(end, 6000);
     const o = c.getBoundingClientRect();   // a sheet that's moving or transformed holds the canvas: count from where it really is

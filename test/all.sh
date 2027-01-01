@@ -16,7 +16,9 @@ suite() {
     webkit) node "$T/webkit.test.js" "${apps[@]}" ;;
     # TODAY's sleep and everything else checked on a clock the test sets, in four parts
     checkin-*) PART=${n#*-}/4 node "$T/checkin.test.js" ;;
-    # sync (between devices, through a gist faked in the test) · db (db.js, the database layer every app loads first)
+    # sync between devices, through a gist faked in the test, in two halves
+    sync-*) PART=${n#*-}/2 node "$T/sync.test.js" ;;
+    # db (db.js, the database layer every app loads first)
     # personal (the homepage in ISIONXXX/personal, which links into every app) · stored (saved data is never markup: a
     # marker in every saved value, every app and TODAY opened, ARCHITECTURE.md 2u) · learn (every figure LEARN's lessons
     # quote from the apps' data, worked out again from their sample years; and what LEARN keeps of what you do)
@@ -27,7 +29,7 @@ suite() {
     cat "$LOGS/$n"; echo "$n $rc" >> "$LOGS/ended"; } 9> "$LOGS/lock"
 }
 export -f suite; export APP T LOGS
-all="sync ship webkit checkin-3 stored checkin-2 checkin-4 checkin-1 db personal learn"
+all="ship sync-1 sync-2 checkin-3 webkit checkin-2 stored checkin-1 db checkin-4 personal learn"
 printf '%s\n' $all | xargs -P "${AT_ONCE:-4}" -I{} bash -c 'suite {}'
 ended=$(grep -c ' 0$' "$LOGS/ended") failed=$(for n in $all; do grep -q "^$n 0$" "$LOGS/ended" || echo "$n"; done)
 echo; echo "== $ended of $(wc -w <<< "$all") suites passed in $SECONDS s${failed:+. Failed: $(echo $failed)}"

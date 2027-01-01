@@ -178,6 +178,11 @@ name once the evening has a trade (2pp); a note typed while a rest, a meditation
 kept, and what comes next waits for it (2rr); a week begun on a Friday without missed Mondays, a day at 2 PM saying
 what's left of it (2ss), with its date once and no "0 of 1 day on target" before the next morning (2vv); and files as
 Tradovate, NinjaTrader and TopstepX export them, each trade's side, size, prices, fees and time compared (2tt).
+And an import that asks once for what its file leaves out (2xx): the account and each market's fees, filled in the next
+time and not asked again, the trades' net worked out with them, trades imported without them getting them from the same
+file with nothing in twice, and Undo taking the whole import out. And JOURNAL working each of 2,400 trades out once
+(2ww), however many filters, months and sheets are opened, and again after an edit, a deletion, a new trade or another
+rollover, with the page the same as one opened fresh.
 
 And the logs as a timeline (2gg), in all six apps on a 360 px phone: every day starts with its header ("Today",
 "Yesterday", "Mon, Dec 7"), 20 rows a page, each under a day giving its time alone, "Page 1 of N" for N twenties with
@@ -245,6 +250,10 @@ JOURNAL open twice, each page taking on what the other saved; four fills alike t
 the phone, where the next sync deleted every record on every device; the same records in another order, never uploaded
 again; and a dropped signal (tried again, no red) against a token that ran out (red, and replaced in the sheet). And a
 year of trades still going up on a signal that takes longer than a minute for it.
+And a year of 60-trade days kept quick (2ww): from February 2027 what goes up is packed, and both forms are read; with
+nothing changed a sync reads nothing again; four uploads in a row that each met another device's still end with
+everything on both; an entry listed twice is one entry, kept; and on 12,000 made-up pairs of edits the merge loses
+nothing recorded, brings nothing deleted back and leaves both devices the same.
 And the sample taken out on one device (2oo): after a round of syncs both hold one session and one trade, the ones
 added on each, and nothing of the sample comes back.
 Then TODAY on a second device, which takes what sync brings without reloading: Undo on a check-out sync brought, the
@@ -252,7 +261,7 @@ same night checked out again, and Delete check-ins all work, there and on the ot
 device that lost an app's data gets it back and its next entry deletes nothing (before, every record went, on every
 device); and two entries the same in all but id, logged in the same minute, are both kept.
 
-Every run also runs `learn.test.js`: LEARN's Tableau lessons quote figures from "the apps' data", the other apps'
+Every run also runs `learn.test.js`: LEARN's Tableau lessons quote figures from "the apps' samples", the other apps'
 sample years as LEARN's tables show them. On a clock the test sets it loads every sample, works each figure out again
 from LEARN's own tables (the trades, the joins, the contracts' ratios, the green and red days, the snacks…) and checks
 it against the number the lesson's answer gives, within the lesson's rounding ("about"). A sample that changes, or a
@@ -306,9 +315,14 @@ The workflows run in Playwright's own container image (`mcr.microsoft.com/playwr
 `playwright` pinned in `package.json`: Chromium, WebKit and their system packages are already in it, so a run installs
 nothing from Ubuntu's package servers. Bump the image tag in all seven workflows together with that pin.
 
-`all.sh` runs every suite, four at a time, the longest first (`checkin.test.js` in four parts, `PART=1/4` to `4/4`), and
-prints each one's log in one piece. One after another they took 24 minutes, close enough to an app's 25-minute limit that
-four runs on `main` which had first waited for the other apps' merges were cut off a minute before their end.
+`all.sh` runs every suite, four at a time, the longest first (`checkin.test.js` in four parts, `PART=1/4` to `4/4`,
+`sync.test.js` in two), and prints each one's log in one piece. One after another they took 24 minutes, close enough to
+an app's 25-minute limit that four runs on `main` which had first waited for the other apps' merges were cut off a
+minute before their end. A check still waiting after four minutes fails, so one that hangs is named.
+
+`ci.sh` runs them on New York time, where the apps are used (`TZ`): on the runners' own clock, UTC, a day worked out in
+the wrong time zone still comes out right. Run locally they take this computer's. What a run downloads from GitHub is
+tried four times.
 
 ## Run it locally
 
@@ -319,7 +333,7 @@ SITE=$PWD/site bash all.sh nutrition                 # every suite: nutrition an
 SITE=$PWD/site node ship.js nutrition ISIONXXX       # one suite; no app names for all seven
 SITE=$PWD/site node personal.test.js                 # the personal homepage
 SITE=$PWD/site node checkin.test.js                  # TODAY's sleep (check-out and check-in)
-SITE=$PWD/site node learn.test.js                    # LEARN's figures from the apps' data
+SITE=$PWD/site node learn.test.js                    # LEARN's figures from the apps' samples
 SITE=$PWD/site node stored.test.js                   # saved data stays text in every app and TODAY
 node csp.js --fix ../../MEDITATE                     # after editing an app's own script: its policy's fingerprints
 ```

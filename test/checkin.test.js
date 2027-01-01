@@ -29,6 +29,9 @@ async function main() {
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   let failed = 0, passed = 0;
   const errs = [];
+  // a check still waiting after four minutes (on a question nobody answers, say) fails: it held the whole run up to its
+  // time limit, without a word of which one it was
+  const ended = f => { let t; return Promise.race([f, new Promise((_, no) => { t = setTimeout(() => no(new Error('still waiting after 4 minutes')), 24e4) })]).finally(() => clearTimeout(t)) };
   // PART=2/4: every fourth check from the second on, so that all.sh can run the four parts at once
   const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number); let nth = 0;
   const check = async (name, fn) => {
@@ -38,7 +41,7 @@ async function main() {
     await ctx.route(/cdnjs|jsdelivr|youtube|ytimg|fonts\.g|gstatic/, r => r.abort());
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
-    try { await fn(p); passed++; console.log('PASS ' + name); }
+    try { await ended(fn(p)); passed++; console.log('PASS ' + name); }
     catch (e) { failed++; console.log('FAIL ' + name + '\n  ' + String(e && e.stack || e).split('\n').slice(0, 4).join('\n  ')); }
     await ctx.close();
   };
@@ -789,7 +792,7 @@ async function main() {
     // the sample: mistakes on some trades, no setups. The Mistakes card adds them up from the trades: each one's net,
     // count and win rate, the costliest first, then the trades with none against those with one
     await p.evaluate(() => sample()); await p.waitForSelector('[data-v^="mis:"]'); await p.waitForTimeout(300);
-    const sm = await p.evaluate(() => { const T = view(), amt = e => +e.textContent.replace(/[^\d.-]/g, '');
+    const sm = await p.evaluate(() => { const T = view(), amt = e => +e.textContent.replace('−', '-').replace(/[^\d.-]/g, '');
       const sum = f => { const X = T.filter(f); return [Math.round(X.reduce((a, t) => a + t.pnl, 0) * 100) / 100, X.length, Math.round(X.filter(t => t.pnl > 0).length / X.length * 100) + '% won'] };
       const read = r => [amt(r.querySelector('b span')), amt(r.querySelector('.dim')), r.querySelector('b .dim').textContent];
       const rows = [...document.querySelectorAll('[data-v^="mis:"]')], card = rows[0].closest('.card'), all = [...card.querySelectorAll('.ev2')], has = t => !!t.mistakes?.length;
@@ -837,7 +840,7 @@ async function main() {
     assert.deepEqual(await out(), [['note', 'setup', 'mistakes'], 'Opening drive,Oversized', true]);
     await p.evaluate(id => { delete S.trades.find(t => t.id === id).setup; save(); render() }, old);
     assert.deepEqual(await out(), [['pnl_net', 'note', 'mistakes'], 'Oversized', true]);
-    const imp = 'closed,account,contract,side,qty,entry,exit,setup,mistakes\n2026-12-10 10:30:00,SIM-1,ESZ6,Long,1,6700,6705,Pullback,Chased the entry; Oversized\n';
+    const imp = 'closed,account,contract,side,qty,entry,exit,fee,setup,mistakes\n2026-12-10 10:30:00,SIM-1,ESZ6,Long,1,6700,6705,4,Pullback,Chased the entry; Oversized\n';
     await p.setInputFiles('#file', { name: 'trades.csv', mimeType: 'text/csv', buffer: Buffer.from(imp) }); await p.waitForFunction(() => S.trades.some(t => t.account === 'SIM-1'));
     assert.deepEqual(await p.evaluate(() => { const t = S.trades.find(x => x.account === 'SIM-1'); return [t.setup, t.mistakes] }), ['Pullback', ['Chased the entry', 'Oversized']]);
     // a restored (or synced) file can hold anything in them: text kept as text, 40 characters at most, a mistake once,
@@ -867,7 +870,7 @@ async function main() {
       const day = ms => { const d = new Date(ms); if (d.getHours() >= 18) d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}` }, net = t => (t.exit - t.entry) * (t.side === 'Short' ? -1 : 1) * t.qty * t.mult - t.fee - t.comm;
       const tile = (label, from) => { const X = T.filter(t => day(t.close) >= from && day(t.close) <= now), D = {}; X.forEach(t => { D[day(t.close)] = (D[day(t.close)] || 0) + net(t) }); if (!X.length) return [label, '—', 'no trades yet'];
         const v = Math.round(X.reduce((a, t) => a + net(t), 0) * 100) / 100, won = X.filter(t => net(t) > 0).length, green = Object.values(D).filter(v => v > 0).length;
-        return [label, (v > 0 ? '+' : v < 0 ? '-' : '') + '$' + Math.abs(Math.round(v)).toLocaleString('en-US'), label === 'Today' ? `${pl(X.length, 'trade')} · ${won} won` : `${pl(Object.keys(D).length, 'day')} · ${green} green`] };
+        return [label, (v > 0 ? '+' : v < 0 ? '−' : '') + '$' + Math.abs(Math.round(v)).toLocaleString('en-US'), label === 'Today' ? `${pl(X.length, 'trade')} · ${won} won` : `${pl(Object.keys(D).length, 'day')} · ${green} green`] };
       return { menu: acct, tiles: [tile('Today', now), tile('Week', '2026-12-14'), tile('Month', '2026-12-01'), tile('Year', '2026-01-01')], log: T.filter(t => day(t.close) === now).length } }, acct);
     const look = p => p.evaluate(() => ({ menu: document.querySelector('#top .ui-hero-top>.acc')?.value ?? null, log: document.querySelectorAll('#top .ui-hero-log li').length,
       tiles: [...document.querySelectorAll('#top .ui-stat')].map(b => ['.ui-stat-l', 'b', 'small'].map(q => b.querySelector(q).textContent)) }));
@@ -887,7 +890,7 @@ async function main() {
       assert.ok((await p.textContent('#scope')).startsWith(acct + ' · '), 'the line under the filters names it');
       // the page below agrees: each tile shows its period there, with the tile's own amount to the cent
       for (const k of ['today', 'week', 'month', 'year']) {
-        const got = await p.evaluate(k => { document.querySelector(`#top [data-v=${k}]`).click(); UI.paint.flush(); const t = document.querySelector(`#top [data-v=${k}]`).getAttribute('aria-label').match(/[+-]?\$[\d,]+\.\d\d/)[0].replace('+', '');
+        const got = await p.evaluate(k => { document.querySelector(`#top [data-v=${k}]`).click(); UI.paint.flush(); const t = document.querySelector(`#top [data-v=${k}]`).getAttribute('aria-label').match(/[+−]?\$[\d,]+\.\d\d/)[0].replace('+', '');
           return [t, [...document.querySelectorAll('#app .card')].find(c => c.querySelector('.h')?.textContent === 'Equity curve').querySelector('.big').textContent] }, k);
         assert.equal(got[1], got[0], `${acct}, ${k}`);
       }
@@ -932,10 +935,10 @@ async function main() {
     // there, in several, to all accounts
     const imp = async (csv, n) => { await p.setInputFiles('#file', { name: 't.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) }); if (!/account/.test(csv)) { await p.waitForSelector('dialog.ui-cf[open] input'); assert.equal(await p.inputValue('dialog.ui-cf input'), await p.evaluate(() => U.acct)); await tap(p, 'dialog.ui-cf [data-cf=yes]') }
       await p.waitForFunction(n => S.trades.filter(t => t.contract === 'ESZ6' && t.qty === 7).length === n, n) };
-    const row = (h, acct) => `2026-12-16 ${h}:30:00,${acct ? acct + ',' : ''}ESZ6,Long,7,6700,6705\n`;
-    await pick(p, B); await imp('closed,contract,side,qty,entry,exit\n' + row(11), 1); await says(p, B, 'imported into the account picked');
-    await imp('closed,account,contract,side,qty,entry,exit\n' + row(12, 'SIM-1'), 2); await says(p, 'SIM-1', 'imported into another');
-    await imp('closed,account,contract,side,qty,entry,exit\n' + row(12, A) + row(13, 'SIM-1'), 4); await says(p, 'all', 'imported into two');
+    const row = (h, acct) => `2026-12-16 ${h}:30:00,${acct ? acct + ',' : ''}ESZ6,Long,7,6700,6705,35\n`;
+    await pick(p, B); await imp('closed,contract,side,qty,entry,exit,fee\n' + row(11), 1); await says(p, B, 'imported into the account picked');
+    await imp('closed,account,contract,side,qty,entry,exit,fee\n' + row(12, 'SIM-1'), 2); await says(p, 'SIM-1', 'imported into another');
+    await imp('closed,account,contract,side,qty,entry,exit,fee\n' + row(12, A) + row(13, 'SIM-1'), 4); await says(p, 'all', 'imported into two');
 
     // on a computer: picked from the list, or with an arrow key, the focus stays on the menu; and 60 trades in a day
     // leave the tiles and the button under the title (the list beside them pushed them 700 px down), folded to the last
@@ -1644,13 +1647,13 @@ async function main() {
   await check('JOURNAL reads what a platform exports (2tt): Tradovate, NinjaTrader and TopstepX, each side, size, fee and time right; a price pasted or typed with its comma', async p => {
     await alone(p, 'JOURNAL', '2027-01-04T16:05:00', J0());
     const at = t => new Date(`2027-01-04T${t}`).getTime(), ny = t => Date.parse(`2027-01-04T${t}-05:00`);
-    const read = async (name, csv, ask) => { await p.evaluate(() => { S.trades = []; save(); render() }); await p.setInputFiles('#file', { name, mimeType: 'text/csv', buffer: Buffer.from(csv) });
-      if (ask) { await p.waitForSelector('dialog.ui-cf[open] input'); await p.fill('dialog.ui-cf input', ask); await tap(p, 'dialog.ui-cf [data-cf=yes]') } await p.waitForFunction(() => S.trades.length === 2, null, { timeout: 8000 });
+    const read = async (name, csv, ...says) => { await p.evaluate(() => { S.trades = []; save(); render() }); await p.setInputFiles('#file', { name, mimeType: 'text/csv', buffer: Buffer.from(csv) });
+      if (says.length) { const F = p.locator('dialog.ui-cf[open] input'); await F.first().waitFor(); assert.equal(await F.count(), says.length, name + ': what it asks'); for (const [i, v] of says.entries()) await F.nth(i).fill(v); await tap(p, 'dialog.ui-cf [data-cf=yes]') } await p.waitForFunction(() => S.trades.length === 2, null, { timeout: 8000 });
       return p.evaluate(() => S.trades.slice().sort((a, b) => a.open - b.open).map(t => [t.account, t.contract, t.side, t.qty, t.entry, t.exit, t.mult, Math.round((t.fee + t.comm) * 100) / 100, t.open, net(t)])) };
     assert.deepEqual(await read('Position History.csv', `Position ID,Timestamp,Trade Date,Net Pos,Net Price,Bought,Avg. Buy,Sold,Avg. Sell,Account,Contract,Product,Product Description,_priceFormat,_priceFormatType,_tickSize,Pair ID,Buy Fill ID,Sell Fill ID,Paired Qty,Buy Price,Sell Price,P/L,Currency,Bought Timestamp,Sold Timestamp
 1,01/04/2027 09:45:00,2027-01-04,0,,3,21450.25,3,21460.25,APEX1,MNQH7,MNQ,Micro,-2,0,0.25,5001,6001,6002,3,21450.25,21460.25,60.00,USD,01/04/2027 09:31:05,01/04/2027 09:33:10
 1,01/04/2027 09:45:00,2027-01-04,0,,2,21440.00,2,21455.00,APEX1,MNQH7,MNQ,Micro,-2,0,0.25,5002,6003,6004,2,21440.00,21455.00,60.00,USD,01/04/2027 09:44:30,01/04/2027 09:40:00
-`), [['APEX1', 'MNQH7', 'Long', 3, 21450.25, 21460.25, 2, 0, at('09:31:05'), 60], ['APEX1', 'MNQH7', 'Short', 2, 21455, 21440, 2, 0, at('09:40:00'), 60]], 'Tradovate: sold first is a short');
+`, '1.24'), [['APEX1', 'MNQH7', 'Long', 3, 21450.25, 21460.25, 2, 3.72, at('09:31:05'), 56.28], ['APEX1', 'MNQH7', 'Short', 2, 21455, 21440, 2, 2.48, at('09:40:00'), 57.52]], 'Tradovate: sold first is a short, and its fees, which the file leaves out');
     assert.deepEqual(await read('NinjaTrader Grid.csv', `Trade number,Instrument,Account,Strategy,Market pos.,Qty,Entry price,Exit price,Entry time,Exit time,Entry name,Exit name,Profit,Cum. net profit,Commission,Clearing Fee,Exchange Fee,IP Fee,NFA Fee,MAE,MFE,ETD,Bars,
 1,MNQ 03-27,APEX-1,,Long,3,21450.25,21460.25,1/4/2027 9:31:05 AM,1/4/2027 9:33:10 AM,Entry,Profit target1,$60.00,$60.00,$3.12,$0.00,$0.00,$0.00,$0.00,$12.00,$66.00,$6.00,3,
 2,MNQ MAR27,APEX-1,,Short,2,21455.00,21461.00,1/4/2027 9:40:00 AM,1/4/2027 9:44:30 AM,Entry,Stop loss1,($24.00),$36.00,$2.08,$0.00,$0.00,$0.00,$0.00,$24.00,$8.00,$32.00,5,
@@ -1669,10 +1672,64 @@ async function main() {
     const sub = async (time, wait) => { await p.clock.setSystemTime(new Date(time)); await p.evaluate(() => { render(); UI.replan() }); await p.waitForTimeout(300); await p.evaluate(() => render()); return [await text(p, '.ui-hero .ui-sub'), await text(p, '.ui-nx')] };
     assert.match((await sub('2027-01-01T10:00:00'))[0], /^New Year's Day · markets closed$/);
     assert.match((await sub('2027-01-03T18:30:00'))[0], /^Monday's session, since 6/);
+    // left open overnight, it's today's by itself on Monday (it went on saying Monday's session, since 6 PM)
+    await p.clock.setSystemTime(new Date('2027-01-04T09:45:00')); await p.clock.runFor(61e3); assert.match(await text(p, '.ui-hero .ui-sub'), /^Today's notes still to write$/);
     assert.match((await sub('2027-01-04T15:00:00'))[1], /^Up next Today's notes 1 trade · \+\$20/);
     let eve = await sub('2027-01-04T19:30:00'); assert.match(eve[0], /^Today's notes still to write$/); assert.match(eve[1], /^Up next Today's notes 1 trade · \+\$20/);
     await p.evaluate(t => { S.trades.push(t); save() }, deal('t2', '2027-01-04T19:20:00', 21000, 21005)); eve = await sub('2027-01-04T19:31:00');
     assert.match(eve[0], /^Tuesday's session, since 6/); assert.match(eve[1], /^Up next Monday's notes 1 trade · \+\$20/);
+    // a day that ends early beside a holiday has its name
+    assert.match((await sub('2027-11-26T09:00:00'))[0], /^Day after Thanksgiving · short session$/);
+  });
+
+  await check('An import asks once for what its file leaves out (2xx): the account, and what a contract costs in each market; then it takes the last fees by itself, says so, and comes off whole with Undo. What was imported without them gets them from the same file, and nothing comes in twice', async p => {
+    await alone(p, 'JOURNAL', '2027-01-05T16:10:00', J0());
+    const give = (name, csv) => p.setInputFiles('#file', { name, mimeType: 'text/csv', buffer: Buffer.from(csv) }), F = p.locator('dialog.ui-cf[open] input');
+    const asked = async () => { await F.first().waitFor(); await p.waitForTimeout(350); return p.evaluate(() => [...document.querySelectorAll('dialog.ui-cf[open] input')].map(i => [i.closest('label')?.textContent.trim() || '', i.value])) };
+    const n = k => p.waitForFunction(k => S.trades.length === k, k), fees = () => p.evaluate(() => S.trades.map(t => [t.account, root(t.contract), t.fee + t.comm])), yes = () => tap(p, 'dialog.ui-cf[open] [data-cf=yes]');
+    // Tradovate's Performance: no account, no fees, no side
+    const perf = rows => 'symbol,_priceFormat,_priceFormatType,_tickSize,buyFillId,sellFillId,qty,buyPrice,sellPrice,pnl,boughtTimestamp,soldTimestamp,duration\n' + rows.map(([s, q, a, b, d, t, u], i) => `${s},-2,0,0.25,${i}1,${i}2,${q},${a},${b},$1.00,${d} ${t},${d} ${u},2min 5sec`).join('\n') + '\n';
+    await give('Performance.csv', perf([['MNQH7', 3, 21450.25, 21460.25, '01/04/2027', '09:31:05', '09:33:10'], ['NQH7', 1, 21440, 21445, '01/04/2027', '10:44:30', '10:50:00']]));
+    assert.deepEqual(await asked(), [['Account', ''], ['MNQ, $ a contract', ''], ['NQ, $ a contract', '']]);
+    await F.nth(0).fill('6513891'); await F.nth(1).fill('1.24'); await F.nth(2).fill('$4.50'); await yes(); await n(2);
+    assert.deepEqual(await fees(), [['6513891', 'MNQ', 3.72], ['6513891', 'NQ', 4.5]], 'a contract\'s fees, times the contracts');
+    // the next day's file: everything is there, and one tap imports it; Cancel doesn't
+    const next = perf([['MNQH7', 2, 21450.25, 21460.25, '01/05/2027', '09:31:05', '09:33:10']]);
+    await give('Performance.csv', next); assert.deepEqual(await asked(), [['Account', '6513891'], ['MNQ, $ a contract', '1.24']]); await tap(p, 'dialog.ui-cf[open] [data-cf=no]'); await p.waitForTimeout(450); assert.equal((await fees()).length, 2);
+    await give('Performance.csv', next); await asked(); await yes(); await n(3); assert.deepEqual((await fees())[2], ['6513891', 'MNQ', 2.48]);
+    // a file with its account and no fees: nothing to ask, and it says what it took. Undo takes the whole import back
+    const H = 'Account,Contract,Paired Qty,Buy Price,Sell Price,Bought Timestamp,Sold Timestamp\n', hist = H + '6513891,MNQH7,4,21470,21480,01/05/2027 10:51:05,01/05/2027 10:53:10\n6513891,MNQH7,1,21480,21490,01/05/2027 11:51:05,01/05/2027 11:53:10\n';
+    await give('Position History.csv', hist); await n(5); assert.match(await text(p, '.ui-undo'), /^Imported 2 trades · \$1\.24 fees a contract as last time/); assert.deepEqual((await fees()).slice(3).map(x => x[2]), [4.96, 1.24]);
+    await tap(p, '.ui-undo-b'); await n(3); await give('Position History.csv', hist); await n(5); await give('Position History.csv', hist); await p.waitForFunction(() => /Nothing new to import · 2 already here/.test(document.body.innerText)); assert.equal((await fees()).length, 5);
+    // a platform that says $0 (NinjaTrader without a commission template) is asked about, the last fees filled in
+    await give('NinjaTrader Grid.csv', 'Instrument,Account,Market pos.,Qty,Entry price,Exit price,Entry time,Exit time,Commission\nMNQ 03-27,SIM,Long,2,21450.25,21460.25,1/5/2027 1:31:05 PM,1/5/2027 1:33:10 PM,$0.00\n');
+    assert.deepEqual(await asked(), [['MNQ, $ a contract', '1.24']]); await F.nth(0).fill('0'); await yes(); await n(6); assert.deepEqual((await fees())[5], ['SIM', 'MNQ', 0]);
+    // imported before it asked: under DEFAULT, at $0. The same file again gives them their account and fees and brings in only what's new; Undo puts both back
+    const A = [['MNQH7', 3, 21450.25, 21460.25, '01/04/2027', '09:31:05', '09:33:10'], ['NQH7', 1, 21440, 21445, '01/04/2027', '10:44:30', '10:50:00']], B = [['MNQH7', 2, 21450.25, 21460.25, '01/05/2027', '09:31:05', '09:33:10']];
+    await p.evaluate(() => { S.trades = S.trades.slice(0, 2).map(t => ({ ...t, account: 'DEFAULT', fee: 0 })); save(); render() });
+    await give('Performance.csv', perf([...A, ...B])); assert.deepEqual(await asked(), [['Account', ''], ['MNQ, $ a contract', ''], ['NQ, $ a contract', '']]);
+    await F.nth(0).fill('6513891'); await F.nth(1).fill('1.24'); await F.nth(2).fill('4.5'); await yes(); await n(3); assert.deepEqual(await fees(), [['6513891', 'MNQ', 3.72], ['6513891', 'NQ', 4.5], ['6513891', 'MNQ', 2.48]]);
+    await p.waitForFunction(() => /^Imported 1 trade · 2 already here, now with their account and fees/.test([...document.querySelectorAll('.ui-undo')].at(-1)?.textContent)); await tap(p, '.ui-undo-b'); await n(2); assert.deepEqual(await fees(), [['DEFAULT', 'MNQ', 0], ['DEFAULT', 'NQ', 0]]);
+    await give('Position History.csv', H + '6513891,NQH7,1,21440,21445,01/04/2027 10:44:30,01/04/2027 10:50:00\n'); await asked(); await F.nth(0).fill('4.5'); await yes(); await p.waitForFunction(() => S.trades[1].account === '6513891'); assert.deepEqual(await fees(), [['DEFAULT', 'MNQ', 0], ['6513891', 'NQ', 4.5]], 'from a file with accounts too');
+    // the same fills in a second account are trades of their own; and a file that has some trades already starts from their account
+    await give('Performance.csv', perf(A)); await asked(); await F.nth(1).fill('1.24'); await yes(); await p.waitForFunction(() => S.trades[0].fee === 3.72); await give('Performance.csv', perf(A)); await asked(); await F.nth(0).fill('APEX-2'); await yes(); await n(4);
+    await p.evaluate(() => { S.trades.push({ ...S.trades[3], id: 'later', account: 'APEX-3', open: Date.now() - 1e5, close: Date.now() }); S.trades.splice(2, 2); save(); render() }); await give('Performance.csv', perf([...A, ...B])); assert.deepEqual((await asked())[0], ['Account', '6513891']); await yes(); await n(4); assert.deepEqual((await fees())[3], ['6513891', 'MNQ', 2.48]);
+    // the sample's fees aren't mine
+    await p.evaluate(() => { S.trades = []; sample() }); const k = await p.evaluate(() => S.trades.length); await give('Position History.csv', H + '6513891,NQH7,1,21470,21480,01/05/2027 10:51:05,01/05/2027 10:53:10\n');
+    assert.deepEqual(await asked(), [['NQ, $ a contract', '']]); await yes(); await n(k + 1);
+  });
+
+  await check('JOURNAL works each trade out once after a change (2ww): a filter, a month, the plan and the Today card go over thousands without doing it again; and after an edit, a deletion, a new one and another rollover the page is what a fresh one shows', async p => {
+    const t0 = ms('2026-05-04T09:31:00'), many = Array.from({ length: 2400 }, (_, i) => ({ id: 'k' + i, account: i % 3 ? 'A1' : 'A2', contract: i % 4 ? 'MNQH7' : 'ESH7', side: i % 5 ? 'Long' : 'Short', qty: 1 + i % 3, entry: 21000, exit: 21000 + i * 7 % 23 - 10, open: t0 + i * 88e5, close: t0 + i * 88e5 + 12e4, mult: i % 4 ? 2 : 50, fee: 1.5, comm: 0, note: '' }));
+    await alone(p, 'JOURNAL', '2027-01-05T12:00:00', J0({ trades: many }));
+    await p.evaluate(() => { const f = tday; window.__n = 0; tday = x => { window.__n++; return f(x) } });
+    const cost = f => p.evaluate(f => { window.__n = 0; (0, eval)(f); return window.__n }, f);
+    for (const f of ["U.stat='win';render()", "U.x={wd:2};render()", "U.stat='all';U.x={};U.range='month';render()", 'shift(-1)', "U.range='all';render()", "U.acct='A2';render()", "U.acct='all';render()", 'planRows()', 'review(rvDefault())', 'weekReview(wkDefault())']) { const n = await cost(f); assert.ok(n < 60, `${f}: ${n} trading days worked out`) }
+    const once = await cost('S.trades[7].exit+=10;save();render()'); assert.ok(once >= 2400 && once < 2500, `after an edit, each once: ${once}`);
+    const page = () => p.evaluate(() => [...document.querySelectorAll('#top,#app')].map(x => x.innerText).join('\n').replace(/\s+/g, ' '));
+    for (const f of ['S.trades.splice(40,3);save();render()', "S.trades.push({...S.trades.at(-1),id:'z1',close:S.trades.at(-1).close+6e4,qty:9});save();render()", 'S.roll=0;save();render()', 'S.roll=17;S.trades[9].account="A9";save();render()']) {
+      await p.evaluate(f => { setMonth(Date.now()); (0, eval)(f) }, f); await p.waitForTimeout(700); const now = await page(); await p.waitForTimeout(300); await p.reload(); await p.waitForFunction(() => document.documentElement.classList.contains('ui-ready')); await p.waitForTimeout(900);
+      assert.equal(await page(), now, f) }
   });
 
   await check('Every sheet ends in reach (2uu): the row of buttons of the forms, Settings, both reviews and TODAY\'s sheets is on screen on a computer and on a phone, the title keeps off the edge, its date on one line, a rating\'s 5 in its track', async p => {

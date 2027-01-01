@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-cFj8SW9RY4XUwpq9oV65FGyxcb4D1celz/sY/8a5SQ8='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-4INVmC9EJ/KiSXz2JYh45S1mkOQyl6ubU2N9BZjwLDI='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -496,8 +496,8 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const FMT={dmy:new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year:'numeric'}),dt:new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),
   n0:new Intl.NumberFormat('en-US',{maximumFractionDigits:0}),n1:new Intl.NumberFormat('en-US',{maximumFractionDigits:1}),n2:new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const fi=n=>FMT.n0.format(Math.round(n||0));
-const money=v=>(v<0?'-':v>0?'+':'')+'$'+FMT.n0.format(Math.abs(v));
-const span=ms=>{ms=Math.max(0,ms);const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);return d?`${d}d ${h}h`:h?`${h}h ${m}m`:`${m}m`};
+const money=v=>(v<0?'−':v>0?'+':'')+'$'+FMT.n0.format(Math.abs(v));
+const span=ms=>{ms=Math.max(0,ms);const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);return d?d+'d'+(h?` ${h}h`:''):h?h+'h'+(m?` ${m}m`:''):m+'m'};
 // a timestamp's day, remembered per 15-minute slot (every time zone is a multiple of 15 min, so a slot never spans
 // midnight): TODAY asks thousands of times per redraw. Capped so it can't grow forever, and forgotten when the time zone
 // changes while the app is open (travel), or every day near midnight would stay in the old zone's day
@@ -522,7 +522,7 @@ function tMind(t){
   const K=[...new Set(T.slice().sort((a,b)=>a.at-b.at).map(e=>KN[e.kind]||'Session'))];
   return {id:'mind',label:'Mind',done:T.length>0,big:T.length?`${min} min`:'Not yet',
     did:T.length?{title:K.length>2?`${K[0]} + ${K.length-1} more`:K.join(' · '),sub:`${plural(T.length,'session')} · ${min} min today`}:null,
-    sub:[T.length?plural(T.length,'session'):'No session today',sh!=null?`mood <b class="${sh>0?'pos':sh<0?'neg':''}">${sh>0?'+':''}${Math.round(sh*10)/10}</b>`:'',st?`${st}-day streak`:''],
+    sub:[T.length?plural(T.length,'session'):'No session today',sh!=null?`mood <b class="${sh>0?'pos':sh<0?'neg':''}">${sg0(sh)}</b>`:'',st?`${st}-day streak`:''],
     // MIND's goal is set per week (5, 10, 15, 20, 30 min a day x 7); TODAY shows the day's share of it
     meter:{v:min,max:Math.round(goal/7),lb:'Mindful minutes today',val:`${min} / ${Math.round(goal/7)}`},
     dots:week7().map(d=>set.has(ymd(d))?'on':'')};
@@ -649,6 +649,7 @@ const ciLog=()=>UI.checkins().log,ciOuts=()=>UI.checkins().outs;
 const wUnit=()=>read('isx.training.v1')?.wu||(/-US\b/.test(navigator.language||'')?'lb':'kg');
 // a weight saved in the other unit (TRAINING's lb / kg switched since): shown in the one in use
 const wIn=(w,u)=>{const to=wUnit();return w==null||!u||u===to?w:r1(to==='kg'?w/2.2046226:w*2.2046226)};
+const sg0=v=>{const a=r1(Math.abs(v));return (a?v<0?'−':'+':'')+a},sgn=v=>r1(v)?sg0(v):'+0';   // with its sign: a true minus, as wide as the plus
 const r1=v=>Math.round(v*10)/10,avg=a=>a.length?a.reduce((x,y)=>x+y,0)/a.length:null;
 const SLP_GOAL=8;   // the ring's whole circle, in hours
 const ciNight=ms=>ymd(new Date(ms-4*36e5)),ciEve=h=>h>=19||h<4;
@@ -853,7 +854,7 @@ function shStats(N,of){
   return `<div class="slh-g">${tile('Average night',H.length?nb(ciHM(avg(H))):'—',`${N.length} of ${of} ${of===1?'night':'nights'} logged`)}${tile('7 h or more',`${ok} of ${N.length}`,H.length?`shortest ${nb(ciHM(Math.min(...H)))}, longest ${nb(ciHM(Math.max(...H)))}`:'')}
     ${tile('Bedtime',shUsual(N.filter(e=>e.bed).map(e=>shMin(e.bed,1)),1))}${tile('Wake',shUsual(N.filter(e=>e.wake).map(e=>shMin(e.wake)),0))}
     ${tile('Sleep quality',shWord(QW,avg(N.map(e=>e.q).filter(Boolean))))}${tile('Energy',shWord(EW,avg(N.map(e=>e.energy).filter(Boolean))))}
-    ${W.length>=2?tile('Weight',`${W.at(-1).w} ${wUnit()}`,`${W.at(-1).w-W[0].w>0?'+':''}${r1(W.at(-1).w-W[0].w)} since ${pd(W[0].day).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`):''}</div>`;
+    ${W.length>=2?tile('Weight',`${W.at(-1).w} ${wUnit()}`,`${sg0(W.at(-1).w-W[0].w)} since ${pd(W[0].day).toLocaleDateString('en-US',{month:'short',day:'numeric'})}`):''}</div>`;
 }
 // bars on a 10 h scale with a line at 7 h: [label, hours or null, title]
 const shBars=(B,cls='')=>`<div class="slh-ch${cls}" role="img" aria-label="${esc(B.filter(b=>b[1]!=null).map(b=>`${b[2]}: ${ciHM(b[1])}`).join('; ')||'No nights in this range')}">
@@ -939,7 +940,6 @@ const INS_DAYS=365;
 /* the days behind an insight: both sides as [day, value], what kind of value it is (k: INS_K), each side's average as
    the line says it (ma, mb; worked out from the days when not given) and a note on how the days were counted */
 const insD=(la,A,lb,B,k,ma,mb,note)=>({la,lb,A,B,k,ma,mb,note});
-const sgn=v=>(v>=0?'+':'')+r1(v);
 const INS_K={$:{f:money,c:v=>v>=0?'pos':'neg'},urges:{f:v=>v+' urge'+(v===1?'':'s')},'/10':{f:v=>r1(v)+' / 10'},'/5':{f:v=>v+' / 5'},
   lift:{f:sgn},rel:{f:v=>(v>=1?'+':'−')+Math.round(Math.abs(v-1)*100)+'%'},min:{f:v=>Math.round(v)+' min'},
   slip:{yes:'Slipped'},train:{yes:'Trained'},med:{yes:'Meditated'}};
@@ -1004,7 +1004,7 @@ function crossInsights(){
   // how much a meditation lifts your mood, on workout days and rest days
   if(Object.keys(wd).length){const L=Object.keys(lift),[a,b]=split(L,d=>wd[d]),fa=a.flatMap(d=>lift[d]),fb=b.flatMap(d=>lift[d]);
     if(fa.length>=8&&fb.length>=8){const x=mean(fa),y=mean(fb);
-      if(Math.abs(x-y)>=.4)out.push({s:Math.abs(x-y)/2,d:insD('Workout days',rows(a,d=>mean(lift[d])),'Rest days',rows(b,d=>mean(lift[d])),'lift',sgn(x),sgn(y),`${fa.length} vs ${fb.length} sessions; each day shows its average lift.`),t:`A meditation lifts your mood <b>${x>=0?'+':''}${r1(x)}</b> on workout days vs <b>${y>=0?'+':''}${r1(y)}</b> on rest days.`})}}
+      if(Math.abs(x-y)>=.4)out.push({s:Math.abs(x-y)/2,d:insD('Workout days',rows(a,d=>mean(lift[d])),'Rest days',rows(b,d=>mean(lift[d])),'lift',sgn(x),sgn(y),`${fa.length} vs ${fb.length} sessions; each day shows its average lift.`),t:`A meditation lifts your mood <b>${sgn(x)}</b> on workout days vs <b>${sgn(y)}</b> on rest days.`})}}
   // lifting the day after you hit your protein target
   if(pT){const W=Object.keys(vol).filter(d=>prot[prevDay(d)]!=null),[a,b]=split(W,d=>prot[prevDay(d)]);
     if(a.length>=8&&b.length>=8){const x=mean(a.map(d=>vol[d])),y=mean(b.map(d=>vol[d]));
@@ -1243,7 +1243,7 @@ function weekHTML(){
   const now=new Date(),wd=(now.getDay()+6)%7;if(wd<5)return '';
   const day=i=>{const d=new Date(now);d.setHours(12,0,0,0);d.setDate(d.getDate()-wd+i);return ymd(d)},D7=Array.from({length:7},(_,i)=>day(i)),n=wd+1;
   const span=(a,b)=>{const out=[];for(let i=a;i<b;i++)out.push(day(i));return out},THIS=span(0,n),LAST=span(-7,-7+n),inK=K=>k=>K.includes(k);
-  const sum=(K,f)=>K.reduce((a,k)=>a+(f(k)||0),0),pct=(a,b)=>b?Math.round((a/b-1)*100):null,hm=m=>m>=60?`${Math.floor(m/60)} h ${Math.round(m%60)} min`:`${Math.round(m)} min`;
+  const sum=(K,f)=>K.reduce((a,k)=>a+(f(k)||0),0),pct=(a,b)=>b?Math.round((a/b-1)*100):null,hm=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+' h'+(m%60?` ${m%60} min`:''):m+' min'};
   const rows=[];let rc=0,rt=0;const best=THIS.map(()=>[0,0]);
   // a row: its dots (one per day, from the day's ring), its number, and the change on the same days last week
   // the five rings are MIND, TRAINING, NUTRITION, LEARN and REWIRE (a slip is a ring not closed; a rest day doesn't count);
