@@ -222,7 +222,8 @@ t('list: newest first under a header a day, its totals from all of the day\'s ro
   const ok2=pv&&nx&&pv.disabled&&!nx.disabled&&pv.getAttribute('aria-label')==='Previous page'&&/Page 1 of 2/.test(f.textContent.replace(/\s+/g,' '))&&/6 records/.test(f.textContent);
   // page 2: yesterday again, with the whole day's total, then the rest; Next is off at the last page
   const P=lgList(F,{page:1}),q=html(`<table>${P.body}</table>`),hs=lgHeads(q),vs=lgVs(q),g=html(P.foot);   // (html() reuses one stage: read each before the next)
-  const ok3=vs==='5,1,6'&&hs.length===3&&hs[0]==='Yesterdayn2'&&/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}n1$/.test(hs[1])&&new RegExp(', '+(new Date().getFullYear()-1)+'n1$').test(hs[2])
+  const y=new Date(Date.now()-2*864e5).getFullYear(),y2=y===new Date().getFullYear()?'':', '+y;   // on January 1 and 2 the day before yesterday is last year's, and its header says so
+  const ok3=vs==='5,1,6'&&hs.length===3&&hs[0]==='Yesterdayn2'&&new RegExp('^[A-Z][a-z]{2}, [A-Z][a-z]{2} \\d{1,2}'+y2+'n1$').test(hs[1])&&new RegExp(', '+(new Date().getFullYear()-1)+'n1$').test(hs[2])
     &&/Page 2 of 2/.test(g.textContent.replace(/\s+/g,' '))&&!g.querySelector('[data-a=pp]').disabled&&g.querySelector('[data-a=pn]').disabled;
   // a page past the end shows the last one, and says so; one before the start, the first
   const ok4=lgList(F,{page:9}).page===1&&lgList(F,{page:-3}).page===0&&lgList(F,{page:NaN}).page===0&&html(`<table>${lgList(F,{page:9}).body}</table>`).querySelectorAll('tr[data-v]').length===3;

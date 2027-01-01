@@ -98,6 +98,7 @@ They cover:
   (before, a second year was added, MIND's sample was another one each time, and the list of keys kept in the database
   lost some, which the next page deleted: MIND's and TRAINING's); and a save the page reloads straight after (sync does
   after a merge) is kept on a slow device, where each write takes 400 ms to land;
+- each app registering the worker that makes it open offline, with a database that answers after the page has loaded;
 - TODAY's storage card measuring the real limit: no card for a year of data in every app with localStorage 84% full
   (the database holds what doesn't fit), a card when the room the browser gives the site runs low, and, without a
   database, a card naming whatever fills localStorage, data that is none of the apps' included.
@@ -158,6 +159,9 @@ the title, and its list folded to the last 8 until all are asked for.
 And one filled button on each app's first screen, empty and with a year of sample data, REWIRE's habit rows with an Urge of
 their own only with two habits to break, a plain one that opens the form on its habit (2cc). The same check scrolls each
 app past its main button and back: the page must not move by a pixel (2uu).
+And the row of buttons that ends every sheet (2uu): for each app's form, Settings, daily and weekly review, and for TODAY's
+Settings, sleep history and the days behind a pattern, at 402 and 1440 px, it must be on screen without scrolling; the
+title off the sheet's edge and its date on one line; TODAY's buttons in its own font; a rating's 5 inside its track.
 And the premium pass (2ff): every log row with one chevron and no Edit or X, a tap on a row opening its entry (in
 JOURNAL, MIND, TRAINING, REWIRE, NUTRITION and LEARN), Delete in the entry and Undo bringing it back; haptics on
 Android (vibrate) and on an iPhone (the switch control's tick) for a main button and a choice but not an everyday

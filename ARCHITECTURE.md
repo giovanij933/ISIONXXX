@@ -1113,6 +1113,9 @@ entry tried against a stand-in for GitHub, with two devices, two tabs and TODAY'
   in the sheet, where before I had to stop syncing and set everything up again.
 - *A request nobody answers* is given up after a minute (sync waited for it for good), but an upload gets more for its
   size: a year of trades is about 4 MB, and on a weak signal it would have started over for ever.
+- *No offline copy on a new device.* Five pages registered their service worker on the page's `load` event, but an app's
+  script starts once the database has been read. With a year in it that is often after `load`, so the worker was never
+  registered and the app didn't open without a signal. It's registered at once when the page has already loaded.
 `sync.test.js` and `db.test.js` hold each of these.
 
 **2rr. A session on the bar leaves the other sheets alone.** Every sheet in an app is the same `<dialog>`, and a
@@ -1170,6 +1173,11 @@ names) and TopstepX's trades import with the right side, times, size, dollars pe
   A Min or Max on amounts below 0 gets the keyboard that has it.
 - *JOURNAL's Avg win/loss* gives the ratio, "Win ÷ loss 1.20". It gave the average win less the average loss, "Average
   -$127.50", which reads like what a trade loses on average, and isn't.
+- *Every sheet ends in reach.* On a phone a form's buttons were already pinned to the bottom; on a computer a long
+  review's Done was a scroll away, and the weekly review and TODAY's own sheets never had them pinned. One rule
+  (`--sh-b` and `.ui-pin`, `ui.css`) now pins the last row of every sheet, on every screen.
+- *TODAY's Settings and check-in, up close.* Its Settings buttons were in the browser's font, and Clear all on its grey.
+  On a computer a check-in's 5 stuck out of its track.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL

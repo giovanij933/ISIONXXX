@@ -30,7 +30,8 @@ async function main() {
   let failed = 0, passed = 0;
   const errs = [];
   const check = async (name, fn) => {
-    const ctx = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    // American English whatever the machine's language: GitHub's isn't, and weights came out in kg there
+    const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     await ctx.route(/cdnjs|jsdelivr|youtube|ytimg|fonts\.g|gstatic/, r => r.abort());
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
@@ -49,11 +50,12 @@ async function main() {
     }
     return ok(got) ? ['never still', ...got] : got;
   };
+  // TODAY opened and drawn. Its script runs once the database is read, which on a busy machine is after the page's load event
+  const today = async p => { await p.goto(BASE + '#today'); await p.waitForFunction(() => typeof drawToday === 'function'); await p.evaluate(() => drawToday()) };
   const open = async (p, time, store) => {
     await p.clock.install({ time: new Date(time) });
     if (store) await p.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(store)]);
-    await p.goto(BASE + '#today');
-    await p.evaluate(() => drawToday());
+    await today(p);
     await p.waitForTimeout(400);
   };
   const at = async (p, time) => { await p.clock.setSystemTime(new Date(time)); await p.evaluate(() => drawToday()); await p.waitForTimeout(300); };
@@ -657,10 +659,10 @@ async function main() {
     const bare = {};
     for (const a of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics']) { await goApp(p, a); bare[a] = (await settled(p, main, x => x.length === 1)).map(b => b.replace(/^\W+/, '')) }
     assert.deepEqual(bare, { JOURNAL: ['Trade'], MEDITATE: ['Start'], TRAINING: ['Start'], nutrition: ['Cook'], rewire: ['Start'], 'data-analytics': ['Start'] }, 'one main button in each empty app');
-    await p.goto(BASE + '#today'); await p.evaluate(() => drawToday()); await p.waitForTimeout(400); await sampleAll(p);
+    await today(p); await p.waitForTimeout(400); await sampleAll(p);
     await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 30000 });
     const got = {};
-    await p.goto(BASE + '#today'); await p.evaluate(() => drawToday()); await p.waitForTimeout(700); got.TODAY = await settled(p, main, x => x.length < 2);
+    await today(p); await p.waitForTimeout(700); got.TODAY = await settled(p, main, x => x.length < 2);
     // the header takes the main button over as the card's leaves the screen: while it grew in, the header broke onto a
     // second line, and the whole page went down 18 px and up again
     const still = () => p.evaluate(async () => { const c = document.querySelector('#top'), at = [], look = () => at.push(Math.round(c.getBoundingClientRect().top + scrollY)); let on = true;
@@ -929,7 +931,7 @@ async function main() {
     // on a computer: picked from the list, or with an arrow key, the focus stays on the menu; and 60 trades in a day
     // leave the tiles and the button under the title (the list beside them pushed them 700 px down), folded to the last
     // eight or all of them shown
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), q = await ctx.newPage(); q.on('pageerror', e => errs.push(`JOURNAL's account, computer: ${e.message}`));
+    const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), q = await ctx.newPage(); q.on('pageerror', e => errs.push(`JOURNAL's account, computer: ${e.message}`));
     try {
       await start(q); await second(q); const on = () => q.evaluate(() => document.activeElement === document.querySelector('#top .acc'));
       // one with nothing this year: the line under the title changes too, so the title's row, menu and all, is drawn anew
@@ -940,6 +942,7 @@ async function main() {
       const look = () => q.evaluate(() => { const b = q => document.querySelector('#top ' + q).getBoundingClientRect(); return [b('.ui-stats').top - b('.ui-sub').bottom, b('.ui-actions').top - b('.ui-stats').bottom, b('.ui-hero-side').height, [...document.querySelectorAll('#top .ui-hero-log>li')].filter(x => x.offsetHeight).length] });
       let y = await look(); assert.ok(y[0] < 40 && y[1] < 40 && y[2] < 500, `a busy day, folded: ${y}`);
       const more = await q.textContent('#top .ui-hl-b'), rows = y[3]; assert.match(more, /^Show \d\d earlier$/);
+      assert.deepEqual(await settled(q, () => q.evaluate(() => { const b = document.querySelector('#top .ui-hl-b'), r = document.createRange(); r.selectNodeContents(b); const li = [...document.querySelectorAll('#top .ui-hero-log>li')].at(-1).children[2]; return [getComputedStyle(b).backgroundColor, Math.round(r.getBoundingClientRect().left - li.getBoundingClientRect().left)] }), x => x[1] === 0), ['rgba(0, 0, 0, 0)', 0], 'the button that shows the rest is a plain link, in line with the entries');
       await q.click('#top .ui-hl-b'); y = await look(); assert.ok(y[0] < 40 && y[1] < 40 && y[2] > 1000, `a busy day, all of it: ${y}`); assert.equal(y[3], rows + +more.match(/\d+/)[0], 'every trade of it');
       await q.click('#top .ui-hl-b'); assert.equal((await look())[3], rows, 'folded again');
     } finally { await ctx.close() }
@@ -1077,7 +1080,7 @@ async function main() {
     await p.evaluate(() => { reviewForm('2026-11-25'); });
     await p.waitForTimeout(600);
     assert.equal(await p.evaluate(() => !!document.querySelector('img[src=x]') || !!window.__hit), false, 'no live markup in JOURNAL');
-    await p.goto(BASE + '#today'); await p.evaluate(() => drawToday()); await p.waitForTimeout(400);
+    await today(p); await p.waitForTimeout(400);
     assert.equal(await p.evaluate(() => !!document.querySelector('img[src=x]') || !!window.__hit), false, 'none on TODAY');
     assert.ok(!/NaN/.test(await card(p)), 'the week of sleep has no NaN: ' + await card(p));
   });
@@ -1448,7 +1451,7 @@ async function main() {
     await p.evaluate(() => UI.undo('Trade deleted', () => {}));
     assert.deepEqual(await p.evaluate(() => __hap.splice(0)), ['[20,70,20]'], 'a delete');
     // an iPhone: no vibration API; a hidden switch control flips, which iOS answers with a tick
-    const ctx = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
+    const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1' });
     await ctx.route(/cdnjs|jsdelivr|youtube|ytimg|fonts\.g|gstatic/, r => r.abort());
     const q = await ctx.newPage();
@@ -1574,7 +1577,7 @@ async function main() {
     await p.evaluate(() => ACT.week()); await p.waitForTimeout(400); const week = await text(p, '.ui-wr');
     assert.match(week, /20 min over 2 sessions on 2 days: 29% of my 1h 10m goal/); assert.doesNotMatch(week, /No practice on|short of|Fewer minutes/, 'MIND'); await shutAll(p);
     // TODAY's Your week the same Sunday: rings from the first day on, not from Monday
-    await p.goto(BASE + '#today'); await p.evaluate(() => drawToday()); await p.waitForTimeout(500);
+    await today(p); await p.waitForTimeout(500);
     const mine = await p.evaluate(() => [...document.querySelectorAll('#today .card, #today section')].map(c => c.innerText.replace(/\s+/g, ' ')).find(t => /^Your week/.test(t)) || ''); assert.match(mine, /3 of 5 rings closed/, mine);
     // the afternoon of the first day in NUTRITION and LEARN
     await p.clock.setSystemTime(new Date('2027-01-03T14:00:00'));
@@ -1617,6 +1620,47 @@ async function main() {
     let eve = await sub('2027-01-04T19:30:00'); assert.match(eve[0], /^Today's notes still to write$/); assert.match(eve[1], /^Up next Today's notes 1 trade · \+\$20/);
     await p.evaluate(t => { S.trades.push(t); save() }, deal('t2', '2027-01-04T19:20:00', 21000, 21005)); eve = await sub('2027-01-04T19:31:00');
     assert.match(eve[0], /^Tuesday's session, since 6/); assert.match(eve[1], /^Up next Monday's notes 1 trade · \+\$20/);
+  });
+
+  await check('Every sheet ends in reach (2uu): the row of buttons of the forms, Settings, both reviews and TODAY\'s sheets is on screen on a computer and on a phone, the title keeps off the edge, its date on one line, a rating\'s 5 in its track', async p => {
+    const HOW = { review: ['ACT.review()', 'review'], week: ['ACT.week()', 'week'], set: ['ACT.set()', 'data'], add: ['ACT.add()', { nutrition: 'quick', 'data-analytics': 'startnext' }] }, bad = [];
+    await p.setViewportSize({ width: 402, height: 874 }); await open(p, '2027-01-05T16:20:00'); await sampleAll(p);
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 30000 });
+    // TODAY's: its Settings, the sleep history, the days behind a pattern; and the 1 to 5 in the morning's check-in
+    for (const [width, height] of [[402, 874], [1440, 900]]) {
+      await p.setViewportSize({ width, height }); await p.waitForTimeout(150);
+      for (const [k, sel] of [['settings', '[data-tset]'], ['history', '[data-ci=hist]'], ['pattern', '[data-ins]'], ['check-in', '[data-ci=edit]']]) {
+        await p.evaluate(sel => document.querySelector('#today ' + sel).click(), sel);
+        const r = await p.evaluate(async () => {
+          const wait = ms => new Promise(r => setTimeout(r, ms)), sheet = () => document.querySelector('dialog[open]');
+          for (let i = 0, was = null; i < 40; i++) { await wait(80); const r = sheet()?.getBoundingClientRect(); if (r && r.top === was && r.bottom <= innerHeight + 1) break; was = r?.top }
+          const d = sheet(), D = d.getBoundingClientRect(), pin = d.querySelector('.ui-pin')?.getBoundingClientRect(), font = e => getComputedStyle(e).fontFamily, out = { font: [...d.querySelectorAll('button')].every(b => font(b) === font(d)) };
+          if (pin) out.row = pin.top > D.top + 100 && pin.bottom <= Math.min(D.bottom, innerHeight) + 1;
+          else out.five = [...d.querySelectorAll('.ui-rating .ui-seg')].every(s => s.lastElementChild.getBoundingClientRect().right <= s.getBoundingClientRect().right);
+          d.close(); await wait(260); return out;
+        });
+        for (const what in r) if (!r[what]) bad.push(`TODAY ${k} ${what} at ${width}`);
+      }
+    }
+    for (const a of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics']) {
+      await goApp(p, a);
+      for (const [width, height] of [[402, 874], [1440, 900]]) {
+        await p.setViewportSize({ width, height }); await p.waitForTimeout(150);
+        for (const [k, [js, act]] of Object.entries(HOW)) {
+          const r = await p.evaluate(async ([js, act]) => {
+            if (typeof ACT === 'object' && ACT.review) (0, eval)(js); else document.querySelector(`[data-act=${act}]`).click();
+            const wait = ms => new Promise(r => setTimeout(r, ms)), sheet = () => document.querySelector('dialog[open]') || document.querySelector('.modal:not(.hidden) .box');
+            for (let i = 0, was = null; i < 40; i++) { await wait(80); const r = sheet()?.getBoundingClientRect(); if (r && r.top === was && r.bottom <= innerHeight + 1) break; was = r?.top }   // it slides up on a phone
+            const d = sheet(), D = d.getBoundingClientRect(), row = [...d.querySelectorAll('.fa2,.mact,.ui-wr-a')].at(-1).getBoundingClientRect(), t = d.querySelector('h3'), nb = t.querySelector('.ui-nb');
+            const out = { row: row.top > D.top + 100 && row.bottom <= Math.min(D.bottom, innerHeight) + 1, title: t.getBoundingClientRect().top - D.top >= 16, date: !nb || nb.getClientRects().length === 1 };
+            document.querySelectorAll('dialog[open]').forEach(d => d.close()); if (typeof closeModal === 'function') closeModal();
+            await wait(260); return out;
+          }, [js, typeof act === 'string' ? act : act[a]]);
+          for (const what in r) if (!r[what]) bad.push(`${a} ${k} ${what} at ${width}`);
+        }
+      }
+    }
+    assert.deepEqual(bad, []);
   });
 
   await browser.close(); server.close();

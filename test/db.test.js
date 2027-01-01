@@ -34,8 +34,8 @@ async function main() {
   let checks = 0;
   const pass = name => { checks++; console.log('PASS', name); };
   const errors = [];
-  const fresh = async (init = '') => {
-    const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
+  const fresh = async (init = '', serviceWorkers = 'block') => {
+    const c = await browser.newContext({ serviceWorkers, viewport: { width: 1280, height: 900 } });
     await c.route(/fonts\.g|gstatic|cdnjs|jsdelivr|youtube|ytimg|googleapis/, r => r.abort());
     await c.addInitScript(RAW + ';' + init);
     return c;
@@ -317,6 +317,22 @@ async function main() {
       assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('isx.mind.v1') || '{}')?.mark), 'reload', 'the save made just before the reload');
       pass('a save the page reloads straight after is kept, for a key that lives in the database alone');
       await c.close();
+    }
+
+    // an app's script waits for the database, which a year of data makes slower than the page: the worker that makes the
+    // app open offline is registered all the same (it waited for the page's load event, which had passed by then)
+    {
+      const slow = `{ const d = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess');
+        Object.defineProperty(IDBOpenDBRequest.prototype, 'onsuccess', { configurable: true, get() { return d.get.call(this) }, set(f) { d.set.call(this, e => setTimeout(() => f.call(this, e), 1500)) } }) }`;
+      const got = await Promise.all(['ISIONXXX', 'JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics'].map(async app => {
+        const c = await fresh(slow, 'allow'), p = await c.newPage(); await p.goto(BASE + app + '/');
+        const late = await p.evaluate(() => !!document.querySelector('script[type="isx/app"]'));
+        const on = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise(r => setTimeout(() => r(false), 9000))]));
+        await c.close(); return [app, late, on];
+      }));
+      assert.deepEqual(got.filter(x => !x[1]), [], 'each app starts after its page has loaded');
+      assert.deepEqual(got.filter(x => !x[2]).map(x => x[0]), [], 'and registers its offline worker');
+      pass('a database slower than the page: every app still registers the worker that makes it open offline');
     }
     assert.deepEqual(errors, [], 'no page errors');
     pass('no browser JavaScript errors');
