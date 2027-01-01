@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-OHSHGWQ4q4sycl9SgroE46ffvxNs+g98j7nxE3p+EhI='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-cFj8SW9RY4XUwpq9oV65FGyxcb4D1celz/sY/8a5SQ8='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -1166,7 +1166,7 @@ function ciSample(){
 }
 // every app does one thing in its own frame: `what` is asked until the app answers `said` (above); end(missing) gets the
 // names of the ones that never did, and how many entries each answer counted
-function askAll(what,said,end){
+function askAll(what,said,end,more){
   const T=TABS.filter(t=>!t.pane),ids=T.map(t=>t.id),done=new Set(),last={},asked={},reloaded=new Set();let fin=false,tk=0,n=0;
   const over=()=>{if(fin)return;fin=true;clearInterval(tk);removeEventListener('message',on);end(T.filter(t=>!done.has(t.id)).map(t=>t.label),n)};
   const on=e=>{if(e.origin!==location.origin||e.data?.isx!==said)return;const id=ids.find(i=>document.getElementById('f-'+i)?.contentWindow===e.source);
@@ -1174,7 +1174,7 @@ function askAll(what,said,end){
   const ask=()=>ids.forEach(id=>{if(done.has(id))return;preload(id);const f=document.getElementById('f-'+id);if(!f?.dataset.ready)return;
     const now=Date.now();
     if(asked[id]&&!reloaded.has(id)&&now-asked[id]>6000){reloaded.add(id);delete f.dataset.ready;last[id]=0;try{f.contentWindow.location.reload()}catch(e){}return}
-    if(now-(last[id]||0)>6000){last[id]=now;asked[id]??=now;f.contentWindow.postMessage({isx:what},location.origin)}});
+    if(now-(last[id]||0)>6000){last[id]=now;asked[id]??=now;f.contentWindow.postMessage({isx:what,...more},location.origin)}});
   addEventListener('message',on);ask();tk=setInterval(ask,1000);setTimeout(over,40000);
 }
 function sampleAll(){
@@ -1189,7 +1189,7 @@ function sampleAll(){
    moment you tap, to the millisecond. Undo puts everything back. */
 const smpCi=e=>e?.wake>0&&(e.at-e.wake)%6e4===0,smpCo=o=>o?.at>0&&o.at%6e4===0;
 function smpAll(){
-  const A=TABS.filter(t=>!t.pane).map(t=>({t,x:UI.sampleIn(t.id)})),s=ciStore(),c=s.log.filter(smpCi).length+s.outs.filter(smpCo).length;
+  const at=UI.sampleAt(),A=TABS.filter(t=>!t.pane).map(t=>({t,x:UI.sampleIn(t.id,null,at)})),s=ciStore(),c=s.log.filter(smpCi).length+s.outs.filter(smpCo).length;
   return {n:A.reduce((a,{x})=>a+x.n,0)+c,own:[...A.filter(({x})=>x.own).map(({t,x})=>`${t.label} ${x.own.toLocaleString('en-US')}`),...(k=>k?[`Sleep ${k}`]:[])(s.log.length+s.outs.length-c)],habits:A.some(({t,x})=>t.id==='rewire'&&x.n)};
 }
 function unsampleAll(){
@@ -1199,7 +1199,7 @@ function unsampleAll(){
     if(miss.length)return UI.toast(`Sample data removed, except in ${miss.join(' and ')}: reopen the app and try again`);
     if(!ok)return UI.toast(`Sample data removed from the apps, but not your sleep: ${ciErr}`);
     UI.undo('Sample data removed',()=>{TABS.forEach(t=>document.getElementById('f-'+t.id)?.contentWindow?.postMessage({isx:'resample'},location.origin));
-      const s2=ciStore();ciMerge(s2,{log:L,outs:O});ciPut(s2);drawToday();UI.toast('Sample data is back')},{ms:15000})});
+      const s2=ciStore();ciMerge(s2,{log:L,outs:O});ciPut(s2);drawToday();UI.toast('Sample data is back')},{ms:15000})},{at:UI.sampleAt()});
 }
 function tsetOpen(from){
   const d=document.createElement('dialog');d.className='ui-cf tsd';d.setAttribute('aria-labelledby','tsd-t');d.innerHTML=tsetHTML();
@@ -1395,7 +1395,7 @@ function planHTML(t,C,next){
     if(r===first&&!run&&next?.id===a.id)planNx={id:a.id,act:act||'',bl};
     const art=x?.art?planArt(x.art):'';
     return `<li class="pl-r pl-${a.id}${r.ok?' done':''}${r.wait||r.old?' old':''}">${arts?`<span class="pl-art" aria-hidden="true">${art}</span>`:''}<div class="pl-x"><span class="pl-a"><i aria-hidden="true"></i>${l}${r.ok?'<em>✓ Done</em>':''}${em?`<em>${em}</em>`:''}</span>
-      <b class="pl-t">${esc(ti).replace(/\d+(?:-\d+)+/g,'<span class="ui-nb">$&</span>')}</b>${run?`<span class="pl-s pl-clk" data-run="${esc(JSON.stringify({t0:+run.t0||0,mins:+run.mins||0,paused:!!run.paused,saved:run.saved!==false}))}"></span>`:su?`<span class="pl-s">${esc(su)}</span>`:''}</div>
+      <b class="pl-t">${esc(ti).replace(/\d+(?:-\d+)+/g,'<span class="ui-nb">$&</span>')}</b>${run?`<span class="pl-s pl-clk" data-run="${esc(JSON.stringify({t0:+run.t0||0,mins:+run.mins||0,paused:!!run.paused,saved:run.saved!==false}))}"></span>`:su?`<span class="pl-s">${esc(su).replace(/[−-]\$[\d,.]+/g,'<span class="ui-nb">$&</span>')}</span>`:''}</div>
       ${UI.button({label:bl,act:act||null,variant:va,attrs:{'data-go':a.id,'aria-label':ar}})}</li>`};
   // quiet next to real sessions; on a new device they're all there is, so they're outlined
   const none=a=>`<li class="pl-r pl-${a.id} none">${arts?'<span class="pl-art" aria-hidden="true"></span>':''}<div class="pl-x"><span class="pl-a"><i aria-hidden="true"></i>${a.label}</span>

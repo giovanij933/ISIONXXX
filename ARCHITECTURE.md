@@ -1071,6 +1071,10 @@ own and TODAY its check-ins, with Undo for 15 s. Each app's Settings has the sam
   hundreds of records spread over a year, all made within milliseconds and in the sample's own shape (`UI.sampleIn`).
   An import of a real year is made as fast, but doesn't have the shape. TODAY's check-ins are the sample's when they
   were saved a whole number of minutes after waking: mine are saved when I tap, to the millisecond.
+- *Two samples*, one loaded on each device while the cloud was red, become one and a bit when they sync: what is the
+  same merges, and of the second a few dozen records are left, too few to know by their number. They go too, when another
+  app has some made in the same minute, as a load from TODAY does; an import of mine doesn't. The habit both samples
+  brought is one again.
 - *What goes with it:* the day notes that still read exactly as the sample wrote them, LEARN's lessons that only the
   sample finished, REWIRE's clean-since date when it was the sample's. Notes, plans, reviews and habits of mine stay.
 - *Each app says how:* `UI.sampled({app, what, take, close})`. `take()` removes and returns the way back.
@@ -1178,6 +1182,19 @@ names) and TopstepX's trades import with the right side, times, size, dollars pe
   (`--sh-b` and `.ui-pin`, `ui.css`) now pins the last row of every sheet, on every screen.
 - *TODAY's Settings and check-in, up close.* Its Settings buttons were in the browser's font, and Clear all on its grey.
   On a computer a check-in's 5 stuck out of its track.
+
+**2vv. What a first morning showed.** The whole first day done by taps, from removing the sample to the check-out.
+Nothing was lost or miscounted, and these looked wrong:
+- *A focus ring is for the keyboard.* A sheet gives its first button the focus, and the browser rings it when nothing
+  was clicked in that page yet. So what TODAY opened with a tap, or a workout back after a reload, had a blue ring on a
+  button nobody chose. `ui.js` lets go of that focus unless a key was the last thing used, in the app or in TODAY.
+- *A running day isn't a missed one.* At breakfast NUTRITION's Week, Month and Year each said "0 of 1 day on target".
+  Today counts once it's on target or over it, and until another day is logged they say "today so far".
+- *One day has one date.* "Jan 1, 2027 → Jan 1, 2027" stood under NUTRITION's and LEARN's title.
+- *Two cards don't touch.* On an empty MIND and TRAINING, Up next and "Nothing logged" were one block.
+- *A message that something is under way goes when it's done.* "Removing the sample data…" stayed up beside "Sample data
+  removed".
+- *An amount stays whole.* "max −$500" in a plan broke after its minus.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL

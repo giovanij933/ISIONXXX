@@ -162,6 +162,8 @@ app past its main button and back: the page must not move by a pixel (2uu).
 And the row of buttons that ends every sheet (2uu): for each app's form, Settings, daily and weekly review, and for TODAY's
 Settings, sleep history and the days behind a pattern, at 402 and 1440 px, it must be on screen without scrolling; the
 title off the sheet's edge and its date on one line; TODAY's buttons in its own font; a rating's 5 inside its track.
+And a focus ring only for the keyboard (2vv): none on JOURNAL's notes opened from TODAY with a tap or on a workout open
+again after a reload, and one on the notes' first button when Enter opened them.
 And the premium pass (2ff): every log row with one chevron and no Edit or X, a tap on a row opening its entry (in
 JOURNAL, MIND, TRAINING, REWIRE, NUTRITION and LEARN), Delete in the entry and Undo bringing it back; haptics on
 Android (vibrate) and on an iPhone (the switch control's tick) for a main button and a choice but not an everyday
@@ -169,11 +171,12 @@ button, two for a delete, none before the page is touched; a row's "i" saying it
 its row; and on a 360 px phone the month bar on one line in September, and LIVE-6513891 whole in its field.
 
 And ready for every day: Settings › Remove takes the sample out of every app and leaves an entry of mine in four of
-them, and Undo puts it all back (2oo); New Year's Day closed by name, Sunday 6 PM as Monday's session, a Monday's notes
-under their own name once the evening has a trade (2pp); a note typed while a rest, a meditation or an urge runs out on
-the bar is kept, and what comes next waits for it (2rr); a week begun on a Friday without missed Mondays, a day at 2 PM
-saying what's left of it (2ss); and files as Tradovate, NinjaTrader and TopstepX export them, each trade's side, size,
-prices, fees and time compared (2tt).
+them, and Undo puts it all back; the same with two old samples merged by sync, where an import and a repeated workout
+of mine stay (2oo); New Year's Day closed by name, Sunday 6 PM as Monday's session, a Monday's notes under their own
+name once the evening has a trade (2pp); a note typed while a rest, a meditation or an urge runs out on the bar is
+kept, and what comes next waits for it (2rr); a week begun on a Friday without missed Mondays, a day at 2 PM saying
+what's left of it (2ss), with its date once and no "0 of 1 day on target" before the next morning (2vv); and files as
+Tradovate, NinjaTrader and TopstepX export them, each trade's side, size, prices, fees and time compared (2tt).
 
 And the logs as a timeline (2gg), in all six apps on a 360 px phone: every day starts with its header ("Today",
 "Yesterday", "Mon, Dec 7"), 20 rows a page, each under a day giving its time alone, "Page 1 of N" for N twenties with
@@ -241,6 +244,8 @@ JOURNAL open twice, each page taking on what the other saved; four fills alike t
 the phone, where the next sync deleted every record on every device; the same records in another order, never uploaded
 again; and a dropped signal (tried again, no red) against a token that ran out (red, and replaced in the sheet). And a
 year of trades still going up on a signal that takes longer than a minute for it.
+And the sample taken out on one device (2oo): after a round of syncs both hold one session and one trade, the ones
+added on each, and nothing of the sample comes back.
 Then TODAY on a second device, which takes what sync brings without reloading: Undo on a check-out sync brought, the
 same night checked out again, and Delete check-ins all work, there and on the other device (before, none did); a
 device that lost an app's data gets it back and its next entry deletes nothing (before, every record went, on every

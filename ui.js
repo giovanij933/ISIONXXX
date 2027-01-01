@@ -240,6 +240,8 @@
   function undoHide() { clearTimeout(undoT); undoFn = null; if (undoEl) undoEl.classList.remove('ui-on'); document.documentElement.classList.remove('ui-has-undo') }
   function undo(msg, fn, { ms = 6000 } = {}) {
     haptic('warn');
+    // this is the answer to a toast that said something was under way ("Removing the sample data…")
+    if (toastEl && toastEl.textContent.endsWith('…')) { clearTimeout(toastT); toastEl.classList.remove('ui-on'); toastT = setTimeout(() => { try { toastEl.hidePopover?.() } catch (e) {} }, 300) }
     if (!undoEl) {
       undoEl = document.createElement('div'); undoEl.className = 'ui-toast ui-undo'; undoEl.setAttribute('role', 'status');
       undoEl.innerHTML = '<span></span><button type="button" class="ui-undo-b">Undo</button>'; document.body.appendChild(undoEl);
@@ -684,6 +686,21 @@
     HTMLDialogElement.prototype.showModal = function () { this.__dirty = false; this.style.transform = ''; const r = show.call(this); this.scrollTop = 0; return r };
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', installFluid); else installFluid();
+  /* ---------- a focus ring is for the keyboard ----------
+     A sheet gives its first button the focus, and the browser rings it as if a key had put it there when nothing was
+     clicked in this page yet: what TODAY opens with a tap in an app, or a workout open again after a reload, had a ring
+     on a button nobody chose (on a touch screen, where a tap doesn't move the focus, any sheet can). The button lets go
+     of the focus then; the next Tab still starts from it. Once a key has been used, here or in TODAY, rings stay. */
+  let keyed = false, touched = false, doAt = -1e9;
+  const keys = () => { try { return keyed || (parent !== window && !!parent.UI?.keys?.()) } catch (e) { return keyed } };
+  addEventListener('keydown', () => { keyed = true }, true);
+  addEventListener('pointerdown', e => { keyed = false; touched = e.pointerType === 'touch' }, true);
+  addEventListener('message', e => { if (e.origin === location.origin && e.data && e.data.isx === 'do') doAt = performance.now() });
+  document.addEventListener('focusin', e => {
+    const a = e.target;
+    if (keys() || !a.matches || !a.matches('button,a[href],[role=button],[role=radio]') || !a.matches(':focus-visible')) return;
+    if (touched || performance.now() - doAt < 1500 || a.closest('dialog[open],[aria-modal=true]')) a.blur();
+  });
   // no half-built first frame: the page stays hidden (ui.css) until it has parsed and the app's own script, which runs
   // before DOMContentLoaded, has drawn it. Otherwise a slow load paints the header and an empty page, then everything
   // jumps when the content lands (in NUTRITION that moved the whole page)
@@ -1582,7 +1599,7 @@
   const nxRow = (items, h) => { const win = x => typeof x.h0 === 'number' && typeof x.h1 === 'number', inW = x => x.h0 <= x.h1 ? h >= x.h0 && h < x.h1 : h >= x.h0 || h < x.h1;
     return items.find(x => x && win(x) && inW(x)) || items.find(x => x && !win(x)) };
   // "4-4-4-4" is one word: it broke after a hyphen
-  const nobr = h => h.replace(/\d+(?:-\d+)+/g, '<span class="ui-nb">$&</span>');
+  const nobr = h => h.replace(/\d+(?:-\d+)+|[−-]\$[\d,.]+/g, '<span class="ui-nb">$&</span>');   // "4-7-8", "−$500": a browser may break after the dash
   function upNext({ app, extra = '', id = '' } = {}) {
     // the builder's rows: every app registers it before its first paint. The saved plan stands in only while it is
     // today's and of the data there is: yesterday's once stayed on the page all morning, "✓ Done today", with no Start
@@ -1603,7 +1620,7 @@
     const svg = planArt(x.art), pic = svg ? `<span class="ui-nx-art" aria-hidden="true">${svg}</span>` : '';
     const tag = run ? `<span class="ui-nx-s ui-nx-run">● ${run.paused ? 'Paused' : 'Running'}</span>` : done ? '<span class="ui-nx-s ui-nx-ok">✓ Done today</span>' : '';
     return `<section class="card ui-nx${done ? ' ui-nx-done' : ''}"${at} aria-labelledby="ui-nx-t">${head(tag)}
-      <div class="ui-nx-r">${pic}<div class="ui-nx-x"><b>${nobr(esc(x.title))}</b>${x.sub ? `<span>${esc(x.sub)}</span>` : ''}</div>${act
+      <div class="ui-nx-r">${pic}<div class="ui-nx-x"><b>${nobr(esc(x.title))}</b>${x.sub ? `<span>${nobr(esc(x.sub))}</span>` : ''}</div>${act
         ? button({ label, variant: run ? 'primary' : 'secondary', attrs: { 'data-ui-nx': act, 'aria-label': `${label.replace(/^\W+/, '')}: ${x.title}` } }) : ''}</div>${extra}</section>`;
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ui-nx]'); if (b) window.postMessage({ isx: 'do', act: b.dataset.uiNx }, location.origin) });
@@ -1727,8 +1744,14 @@
      was made, and a sample's hundreds of records about a whole year are made within milliseconds, in the sample's own
      shape. Nothing logged by hand looks like that, and an import of a year from elsewhere doesn't have the shape
      (JOURNAL's flat $2.50 a side, whole minutes, several sets to a row).
-       UI.sampleIn(app, rows?) → { ids, n, own, has(id) }: the sample's records among an app's (read from what it saved
-         when rows isn't given), how many, how many are the owner's, and whether an id is the sample's
+     Two old samples, one loaded on each device before they synced, are one and a bit: sync makes one record of each pair
+     that is the same, so of the second only what the first didn't have is left: a few dozen, or a single one. Those are
+     known by the moment too: TODAY loads every app at once, so another app has a batch made within the same minute. That
+     is asked because an import also makes many records in a moment, and nobody imports into two apps in the same minute.
+       UI.sampleIn(app, rows?, at?) → { ids, n, own, has(id) }: the sample's records among an app's (read from what it
+         saved when rows isn't given), how many, how many are the owner's, and whether an id is the sample's
+       UI.sampleAt() → [[app, moment]]: when samples were loaded, for sampleIn's at. TODAY asks once, before the apps
+         start taking theirs out, and sends it along
        UI.sampled({ app, what: [one, many], also?, take, close }): an app's part (also: what goes with the records, in
          words). take() removes the sample's records and what it
          changed around them, and returns the function that puts them back. TODAY's {isx:'unsample'} runs it and gets
@@ -1736,7 +1759,8 @@
        UI.sampleRow(): a row for the app's Settings, while there is a sample in it: Remove… asks, then offers Undo */
   const jget = k => { try { return JSON.parse(localStorage.getItem(k)) } catch (e) { return null } };
   const minute = ms => ms % 6e4 === 0, SMP_OLD = Date.UTC(2027, 0, 15);
-  // each app's records, when each one was, and how much of a batch has the shape of a sample's (0 to 1)
+  // each app's records, when each one was, how much of a batch has the shape of a sample's (0 to 1), and whether one made
+  // at t has a sample's time w: on a whole minute (JOURNAL's have seconds; LEARN's last one ends 5 minutes before t)
   const share = f => B => B.filter(f).length / B.length;
   // TRAINING's sample: a day's exercises follow each other at set gaps (9 minutes, 2 after a stretch, 5 after cardio)
   const paced = B => { const L = [...B].sort((a, b) => a.at - b.at); let n = 0, k = 0;
@@ -1745,29 +1769,38 @@
     "Burrito bowl (restaurant)", "Sushi (12 pieces)", "Burger and fries", "Pizza (3 slices)", "Chicken shawarma plate", "Pad thai", "Steak dinner", "Hotel breakfast", "Fish tacos", "Poke bowl", "Seafood pasta",
     "Thanksgiving dinner", "Christmas dinner", "New Year's Eve party food", "Pumpkin pie (slice)"]);
   const SMP = {
-    journal: [() => jget('isx.journal.v1')?.trades, t => t.close, share(t => t.comm === t.fee && t.fee === 2.5 * t.qty)],
+    journal: [() => jget('isx.journal.v1')?.trades, t => t.close, share(t => t.comm === t.fee && t.fee === 2.5 * t.qty), () => true],
     mind: [() => jget('isx.mind.v1')?.log, e => e.at, share(e => minute(e.at) && e.pre != null)],
     training: [() => jget('isx.training.v1')?.log, e => e.at, paced],
     nutrition: [() => jget('nj.meals.v1'), m => Date.parse(m.time), share(m => minute(Date.parse(m.time)) && (m.kind === 'bowl' ? m.servings === 1 && !m.note : FOOD.has(m.name)))],
-    learn: [() => [jget('xl.sessions.v1'), jget('xl.events.v1')].flatMap(a => Array.isArray(a) ? a : []), x => Date.parse(x.time), () => 1],
+    learn: [() => [jget('xl.sessions.v1'), jget('xl.events.v1')].flatMap(a => Array.isArray(a) ? a : []), x => Date.parse(x.time), () => 1, (t, w) => minute(w) || (t - w) % 6e4 < 1000],
     rewire: [() => jget('isx.rewire.v1')?.log, e => e.at, share(e => minute(e.at))]
   };
-  function sampleIn(app, rows) {
-    const [read, when, like] = SMP[app], R = (rows || read() || []), L = (Array.isArray(R) ? R : []).filter(r => r && typeof r.id === 'string');
-    const ids = new Set(), made = id => /^[0-9a-z]{9,}$/.test(id) ? parseInt(id.slice(0, 8), 36) : 0, spans = [];
-    const old = L.map(r => [made(r.id), r]).filter(([t, r]) => /^smp/.test(r.id) ? (ids.add(r.id), false) : t > 1.6e12 && t < SMP_OLD).sort((a, b) => a[0] - b[0]);
+  const made = id => /^[0-9a-z]{9,}$/.test(id) ? parseInt(id.slice(0, 8), 36) : 0, recs = R => (Array.isArray(R) ? R : []).filter(r => r && typeof r.id === 'string');
+  // an app's records in an old sample's shape, made within a second of each other: a year of them (a sample), or fewer,
+  // from different times and none of them just now (what's left of a second one, if `at` says so)
+  function bursts(app, L) {
+    const [, when, like, fits = (t, w) => minute(w)] = SMP[app], out = [], old = L.map(r => [/^smp/.test(r.id) ? 0 : made(r.id), r]).filter(([t]) => t > 1.6e12 && t < SMP_OLD).sort((a, b) => a[0] - b[0]);
     for (let i = 0, j; i < old.length; i = j) {
       for (j = i + 1; j < old.length && old[j][0] - old[j - 1][0] < 1000;) j++;
-      if (j - i < 100) continue;
-      const B = old.slice(i, j), W = B.map(([, r]) => when(r)).filter(Number.isFinite);
-      if (W.reduce((a, w) => Math.max(a, w), 0) - W.reduce((a, w) => Math.min(a, w), Infinity) < 300 * 864e5 || like(B.map(([, r]) => r)) < .8) continue;
-      B.forEach(([, r]) => ids.add(r.id)); spans.push([B[0][0] - 1000, B.at(-1)[0]]);
+      const from = old[i][0], B = old.slice(i, j).map(([, r]) => r), W = B.map(when).filter(Number.isFinite), lo = W.reduce((a, w) => Math.min(a, w), Infinity), hi = W.reduce((a, w) => Math.max(a, w), 0);
+      const year = B.length >= 100 && hi - lo >= 300 * 864e5;
+      if ((year || (B.length > 1 ? hi - lo : from - hi) >= 3e5 && W.filter(w => fits(from, w)).length >= .8 * B.length) && like(B) >= .8) out.push({ B, year, from, to: old[j - 1][0] });
     }
+    return out;
+  }
+  const sampleAt = (but = '') => Object.keys(SMP).filter(a => a !== but).flatMap(a => bursts(a, recs(SMP[a][0]())).filter(b => b.B.length > 1).map(b => [a, b.from]));
+  let smp = null, smpBack = null, smpAt = null;
+  function sampleIn(app, rows, at = smpAt) {
+    const L = recs(rows || SMP[app][0]()), ids = new Set(L.filter(r => /^smp/.test(r.id)).map(r => r.id)), spans = [];
+    bursts(app, L).forEach(b => {
+      if (!b.year && !(at ||= sampleAt(app)).some(([a, t]) => a !== app && Math.abs(t - b.from) < (b.B.length > 1 ? 6e4 : 2e4))) return;
+      b.B.forEach(r => ids.add(r.id)); spans.push([b.from - 1000, b.to]);
+    });
     // an id that isn't a record's own (a habit the sample made): marked, or made in the same moment
     const has = id => ids.has(id) || /^smp/.test(id) || spans.some(([a, b]) => made(String(id)) >= a && made(String(id)) <= b);
     return { ids, n: ids.size, own: L.length - ids.size, has };
   }
-  let smp = null, smpBack = null;
   const count = (n, [one, many]) => `${n.toLocaleString('en-US')} ${n === 1 ? one : many}`;
   function sampled(o) { smp = o }
   const unsample = () => { const n = smp ? sampleIn(smp.app).n : 0; if (n) smpBack = smp.take(); return n };   // asked again (TODAY does until it hears back), the way back stays
@@ -1777,7 +1810,7 @@
   }
   addEventListener('message', e => {
     if (e.origin !== location.origin || !smp) return;
-    if (e.data?.isx === 'unsample') { const n = unsample(); e.source?.postMessage({ isx: 'unsampled', n }, location.origin) }
+    if (e.data?.isx === 'unsample') { smpAt = Array.isArray(e.data.at) ? e.data.at : null; const n = unsample(); smpAt = null; e.source?.postMessage({ isx: 'unsampled', n }, location.origin) }
     else if (e.data?.isx === 'resample') { const back = smpBack; smpBack = null; back?.() }
   });
   document.addEventListener('click', e => {
@@ -2167,5 +2200,5 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      filters above the one card that says what to do. */
   function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
 
-  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, held, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, market, sampleIn, sampled, sampleRow, version: '1.22.0' };
+  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, held, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, market, sampleIn, sampleAt, sampled, sampleRow, keys, version: '1.22.0' };
 })();

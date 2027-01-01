@@ -417,7 +417,7 @@ html body .ui-hero{border-radius:calc(var(--g-r) + 4px);border-color:var(--g-lin
 html body :is(.ui-hero-side,.ui-hero-none){border-radius:var(--g-r2)}
 html body :is(.card,.ui-card).empty{border-style:dashed;border-color:var(--border)}
 /* an app with nothing in it: its Up next and its empty card, with the same space between them as any two cards */
-html body #top:has(+#app>.empty)>.card:last-child{margin-bottom:14px}
+html body #top:has(~#app>.empty)>.card:last-child{margin-bottom:14px}
 .ui-nb{white-space:nowrap}
 /* TODAY's own surfaces (check-in, hero) keep their colours and get the same corners and depth */
 html body #today :is(.ci,.hero){border-radius:calc(var(--g-r) + 4px);box-shadow:var(--g-hi),var(--g-drop)}

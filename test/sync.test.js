@@ -258,7 +258,7 @@ async function main() {
 
   // the rest is what relying on it every day asked for (ARCHITECTURE.md 2qq)
   const up = async (p, dir) => { await p.goto(BASE + dir + '/'); await p.waitForFunction(() => window.ISXSync && typeof S === 'object' && document.documentElement.classList.contains('ui-ready'), null, { timeout: 20000 }) };
-  const settle = p => p.waitForFunction(() => ISXSync.state === 'ok', null, { timeout: 20000 });
+  const settle = p => p.waitForFunction(() => window.ISXSync?.state === 'ok', null, { timeout: 20000 });   // (not there yet while a page that took something in reloads)
   const go = async p => { await p.evaluate(() => ISXSync.sync()).catch(() => {}); await p.waitForTimeout(400); await settle(p) };
   const stored = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), k);
   const sit = (id, m, o) => ({ id, at: Date.now() - m * 6e4, kind: 'M', tech: 'Breath counting', mins: 10, pre: null, post: null, depth: null, note: '', ...o });
@@ -309,6 +309,24 @@ async function main() {
     await phone.evaluate(() => { delete sessionStorage.nosync }); await up(phone, 'MEDITATE'); await phone.waitForTimeout(1500); await go(phone); await go(mac); await mac.waitForTimeout(400);
     const n = async p => { const s = await stored(p, 'isx.mind.v1'); return [s.log.length, s.notes['2027-01-01']] };
     assert.deepEqual([await n(phone), await n(mac)], [[13, 'Kept'], [13, 'Kept']]);
+  });
+
+  await check('The sample removed on one device goes from the other too, and what was added on each stays on both (2oo)', async device => {
+    const APPS = ['MEDITATE', 'JOURNAL', 'TRAINING', 'nutrition', 'data-analytics', 'rewire'];
+    const visit = async p => { for (const a of APPS) { await up(p, a); await go(p); await p.waitForTimeout(500); await settle(p) } await openToday(p); await shut(p) };
+    const counts = p => p.evaluate(() => { const j = k => JSON.parse(localStorage.getItem(k) || 'null') || {}, n = x => (x || []).length;
+      return [n(j('isx.mind.v1').log), n(j('isx.journal.v1').trades), n(j('isx.training.v1').log), n(j('nj.meals.v1')), n(j('xl.sessions.v1')) + n(j('xl.events.v1')), n(j('isx.rewire.v1').log), n(j('isx.checkin.v1').log)] });
+    const ts = async (p, what) => { await p.click('#today [data-tset]'); await p.waitForTimeout(400); await p.click(`dialog.tsd [data-ts=${what}]`); await p.waitForTimeout(400); await p.click('dialog.ui-cf:not(.tsd) [data-cf=yes]') };
+    const phone = await device(), mac = await device();
+    await openToday(phone); await shut(phone); await ts(phone, 'sample'); await phone.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 60000 });
+    await visit(phone); await visit(mac);
+    const full = await counts(phone); assert.ok(full.every(n => n > 200), JSON.stringify(full)); assert.deepEqual(await counts(mac), full, 'the sample is on both');
+    // one of your own on each
+    await up(phone, 'MEDITATE'); await phone.evaluate(e => { S.log.push(e); save() }, sit('mine', 5)); await go(phone);
+    await up(mac, 'JOURNAL'); await mac.evaluate(() => { S.trades.push({ id: 'mine', account: 'A1', contract: 'MNQH7', side: 'Long', qty: 1, entry: 21000, exit: 21010, open: Date.now() - 6e4, close: Date.now(), mult: 2, fee: 0, comm: 0, note: '' }); save() }); await go(mac);
+    await openToday(phone); await shut(phone); await ts(phone, 'unsample'); await phone.waitForSelector('.ui-undo.ui-on', { timeout: 60000 });
+    await visit(phone); await visit(mac); await visit(phone);
+    assert.deepEqual([await counts(phone), await counts(mac)], [[1, 1, 0, 0, 0, 0, 0], [1, 1, 0, 0, 0, 0, 0]]);
   });
 
   await check('Two devices with the same records in another order don\'t upload them to each other for ever', async (device, GIST, NET) => {
