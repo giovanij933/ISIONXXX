@@ -55,8 +55,9 @@ Each app's files are also read, without a browser:
 Three checks run once per run:
 - **Shared files.** `ui.js`, `ui.css`, `sync.js` and `db.js` must be byte-identical in all seven apps. On `main` a
   shared change lands as seven merges a minute or so apart, so an early merge's run finds the others still on the old
-  copy. There the check fetches the other apps' `main` again every 2 minutes, up to 3 times, before it fails
-  (`DRIFT_WAIT`, `DRIFT_TRIES`). A copy that still differs after that is a real miss.
+  copy. There the run begins with `node ship.js --shared`, which fetches the other apps' `main` again every 2 minutes, up
+  to 3 times (`DRIFT_WAIT`, `DRIFT_TRIES`), before any suite reads their files. A copy that still differs after that is a
+  real miss.
 - **ui.js unit tests.** The shell's run executes `test/ui.test.html`.
 - **Page width.** At 1440 px every page's header has the same left and right edges, so switching pages from the
   bar at the bottom never moves the page. TODAY's column once stopped at 1120 px while the apps went to 1408 px.
@@ -305,14 +306,17 @@ The workflows run in Playwright's own container image (`mcr.microsoft.com/playwr
 `playwright` pinned in `package.json`: Chromium, WebKit and their system packages are already in it, so a run installs
 nothing from Ubuntu's package servers. Bump the image tag in all seven workflows together with that pin.
 
-A full run of all seven apps takes about 4 minutes.
+`all.sh` runs every suite, four at a time, the longest first (`checkin.test.js` in four parts, `PART=1/4` to `4/4`), and
+prints each one's log in one piece. One after another they took 24 minutes, close enough to an app's 25-minute limit that
+four runs on `main` which had first waited for the other apps' merges were cut off a minute before their end.
 
 ## Run it locally
 
 ```sh
 cd test && npm ci
 BRANCH=main bash site.sh nutrition ../../nutrition   # site/ with every app; nutrition from your checkout
-SITE=$PWD/site node ship.js nutrition ISIONXXX        # or no app names for all seven
+SITE=$PWD/site bash all.sh nutrition                 # every suite: nutrition and TODAY (ISIONXXX: all seven)
+SITE=$PWD/site node ship.js nutrition ISIONXXX       # one suite; no app names for all seven
 SITE=$PWD/site node personal.test.js                 # the personal homepage
 SITE=$PWD/site node checkin.test.js                  # TODAY's sleep (check-out and check-in)
 SITE=$PWD/site node learn.test.js                    # LEARN's figures from the apps' data

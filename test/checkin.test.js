@@ -29,7 +29,10 @@ async function main() {
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   let failed = 0, passed = 0;
   const errs = [];
+  // PART=2/4: every fourth check from the second on, so that all.sh can run the four parts at once
+  const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number); let nth = 0;
   const check = async (name, fn) => {
+    if (nth++ % PARTS !== PART - 1) return;
     // American English whatever the machine's language: GitHub's isn't, and weights came out in kg there
     const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     await ctx.route(/cdnjs|jsdelivr|youtube|ytimg|fonts\.g|gstatic/, r => r.abort());
@@ -39,7 +42,6 @@ async function main() {
     catch (e) { failed++; console.log('FAIL ' + name + '\n  ' + String(e && e.stack || e).split('\n').slice(0, 4).join('\n  ')); }
     await ctx.close();
   };
-  // open TODAY at a given local time, with these check-ins saved before the page's own scripts run
   // the list look() gives once ok() has held for 0.4 s, or after 6 s whatever it is: a header button fading in or out
   // can take longer than any fixed wait on a busy machine
   const settled = async (p, look, ok) => {
@@ -50,8 +52,13 @@ async function main() {
     }
     return ok(got) ? ['never still', ...got] : got;
   };
+  // what look() gives once ok() holds, or after 6 s whatever it is: how soon a page shows what a tap did depends on the machine
+  const until = async (p, look, ok, ms = 6000) => { let s; for (const end = Date.now() + ms; !ok(s = await look()) && Date.now() < end;) await p.waitForTimeout(50); return s };
+  // JOURNAL draws the sample's pictures after the rest and then the page again, which takes a row from under a finger
+  const pictured = async (p, name) => { if (name === 'JOURNAL') await p.waitForFunction(() => S.trades.some(t => t.pics?.length), null, { timeout: 20000 }) };
   // TODAY opened and drawn. Its script runs once the database is read, which on a busy machine is after the page's load event
   const today = async p => { await p.goto(BASE + '#today'); await p.waitForFunction(() => typeof drawToday === 'function'); await p.evaluate(() => drawToday()) };
+  // open TODAY at a given local time, with these check-ins saved before the page's own scripts run
   const open = async (p, time, store) => {
     await p.clock.install({ time: new Date(time) });
     if (store) await p.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(store)]);
@@ -65,7 +72,8 @@ async function main() {
   // press a button that closes JOURNAL's sheet, and wait until the sheet says so. That comes a frame after it's gone, and
   // a picture sheet already open by then takes it for its own close: a tap can't be that quick, a test can
   const shut = async (p, sel) => { await p.evaluate(() => { window.__shut = new Promise(r => dlg.addEventListener('close', () => r(), { once: true })) }); await p.click(sel); await p.evaluate(() => window.__shut) };
-  const screen = p => p.evaluate(() => { const d = document.querySelector('dialog.slp[open]'); return d ? (d.classList.contains('slp-night') ? 'night' : 'wake') : null });
+  // a sheet closes at once, but a copy of it plays the closing for 0.3 s (.ui-ghost, ui.js): that one is never the sheet
+  const screen = p => p.evaluate(() => { const d = document.querySelector('dialog.slp[open]:not(.ui-ghost)'); return d ? (d.classList.contains('slp-night') ? 'night' : 'wake') : null });
 
   await check('evening: Check out saves the bedtime in one tap and opens the night screen; the day\'s rating and Still up', async p => {
     await open(p, '2026-11-25T22:45:00');
@@ -158,7 +166,7 @@ async function main() {
   });
 
   // four ways the sleep screens failed (ARCHITECTURE.md 2q, Later), each walked on the clock
-  const wakeF = p => p.evaluate(() => { const d = document.querySelector('dialog.slp[open]');
+  const wakeF = p => p.evaluate(() => { const d = document.querySelector('dialog.slp[open]:not(.ui-ghost)');
     return d && { dur: d.querySelector('.slp-dur').textContent, sub: d.querySelector('.slp-rv span').textContent, bed: d.querySelector('[data-ci-t=bed]').value,
       wake: d.querySelector('[data-ci-t=wake]').value, day: d.querySelector('.slp-k').textContent, text: d.textContent.replace(/\s+/g, ' ') } });
   // three mornings: in bed by 11:30 PM, up at 6:40 AM
@@ -174,7 +182,7 @@ async function main() {
     assert.equal(await screen(p), 'night', 'at 3 AM it is still the night');
     await back('2026-11-26T07:05:00');
     assert.equal(await screen(p), 'wake', 'the morning: the check-in, not Good night');
-    assert.equal(await p.evaluate(() => document.querySelectorAll('dialog.slp[open]').length), 1, 'one screen open');
+    assert.equal(await p.evaluate(() => document.querySelectorAll('dialog.slp[open]:not(.ui-ghost)').length), 1, 'one screen open');
     assert.equal((await wakeF(p)).dur, '8 h 20 m');
   });
 
@@ -272,7 +280,7 @@ async function main() {
     await tap(p, 'dialog.ui-cf:not(.tsd) [data-cf=yes]');
     let s = await store(p);
     assert.deepEqual([s.log.length, s.outs.length], [0, 0], 'everything gone');
-    assert.equal(await p.$('dialog.tsd[open]'), null, 'Settings closes');
+    assert.equal(await p.$('dialog.tsd[open]:not(.ui-ghost)'), null, 'Settings closes');
     await tap(p, '.ui-undo-b');
     s = await store(p);
     assert.deepEqual(s.log.map(e => e.id), L3.map(e => e.id), 'Undo puts the check-ins back');
@@ -344,10 +352,10 @@ async function main() {
     await open(p, '2026-11-26T15:00:00');
     await sampleAll(p);
     await p.waitForFunction(() => document.getElementById('f-journal')?.dataset.ready && document.querySelectorAll('iframe').length >= 6, null, { timeout: 20000 });
-    await p.waitForTimeout(9000);   // the first ask, its 6 s, the one reload
-    assert.equal(loads, 2, 'JOURNAL reloads once');
+    // the first ask, its 6 s, the one reload
+    assert.equal(await until(p, async () => loads, n => n > 1, 30000), 2, 'JOURNAL reloads once'); await p.waitForTimeout(1500);
     await p.clock.fastForward('00:40');   // TODAY stops waiting after 40 s
-    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 5000 });
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 20000 });
     assert.equal(await toast(p), 'Sample data loaded, except in Journal: reopen the app and try again');
     assert.equal(loads, 2, 'and not again');
   });
@@ -937,7 +945,8 @@ async function main() {
       await start(q); await second(q); const on = () => q.evaluate(() => document.activeElement === document.querySelector('#top .acc'));
       // one with nothing this year: the line under the title changes too, so the title's row, menu and all, is drawn anew
       await q.evaluate(() => { S.trades.push({ ...S.trades.find(t => t.id === 'b6'), id: 'demo', account: 'DEMO-1' }); save(); render() });
-      await q.click('#top .acc'); await q.click(`.ui-sel-pop .ui-sel-opt:text-is("${B}")`); await says(q, B, 'picked from the list'); assert.ok(await on(), 'the focus is on the menu after a pick');
+      // (reached first and clicked once it's at rest: the driver scrolls while it looks for a page still arriving, and a scroll closes the menu)
+      await q.hover('#top .acc'); await q.waitForTimeout(200); await q.click('#top .acc'); await q.click(`.ui-sel-pop .ui-sel-opt:text-is("${B}")`); await says(q, B, 'picked from the list'); assert.ok(await on(), 'the focus is on the menu after a pick');
       for (const acct of [A, 'DEMO-1', A]) { await q.keyboard.press(acct === 'DEMO-1' || await q.inputValue('#top .acc') === B ? 'ArrowUp' : 'ArrowDown'); await says(q, acct, 'picked with an arrow key'); assert.ok(await on(), `and after an arrow key (${acct})`) }
       await q.evaluate(B => { const t = S.trades.find(t => t.id === 'b0'); for (let i = 0; i < 60; i++) S.trades.push({ ...t, id: 'c' + i, close: t.close + i * 6e4 }); save(); pickA(B); render() }, B); await says(q, B);
       const look = () => q.evaluate(() => { const b = q => document.querySelector('#top ' + q).getBoundingClientRect(); return [b('.ui-stats').top - b('.ui-sub').bottom, b('.ui-actions').top - b('.ui-stats').bottom, b('.ui-hero-side').height, [...document.querySelectorAll('#top .ui-hero-log>li')].filter(x => x.offsetHeight).length] });
@@ -1030,7 +1039,7 @@ async function main() {
   // Restore takes a file from anywhere: every record is rebuilt with its own types (UI.checkins), and the apps read
   // check-ins only through UI.checkins, so nothing in a backup reaches a page as it is
   const restoreFile = async (p, body) => {
-    if (!await p.$('dialog.tsd[open]')) await tap(p, '#today [data-tset]');
+    if (!await p.$('dialog.tsd[open]:not(.ui-ghost)')) await tap(p, '#today [data-tset]');
     await p.setInputFiles('dialog.tsd [data-ts-file]', { name: 'b.json', mimeType: 'application/json', buffer: Buffer.from(typeof body === 'string' ? body : JSON.stringify(body)) });
     await p.waitForTimeout(400);
   };
@@ -1200,7 +1209,7 @@ async function main() {
       await p.goto(app(name));
       if (name === 'nutrition') await p.evaluate(() => doAct('demo'));
       else { await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render() }) }
-      await p.waitForSelector('svg.chart title', { state: 'attached' }); await p.waitForTimeout(1500);   // JOURNAL draws again once its pictures load
+      await p.waitForSelector('svg.chart title', { state: 'attached' }); await pictured(p, name); await p.waitForTimeout(1500);
       // every column of every chart says what it is and a value ("Dec 9, 2026: +$1,173.00"), a stretch of days too
       const bare = await p.evaluate(() => [...document.querySelectorAll('svg.chart,svg.radar')].flatMap(s => [...s.querySelectorAll('title')].filter(t => t.parentElement !== s))
         .map(t => UI.readout(t.textContent)).filter(r => !r[0] || !r[1]).map(r => r[1]));
@@ -1218,13 +1227,13 @@ async function main() {
           want: w && (big ? [[w[0], ...parts.slice(1)].filter(Boolean).join(' · '), parts[0]] : w), i: on[0] ? [...on[0].parentElement.children].indexOf(on[0]) : -1 } });
       const says = (got, want) => got === want || got.endsWith('…') && want.startsWith(got.slice(0, -1).trimEnd());
       await slide(box.x + box.w * .2, y, box.w * .2, 6);
-      const r1 = await reading();
+      const r1 = await until(p, reading, r => r.show);
       assert.ok(r1.show && r1.on === 1 && r1.v && says(r1.k, r1.want[0]) && says(r1.v, r1.want[1]), `${name}: a slide reads the column under the finger: ${JSON.stringify(r1)}`);
       for (let k = 1; k <= 6; k++) { await T('touchMove', [{ x: box.x + box.w * (.4 + k * .07), y }]); await p.waitForTimeout(16) }
-      const r2 = await reading();
+      const r2 = await until(p, reading, r => r.show && r.i > r1.i);
       assert.ok(r2.show && r2.i > r1.i, `${name}: and follows it to the right: ${r1.i} → ${r2.i}`);
       await lift();
-      const r3 = await reading();
+      const r3 = await until(p, reading, r => !r.show && r.on === 0);
       assert.ok(!r3.show && r3.on === 0, `${name}: lifting the finger puts the reading away`);
       assert.equal(await cards(), before, `${name}: reading a chart filters nothing`);
       if (box.pick) {
@@ -1232,7 +1241,7 @@ async function main() {
         // hour chart had been), and one that filters (an empty column has nothing to show)
         const hit = await p.evaluate(() => { const H = [...[...document.querySelectorAll('svg.chart')].find(s => s.querySelector('.hit.pick')).querySelectorAll('.hit.pick')], r = H[H.length >> 1].getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } });
         await p.touchscreen.tap(hit.x, hit.y); await p.waitForTimeout(700);
-        assert.notEqual(await cards(), before, `${name}: a quick tap on a column still filters to it`);
+        assert.notEqual(await until(p, cards, c => c !== before), before, `${name}: a quick tap on a column still filters to it`);
       }
       // the calendar: a swipe to the left is the next month, to the right the month before; a short drag springs back
       const cal = await p.evaluate(() => { const c = document.querySelector('.cal'); c.scrollIntoView({ block: 'center' }); const b = c.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height } });
@@ -1240,12 +1249,12 @@ async function main() {
       const month = () => p.evaluate(() => (document.querySelector('.cal').closest('.card').querySelector('button[aria-label="Next month"]').parentElement.textContent.match(/[A-Z][a-z]+ \d{4}/) || [''])[0]);
       const m0 = await month(), cy = cal.y + cal.h / 2, d = new Date(m0 + ' 1'), m1 = new Date(d.getFullYear(), d.getMonth() + 1, 1).toLocaleString('en-US', { month: 'long', year: 'numeric' });
       await slide(cal.x + cal.w * .8, cy, -cal.w * .6, 8); await lift();
-      assert.equal(await month(), m1, `${name}: a swipe to the left shows the next month (from ${m0})`);
+      assert.equal(await until(p, month, m => m === m1), m1, `${name}: a swipe to the left shows the next month (from ${m0})`);
       await slide(cal.x + cal.w * .5, cy, 30, 3); await lift();
       assert.equal(await month(), m1, `${name}: a short drag springs back`);
-      assert.equal(await p.evaluate(() => document.querySelector('.cal').style.transform), '', `${name}: and leaves the calendar where it was`);
+      assert.equal(await until(p, () => p.evaluate(() => document.querySelector('.cal').style.transform), t => !t), '', `${name}: and leaves the calendar where it was`);
       await slide(cal.x + cal.w * .2, cy, cal.w * .6, 8); await lift();
-      assert.equal(await month(), m0, `${name}: a swipe to the right goes back to ${m0}`);
+      assert.equal(await until(p, month, m => m === m0), m0, `${name}: a swipe to the right goes back to ${m0}`);
     }
     // the edge under the phone header: blurred and faded enough that a card title under the buttons can't be read
     const edge = await p.evaluate(() => { const e = document.querySelector('.ui-edge'), s = e && getComputedStyle(e); return s ? [s.display, s.backdropFilter || s.webkitBackdropFilter, parseFloat(s.height)] : null });
@@ -1261,7 +1270,7 @@ async function main() {
       await p.goto(app(name));
       if (name === 'nutrition') await p.evaluate(() => doAct('demo'));
       else { await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render() }) }
-      await p.waitForSelector('svg.chart title', { state: 'attached' }); await p.waitForTimeout(1500);
+      await p.waitForSelector('svg.chart title', { state: 'attached' }); await pictured(p, name); await p.waitForTimeout(1500);
       // the headline: the first chart card with a big number and a label above it, both on the screen
       const hb = await p.evaluate(() => { const s = [...document.querySelectorAll('svg.chart,svg.radar')].filter(s => s.querySelector('title')).find(s => { const c = s.closest('.card'), b = c && [...c.querySelectorAll('.big')].filter(e => e.compareDocumentPosition(s) & 4).at(-1); return b && b.previousElementSibling });
         s.scrollIntoView({ block: 'center' }); const r = s.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height } });
@@ -1282,7 +1291,7 @@ async function main() {
       // the log: LEARN's lessons can't be deleted, so they don't swipe
       const ROWS = 'table.ui-lg>tbody>tr:has(.ui-lgdel)';
       const row = (i = 0) => p.evaluate(([S, i]) => { const tr = document.querySelectorAll(S)[i] || document.querySelector('table.ui-lg>tbody>tr:not(.ui-dh)'); tr.scrollIntoView({ block: 'center' }); const r = tr.getBoundingClientRect(), d = tr.querySelector('.ui-lgdel'); return { x: r.x, y: r.y, w: r.width, h: r.height, id: d ? d.dataset.v || d.dataset.id : null } }, [ROWS, i]);
-      const state = () => p.evaluate(S => { const a = document.querySelector('.ui-lg-act'); return { act: a ? Math.round(parseFloat(a.style.width)) : null, go: !!a && a.classList.contains('ui-lg-go'), ed: !!document.querySelector('dialog[open],#modal:not(.hidden)'),
+      const state = () => p.evaluate(S => { const a = document.querySelector('.ui-lg-act'); return { act: a ? Math.round(parseFloat(a.style.width)) : null, go: !!a && a.classList.contains('ui-lg-go'), ed: !!document.querySelector('dialog[open]:not(.ui-ghost),#modal:not(.hidden)'),
         undo: !!document.querySelector('.ui-undo.ui-on'), ids: [...document.querySelectorAll(S)].map(tr => { const d = tr.querySelector('.ui-lgdel'); return d.dataset.v || d.dataset.id }) } }, ROWS);
       await p.waitForTimeout(200);
       let b = await row(); await p.waitForTimeout(200); b = await row();
@@ -1295,25 +1304,25 @@ async function main() {
       const y = b.y + b.h / 2, x0 = b.x + b.w * .8, id0 = b.id;
       // a partial swipe: the row stays open over its Delete (88 px), and opens no entry
       await slide(x0, y, -70, 8); await lift();
-      let s = await state();
+      let s = await until(p, state, s => s.act === 88);
       assert.ok(s.act === 88 && !s.ed, `${name}: a partial swipe leaves the row open over Delete: ${JSON.stringify({ act: s.act, ed: s.ed })}`);
       // a tap on the open row closes it, and opens nothing
-      await p.touchscreen.tap(b.x + 40, y); await p.waitForTimeout(450); s = await state();
+      await p.touchscreen.tap(b.x + 40, y); await p.waitForTimeout(450); s = await until(p, state, s => s.act === null);
       assert.ok(s.act === null && !s.ed, `${name}: a tap on the open row closes it and opens nothing`);
       // Delete: the row goes, with Undo; Undo brings it back
-      await slide(x0, y, -70, 8); await lift(); await p.touchscreen.tap(b.x + b.w - 30, y); await p.waitForTimeout(600); s = await state();
+      await slide(x0, y, -70, 8); await lift(); await p.touchscreen.tap(b.x + b.w - 30, y); await p.waitForTimeout(600); s = await until(p, state, s => s.undo && !s.ids.includes(id0));
       assert.ok(!s.ids.includes(id0) && s.undo && !s.ed, `${name}: Delete deletes the row and offers Undo`);
       await p.locator('.ui-undo.ui-on .ui-undo-b').tap(); await p.waitForTimeout(500);
-      assert.ok((await state()).ids.includes(id0), `${name}: Undo brings it back`);
+      assert.ok((await until(p, state, s => s.ids.includes(id0))).ids.includes(id0), `${name}: Undo brings it back`);
       // a full swipe deletes at once
-      b = await row(); await slide(b.x + b.w * .8, b.y + b.h / 2, -b.w * .75, 10); s = await state();
+      b = await row(); await slide(b.x + b.w * .8, b.y + b.h / 2, -b.w * .75, 10); s = await until(p, state, s => s.go);
       assert.ok(s.go, `${name}: past half the row, Delete says it will delete`);
-      await lift(600); s = await state();
+      await lift(600); s = await until(p, state, s => s.undo && !s.ids.includes(b.id));
       assert.ok(!s.ids.includes(b.id) && s.undo, `${name}: a full swipe deletes the row at once, with Undo`);
       await p.locator('.ui-undo.ui-on .ui-undo-b').tap(); await p.waitForTimeout(500);
       // a quick tap on a row still opens its entry
       b = await row(1); await p.touchscreen.tap(b.x + 60, b.y + b.h / 2); await p.waitForTimeout(500);
-      assert.ok((await state()).ed, `${name}: a tap on a row still opens its entry`);
+      assert.ok((await until(p, state, s => s.ed)).ed, `${name}: a tap on a row still opens its entry`);
     }
   });
 
@@ -1335,11 +1344,11 @@ async function main() {
       await p.goto(app(name));
       if (name === 'nutrition') await p.evaluate(() => doAct('demo'));
       else { await p.waitForFunction(() => typeof sample === 'function'); await p.evaluate(() => { sample(); render() }) }
-      await p.waitForSelector('table.ui-lg>tbody>tr:not(.ui-dh)', { state: 'attached' }); await p.waitForTimeout(1200);
+      await p.waitForSelector('table.ui-lg>tbody>tr:not(.ui-dh)', { state: 'attached' }); await pictured(p, name); await p.waitForTimeout(1200);
       const ROWS = 'table.ui-lg>tbody>tr:has(.ui-lgagain)';
       const row = (i = 0) => p.evaluate(([S, i]) => { const tr = document.querySelectorAll(S)[i] || document.querySelector('table.ui-lg>tbody>tr:not(.ui-dh)'); tr.scrollIntoView({ block: 'center' }); const r = tr.getBoundingClientRect(), a = tr.querySelector('.ui-lgagain'); return { x: r.x, y: r.y, w: r.width, h: r.height, id: a ? a.dataset.v || a.dataset.id : null } }, [ROWS, i]);
       const state = () => p.evaluate(() => { const a = document.querySelector('.ui-lg-lead'), pop = document.querySelector('.ui-cm-pop'), its = pop ? [...pop.querySelectorAll('[role=menuitem]')] : [], r = pop?.getBoundingClientRect();
-        return { lead: a ? Math.round(parseFloat(a.style.width)) : null, go: !!a && a.classList.contains('ui-lg-go'), ed: !!document.querySelector('dialog[open],#modal:not(.hidden)'),
+        return { lead: a ? Math.round(parseFloat(a.style.width)) : null, go: !!a && a.classList.contains('ui-lg-go'), ed: !!document.querySelector('dialog[open]:not(.ui-ghost),#modal:not(.hidden)'),
           title: document.querySelector('dialog[open] h3,#modal:not(.hidden) h3')?.textContent || '', n: typeof meals !== 'undefined' ? meals.length : (S.trades || S.log || []).length,
           menu: its.map(b => b.textContent).join(), at: its.map(b => { const q = b.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2] }), box: r && [r.x, r.y, r.width, r.height].map(Math.round),
           lit: !!document.querySelector('tr.ui-cm-row'), undo: !!document.querySelector('.ui-undo.ui-on'), focus: document.activeElement?.textContent.trim() } });
@@ -1354,56 +1363,56 @@ async function main() {
       }
       const n0 = (await state()).n;
       // a partial swipe right: the row stays open over Log again (88 px), and opens nothing
-      await slide(b.x + b.w * .2, b.y + b.h / 2, 70, 8); await lift(); let s = await state();
+      await slide(b.x + b.w * .2, b.y + b.h / 2, 70, 8); await lift(); let s = await until(p, state, s => s.lead === 88);
       assert.ok(s.lead === 88 && !s.ed, `${name}: a partial swipe right leaves the row open over Log again: ${JSON.stringify({ lead: s.lead, ed: s.ed })}`);
       // a tap on it: the row slides back, and the app's own form opens on a new entry like that one, for now
-      await p.touchscreen.tap(b.x + 40, b.y + b.h / 2); await p.waitForTimeout(700); s = await state();
+      await p.touchscreen.tap(b.x + 40, b.y + b.h / 2); await p.waitForTimeout(700); s = await until(p, state, s => s.ed && s.lead === null);
       let [got, want] = await p.evaluate(LIKE[name], b.id);
       assert.ok(s.ed && s.lead === null && got === want && !/^Edit/.test(s.title), `${name}: Log again opens a new entry like it: ${JSON.stringify({ title: s.title, got, want, lead: s.lead })}`);
       await close(); assert.equal((await state()).n, n0, `${name}: Log again, closed, adds nothing`);
       // a full swipe right opens it at once
-      b = await row(1); await slide(b.x + b.w * .2, b.y + b.h / 2, b.w * .7, 10); s = await state();
+      b = await row(1); await slide(b.x + b.w * .2, b.y + b.h / 2, b.w * .7, 10); s = await until(p, state, s => s.go);
       assert.ok(s.go, `${name}: past half the row, Log again says it will open`);
-      await lift(700); s = await state(); [got, want] = await p.evaluate(LIKE[name], b.id);
+      await lift(700); s = await until(p, state, s => s.ed); [got, want] = await p.evaluate(LIKE[name], b.id);
       assert.ok(s.ed && got === want, `${name}: a full swipe right opens a new entry like it at once: ${JSON.stringify({ got, want })}`);
       await close();
       // held still: its menu, by the row and not under the finger, the row lit; it stays open when the finger lifts
-      b = await row(0); await hold(b); s = await state(); await lift(300); const s2 = await state();
+      b = await row(0); await hold(b); s = await until(p, state, s => s.menu && s.lit); await lift(300); const s2 = await state();
       assert.ok(s.menu === 'Edit,Log again,Delete' && s.lit && s2.menu && !s2.ed && (s.box[1] >= b.y + b.h || s.box[1] + s.box[3] <= b.y),
         `${name}: a held row opens its menu by it, and lifting keeps it open: ${JSON.stringify({ menu: s.menu, lit: s.lit, after: s2.menu, ed: s2.ed, box: s.box, row: [b.y, b.h] })}`);
       // Log again from it
-      await p.touchscreen.tap(...s2.at[1]); await p.waitForTimeout(700); s = await state(); [got, want] = await p.evaluate(LIKE[name], b.id);
+      await p.touchscreen.tap(...s2.at[1]); await p.waitForTimeout(700); s = await until(p, state, s => s.ed && !s.menu); [got, want] = await p.evaluate(LIKE[name], b.id);
       assert.ok(s.ed && !s.menu && got === want && !/^Edit/.test(s.title), `${name}: the menu's Log again opens a new entry like it: ${JSON.stringify({ title: s.title, got, want })}`);
       await close();
       // held, then the finger slid onto Edit and lifted there: the entry opens to edit
-      b = await row(1); await hold(b); s = await state(); const [ex, ey] = s.at[0], fx = b.x + b.w * .4, fy = b.y + b.h / 2;
+      b = await row(1); await hold(b); s = await until(p, state, s => s.menu); const [ex, ey] = s.at[0], fx = b.x + b.w * .4, fy = b.y + b.h / 2;
       for (let k = 1; k <= 6; k++) { await T('touchMove', [{ x: fx + (ex - fx) * k / 6, y: fy + (ey - fy) * k / 6 }]); await p.waitForTimeout(20) }
-      await lift(700); s = await state();
+      await lift(700); s = await until(p, state, s => s.ed && !s.menu);
       assert.ok(s.ed && !s.menu && !/^New|^Log /.test(s.title), `${name}: sliding onto Edit and lifting opens the entry: ${JSON.stringify({ title: s.title, menu: s.menu })}`);
       await close();
       // a tap beside it closes it, and opens nothing (even on another row)
-      b = await row(0); await hold(b); await lift(300); s = await state();
-      await p.touchscreen.tap(Math.min(395, s.box[0] + s.box[2] + 30), s.box[1] + 30); await p.waitForTimeout(500); s = await state();
+      b = await row(0); await hold(b); s = await until(p, state, s => s.menu); await lift(300);
+      await p.touchscreen.tap(Math.min(395, s.box[0] + s.box[2] + 30), s.box[1] + 30); await p.waitForTimeout(500); s = await until(p, state, s => !s.menu && !s.lit);
       assert.ok(!s.menu && !s.lit && !s.ed, `${name}: a tap beside the menu closes it and opens nothing: ${JSON.stringify({ menu: s.menu, ed: s.ed })}`);
       // Delete from it: the entry goes, with Undo
-      b = await row(0); await hold(b); await lift(300); s = await state(); await p.touchscreen.tap(...s.at[2]); await p.waitForTimeout(600); s = await state();
+      b = await row(0); await hold(b); s = await until(p, state, s => s.menu); await lift(300); await p.touchscreen.tap(...s.at[2]); await p.waitForTimeout(600); s = await until(p, state, s => s.undo && s.n === n0 - 1);
       assert.ok(s.n === n0 - 1 && s.undo && !s.ed, `${name}: the menu's Delete deletes, with Undo: ${JSON.stringify({ n: s.n, n0, undo: s.undo })}`);
       await p.locator('.ui-undo.ui-on .ui-undo-b').tap(); await p.waitForTimeout(500);
-      assert.equal((await state()).n, n0, `${name}: Undo brings it back`);
+      assert.equal((await until(p, state, s => s.n === n0)).n, n0, `${name}: Undo brings it back`);
       // a right-click opens it at the pointer; Escape closes it
-      b = await row(0); await p.mouse.click(b.x + 150, b.y + b.h / 2, { button: 'right' }); await p.waitForTimeout(300); s = await state();
+      b = await row(0); await p.mouse.click(b.x + 150, b.y + b.h / 2, { button: 'right' }); await p.waitForTimeout(300); s = await until(p, state, s => s.menu);
       assert.ok(s.menu === 'Edit,Log again,Delete' && Math.abs(s.box[0] - (b.x + 150)) <= 1 && Math.abs(s.box[1] - (b.y + b.h / 2)) <= 1 && !s.ed, `${name}: a right-click opens the menu at the pointer: ${JSON.stringify({ box: s.box, at: [b.x + 150, b.y + b.h / 2] })}`);
       await p.keyboard.press('Escape'); await p.waitForTimeout(200);
-      assert.equal((await state()).menu, '', `${name}: Escape closes it`);
+      assert.equal((await until(p, state, s => !s.menu)).menu, '', `${name}: Escape closes it`);
       // the menu key on a row's chevron: focus on Edit, the arrows move it, Escape goes back to the chevron
       await p.evaluate(S => document.querySelector(S + ' .ui-open').focus(), ROWS); await p.keyboard.press('ContextMenu'); await p.waitForTimeout(300);
-      const f1 = (await state()).focus; await p.keyboard.press('ArrowDown'); const f2 = (await state()).focus; await p.keyboard.press('End'); const f3 = (await state()).focus;
+      const f1 = (await until(p, state, s => s.focus === 'Edit')).focus; await p.keyboard.press('ArrowDown'); const f2 = (await state()).focus; await p.keyboard.press('End'); const f3 = (await state()).focus;
       await p.keyboard.press('Escape'); await p.waitForTimeout(200);
       const back = await p.evaluate(() => document.activeElement.classList.contains('ui-open'));
       assert.ok(f1 === 'Edit' && f2 === 'Log again' && f3 === 'Delete' && back, `${name}: the menu key opens it on the row, arrows move, Escape goes back: ${JSON.stringify({ f1, f2, f3, back })}`);
       // a quick tap on a row still opens its entry
       b = await row(1); await p.touchscreen.tap(b.x + 60, b.y + b.h / 2); await p.waitForTimeout(500);
-      assert.ok((await state()).ed, `${name}: a tap on a row still opens its entry`);
+      assert.ok((await until(p, state, s => s.ed)).ed, `${name}: a tap on a row still opens its entry`);
     }
   });
 
@@ -1622,7 +1631,7 @@ async function main() {
 
   await check('A focus ring is for the keyboard (2vv): none on what TODAY opens with a tap, or on a workout open again after a reload; opened with Enter, the first button has it', async p => {
     await alone(p, 'JOURNAL', '2027-01-04T16:20:00', { ...J0({ trades: [deal('t1', '2027-01-04T10:00:00', 21000, 21010)] }), 'isx.training.v1': { log: [], notes: {}, wu: 'lb', du: 'mi', goal: 4 } });
-    const ring = f => f.evaluate(() => { const r = [...document.querySelectorAll(':focus-visible')].filter(e => !e.matches('input,textarea,select')); return [document.querySelectorAll('dialog[open]').length, r.map(e => e.getAttribute('aria-label') || e.textContent.trim()).join()] });
+    const ring = f => f.evaluate(() => { const r = [...document.querySelectorAll(':focus-visible')].filter(e => !e.matches('input,textarea,select')); return [document.querySelectorAll('dialog[open]:not(.ui-ghost)').length, r.map(e => e.getAttribute('aria-label') || e.textContent.trim()).join()] });
     const notes = async how => { await goApp(p, 'JOURNAL'); await today(p); await shutAll(p); await p.waitForSelector('#today .pl-journal button'); await how(p.locator('#today .pl-journal button')); const f = () => p.frames().find(x => x !== p.mainFrame() && x.url().includes('/JOURNAL/'));
       await p.waitForFunction(() => document.querySelector('#f-journal')?.contentDocument?.querySelector('dialog[open]')); await p.waitForTimeout(500); return ring(f()) };
     assert.deepEqual(await notes(b => b.click()), [1, ''], 'a tap: the notes are open, no button rung');
@@ -1709,7 +1718,7 @@ async function main() {
 
   await browser.close(); server.close();
   if (errs.length) { failed++; console.log('FAIL browser JavaScript errors\n  ' + errs.slice(0, 5).join('\n  ')); } else { passed++; console.log('PASS no browser JavaScript errors'); }
-  console.log(failed ? `\nFAIL: ${failed} sleep check${failed === 1 ? '' : 's'} failed` : `\nPASS: ${passed} sleep checks`);
+  console.log(failed ? `\nFAIL: ${failed} sleep check${failed === 1 ? '' : 's'} failed` : `\nPASS: ${passed} sleep checks${PARTS > 1 ? ` (part ${PART} of ${PARTS}, ${nth} in all)` : ''}`);
   process.exit(failed ? 1 : 0);
 }
 main().catch(e => { console.error(e); process.exit(1); });
