@@ -1,5 +1,6 @@
 // Release checks for the seven ISIONXXX apps. See README.md.
 //   node ship.js [APP...]   APP: ISIONXXX JOURNAL MEDITATE TRAINING nutrition data-analytics rewire (default: all)
+//   node ship.js --shared   only the shared files, compared between the seven (on main, once the other merges landed)
 // Serves SITE (default ../../site, one folder per app laid out like GitHub Pages; site.sh makes it) on a free local
 // port, drives Chromium through each app, writes out/<APP>.json and exits 1 if anything high-severity turns up.
 // high = a crash, a missing file, a broken offline start or a layout break; medium and low are reported, not failed.
@@ -16,7 +17,7 @@ const SHARED=['ui.js','ui.css','sync.js','db.js'];
 const ACCEPTED=[/meta-viewport/];
 // the CDN, fonts and video hosts are blocked so every run sees the same thing (the apps must start without them)
 const EXT=/cdnjs|jsdelivr|fonts\.g|youtube|ytimg|googleapis|gstatic/;
-const only=process.argv.slice(2),bad=only.filter(a=>!APPS[a]);
+const JUST=process.argv.includes('--shared'),only=process.argv.slice(2).filter(a=>a!=='--shared'),bad=only.filter(a=>!APPS[a]);
 if(bad.length){console.error(`unknown app: ${bad.join(', ')} (one of ${Object.keys(APPS).join(' ')})`);process.exit(2)}
 
 // a static server like GitHub Pages: a folder answers with its index.html, and without a trailing slash redirects
@@ -38,7 +39,7 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
   if(!fs.existsSync(SITE)){console.error(`no site at ${SITE}: run site.sh first, or set SITE`);process.exit(2)}
   fs.mkdirSync(OUT,{recursive:true});
   const srv=await serve(SITE),BASE=`http://127.0.0.1:${srv.address().port}/`;
-  const b=await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{});
+  const b=JUST?null:await chromium.launch(process.env.CHROME?{executablePath:process.env.CHROME}:{});
   const all=[],EDGES={};   // EDGES: each page's header, left and right, at 1440 px (the page width check, below)
   // the shared files must be byte-identical in every app (ARCHITECTURE.md: a copy that drifts is a bug)
   {const R={app:'shared files',issues:[],notes:[]};all.push(R);const have=Object.keys(APPS).filter(a=>fs.existsSync(path.join(SITE,a)));
@@ -65,7 +66,7 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
       const pairs=[['dark',/@media \(prefers-color-scheme:dark\)\{:root:not\(\[data-theme=light\]\)\{([^}]*)\}\}/,/\n:root\[data-theme=dark\]\{([^}]*)\}/],
         ['dark, Increase Contrast',/@media \(prefers-contrast:more\) and \(prefers-color-scheme:dark\)\{:root:not\(\[data-theme=light\]\)\{([^}]*)\}\}/,/@media \(prefers-contrast:more\)\{:root\[data-theme=dark\]\{([^}]*)\}\}/]];
       for(const [n,a,b2] of pairs){const x=get(a),y=get(b2);if(!x||!y||x!==y)R.issues.push({sev:'high',area:'appearance',msg:`ui.css: the ${n} colours for a dark device and for Appearance › Dark ${x&&y?'differ':'are missing'}`})}}}
-  for(const [app,cfg] of Object.entries(APPS)){if(only.length&&!only.includes(app))continue;
+  for(const [app,cfg] of Object.entries(APPS)){if(JUST||only.length&&!only.includes(app))continue;
     const R={app,issues:[],notes:[]};all.push(R);const I=(sev,area,msg)=>{if(!ACCEPTED.some(x=>x.test(msg))&&!R.issues.some(i=>i.area===area&&i.msg===msg))R.issues.push({sev,area,msg})};
     const DIR=path.join(SITE,app);if(!fs.existsSync(DIR)){I('high','site',`${DIR} is missing`);continue}
     // every page's Content Security Policy: there, before any script, strict, and naming each inline script by the
@@ -250,13 +251,13 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
   {const by={};for(const [a,e] of Object.entries(EDGES))(by[e]??=[]).push(a);const g=Object.entries(by).sort((x,y)=>y[1].length-x[1].length);
     if(g.length>1)all.push({app:'page width',issues:[{sev:'high',area:'layout',msg:`at 1440 px the pages don't line up: ${g.map(([e,a])=>`${a.join(', ')} ${e}`).join(' vs ')}; switching pages from the bar at the bottom moves the page`}],notes:[]});
     else if(g.length>0&&g[0][1].length>1)all.push({app:'page width',issues:[],notes:[`${g[0][1].length} pages line up at 1440 px (${g[0][0]})`]})}
-  await b.close();srv.close();
+  await b?.close();srv.close();
   // report: a line per app, every issue under it; on GitHub, annotations and a job summary too
   const n=(R,s)=>R.issues.filter(i=>i.sev===s).length,line=R=>`${R.app}: ${n(R,'high')} high, ${n(R,'medium')} medium, ${n(R,'low')} low${R.notes.length?' · '+R.notes.join('; '):''}`;
   const esc=s=>s.replace(/%/g,'%25').replace(/\r/g,'%0D').replace(/\n/g,'%0A');
   for(const R of all){console.log(line(R));for(const i of R.issues){console.log(`  ${i.sev.padEnd(6)} ${i.area.padEnd(8)} ${i.msg}`);
     if(GH&&i.sev!=='low')console.log(`::${i.sev==='high'?'error':'warning'} title=${esc(R.app+' · '+i.area)}::${esc(i.msg)}`)}}
-  if(process.env.GITHUB_STEP_SUMMARY){const md=['## Release check','','| App | High | Medium | Low | Notes |','|---|---|---|---|---|',...all.map(R=>`| ${R.app} | ${n(R,'high')||'0 ✓'} | ${n(R,'medium')} | ${n(R,'low')} | ${R.notes.join('; ')} |`),'',
+  if(!JUST&&process.env.GITHUB_STEP_SUMMARY){const md=['## Release check','','| App | High | Medium | Low | Notes |','|---|---|---|---|---|',...all.map(R=>`| ${R.app} | ${n(R,'high')||'0 ✓'} | ${n(R,'medium')} | ${n(R,'low')} | ${R.notes.join('; ')} |`),'',
       ...all.filter(R=>R.issues.length).flatMap(R=>[`### ${R.app}`,'',...R.issues.map(i=>`- **${i.sev}** · ${i.area} · ${i.msg.replace(/[|<>]/g,c=>({'|':'\\|','<':'&lt;','>':'&gt;'})[c])}`),''])].join('\n');
     fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY,md+'\n')}
   const high=all.reduce((s,R)=>s+n(R,'high'),0);

@@ -29,7 +29,10 @@ async function main() {
   const browser = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   let failed = 0, passed = 0;
   const errs = [];
+  // PART=2/4: every fourth check from the second on, so that all.sh can run the four parts at once
+  const [PART, PARTS] = (process.env.PART || '1/1').split('/').map(Number); let nth = 0;
   const check = async (name, fn) => {
+    if (nth++ % PARTS !== PART - 1) return;
     // American English whatever the machine's language: GitHub's isn't, and weights came out in kg there
     const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     await ctx.route(/cdnjs|jsdelivr|youtube|ytimg|fonts\.g|gstatic/, r => r.abort());
@@ -1709,7 +1712,7 @@ async function main() {
 
   await browser.close(); server.close();
   if (errs.length) { failed++; console.log('FAIL browser JavaScript errors\n  ' + errs.slice(0, 5).join('\n  ')); } else { passed++; console.log('PASS no browser JavaScript errors'); }
-  console.log(failed ? `\nFAIL: ${failed} sleep check${failed === 1 ? '' : 's'} failed` : `\nPASS: ${passed} sleep checks`);
+  console.log(failed ? `\nFAIL: ${failed} sleep check${failed === 1 ? '' : 's'} failed` : `\nPASS: ${passed} sleep checks${PARTS > 1 ? ` (part ${PART} of ${PARTS}, ${nth} in all)` : ''}`);
   process.exit(failed ? 1 : 0);
 }
 main().catch(e => { console.error(e); process.exit(1); });
