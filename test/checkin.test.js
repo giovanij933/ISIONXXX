@@ -30,7 +30,8 @@ async function main() {
   let failed = 0, passed = 0;
   const errs = [];
   const check = async (name, fn) => {
-    const ctx = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
+    // American English whatever the machine's language: GitHub's isn't, and weights came out in kg there
+    const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     await ctx.route(/cdnjs|jsdelivr|youtube|ytimg|fonts\.g|gstatic/, r => r.abort());
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(`${name}: ${e.message}`));
@@ -49,11 +50,12 @@ async function main() {
     }
     return ok(got) ? ['never still', ...got] : got;
   };
+  // TODAY opened and drawn. Its script runs once the database is read, which on a busy machine is after the page's load event
+  const today = async p => { await p.goto(BASE + '#today'); await p.waitForFunction(() => typeof drawToday === 'function'); await p.evaluate(() => drawToday()) };
   const open = async (p, time, store) => {
     await p.clock.install({ time: new Date(time) });
     if (store) await p.addInitScript(([k, v]) => localStorage.setItem(k, v), [KEY, JSON.stringify(store)]);
-    await p.goto(BASE + '#today');
-    await p.evaluate(() => drawToday());
+    await today(p);
     await p.waitForTimeout(400);
   };
   const at = async (p, time) => { await p.clock.setSystemTime(new Date(time)); await p.evaluate(() => drawToday()); await p.waitForTimeout(300); };
@@ -278,7 +280,8 @@ async function main() {
   });
 
   await check('Settings › Sample data: one ask, then every app loads its year; LEARN with progress asks nothing more; TODAY gets a year of sleep', async p => {
-    await open(p, '2026-11-26T15:00:00', { log: L3, outs: O2 });
+    // three mornings and two nights of your own, saved to the millisecond of the tap as the app does
+    await open(p, '2026-11-26T15:00:00', { log: L3.map(e => ({ ...e, at: e.at + 21345 })), outs: O2.map(o => ({ ...o, at: o.at + 4321 })) });
     // LEARN with progress in it asks before its own sample replaces it: from TODAY, which has asked already, it mustn't
     await p.evaluate(() => localStorage.setItem('xl.progress.v1', JSON.stringify({ sql1: { att: 1, hint: 0, rev: 0, done: true, first: true, xp: 10, date: '2026-11-20' } })));
     await tap(p, '#today [data-tset]');
@@ -301,7 +304,7 @@ async function main() {
     assert.equal(c.log.length, s.log.length, 'every check-in reads back');
     assert.equal(c.outs.length, s.outs.length, 'every check-out reads back');
     assert.ok(c.log.every(e => e.bed && e.wake && e.q && e.energy && e.u), 'each with its times, quality, energy and unit');
-    assert.ok(!s.log.some(e => e.at === ms('2026-11-23T07:00:00')), 'the planted check-ins are replaced');
+    assert.ok(!s.log.some(e => e.at === ms('2026-11-23T07:00:00') + 21345), 'the planted check-ins are replaced');
     assert.ok(c.log.some(e => e.day === '2026-11-26') && c.outs.some(o => o.night === '2026-11-25'), 'today\'s check-in and last night\'s check-out');
     await p.evaluate(() => drawToday());
     assert.ok((await p.$$('#today .ring')).length >= 5, 'TODAY draws a ring for each app');
@@ -645,18 +648,29 @@ async function main() {
     assert.deepEqual(nx, { met: true, twice: 1, why: false });
   });
 
-  await check('every app\'s first screen on a phone has one main button, with a year of sample data; REWIRE\'s rows have an Urge of their own only with two habits to break', async p => {
+  await check('every app\'s first screen on a phone has one main button, empty and with a year of sample data, and nothing jumps as the page scrolls past it and back; REWIRE\'s rows have an Urge of their own only with two habits to break', async p => {
     await open(p, '2026-12-02T15:00:00');
-    await sampleAll(p);
-    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 30000 });
     // the filled buttons on the first screen: the header's main one steps aside while the Today card's is on screen
     // (ui.js heroCta), and the everyday ones are plain or in the ··· menu
     const main = () => p.evaluate(() => [...document.querySelectorAll('.go,.pri,.ui-primary')].filter(b => { const r = b.getBoundingClientRect(), cs = getComputedStyle(b);
       return r.width > 1 && r.bottom > 0 && r.top < innerHeight && cs.visibility !== 'hidden' && !b.closest('[hidden],dialog:not([open]),.ui-more-pop') }).map(b => b.textContent.trim()));
     const app = async a => { await p.goto(BASE.replace(/ISIONXXX\/$/, a + '/')); await p.waitForSelector('.ui-hero .ui-primary'); await p.waitForTimeout(700) };
+    // nothing in them yet: the header's, and in REWIRE the card's Start (its header's Urge needs a habit). LEARN had three
+    const bare = {}, gaps = {}, gap = () => p.evaluate(() => { const e = document.querySelector('#app>.empty'), n = document.querySelector('#top>.ui-nx'); return e && n ? Math.round(e.getBoundingClientRect().top - n.getBoundingClientRect().bottom) : 'one card' });
+    for (const a of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics']) { await goApp(p, a); bare[a] = (await settled(p, main, x => x.length === 1)).map(b => b.replace(/^\W+/, '')); gaps[a] = await gap() }
+    assert.deepEqual(['JOURNAL', 'MEDITATE', 'TRAINING'].map(a => gaps[a] >= 12 && gaps[a] <= 24), [true, true, true], 'Up next and the card under it are two cards: ' + JSON.stringify(gaps));
+    assert.deepEqual(bare, { JOURNAL: ['Trade'], MEDITATE: ['Start'], TRAINING: ['Start'], nutrition: ['Cook'], rewire: ['Start'], 'data-analytics': ['Start'] }, 'one main button in each empty app');
+    await today(p); await p.waitForTimeout(400); await sampleAll(p);
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 30000 });
     const got = {};
-    await p.goto(BASE + '#today'); await p.evaluate(() => drawToday()); await p.waitForTimeout(700); got.TODAY = await settled(p, main, x => x.length < 2);
-    for (const a of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics']) { await app(a); got[a] = await settled(p, main, x => x.length === 1) }
+    await today(p); await p.waitForTimeout(700); got.TODAY = await settled(p, main, x => x.length < 2);
+    // the header takes the main button over as the card's leaves the screen: while it grew in, the header broke onto a
+    // second line, and the whole page went down 18 px and up again
+    const still = () => p.evaluate(async () => { const c = document.querySelector('#top'), at = [], look = () => at.push(Math.round(c.getBoundingClientRect().top + scrollY)); let on = true;
+      const watch = () => { look(); if (on) requestAnimationFrame(watch) }; watch(); for (const y of [500, 1200, 500, 0]) { scrollTo(0, y); await new Promise(r => setTimeout(r, 280)) } on = false; return Math.max(...at) - Math.min(...at) });
+    const moved = {};
+    for (const a of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics']) { await app(a); got[a] = await settled(p, main, x => x.length === 1); moved[a] = await still() }
+    assert.deepEqual(Object.values(moved), [0, 0, 0, 0, 0, 0], 'the page keeps still: ' + JSON.stringify(moved));
     // TODAY's is Check in until you have (then its Next up tile, which isn't a filled button), so at most one there
     assert.deepEqual(Object.keys(got).filter(k => got[k].length > 1 || (k !== 'TODAY' && got[k].length !== 1)), [], 'one main button in each app: ' + JSON.stringify(got));
     // REWIRE breaking one habit: the card's Urge is the only one. With two, each row has a plain Urge that opens the
@@ -916,8 +930,9 @@ async function main() {
     await imp('closed,account,contract,side,qty,entry,exit\n' + row(12, A) + row(13, 'SIM-1'), 4); await says(p, 'all', 'imported into two');
 
     // on a computer: picked from the list, or with an arrow key, the focus stays on the menu; and 60 trades in a day
-    // leave the tiles and the button under the title (the list beside them pushed them 700 px down)
-    const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), q = await ctx.newPage(); q.on('pageerror', e => errs.push(`JOURNAL's account, computer: ${e.message}`));
+    // leave the tiles and the button under the title (the list beside them pushed them 700 px down), folded to the last
+    // eight or all of them shown
+    const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 800 }, serviceWorkers: 'block' }), q = await ctx.newPage(); q.on('pageerror', e => errs.push(`JOURNAL's account, computer: ${e.message}`));
     try {
       await start(q); await second(q); const on = () => q.evaluate(() => document.activeElement === document.querySelector('#top .acc'));
       // one with nothing this year: the line under the title changes too, so the title's row, menu and all, is drawn anew
@@ -925,8 +940,12 @@ async function main() {
       await q.click('#top .acc'); await q.click(`.ui-sel-pop .ui-sel-opt:text-is("${B}")`); await says(q, B, 'picked from the list'); assert.ok(await on(), 'the focus is on the menu after a pick');
       for (const acct of [A, 'DEMO-1', A]) { await q.keyboard.press(acct === 'DEMO-1' || await q.inputValue('#top .acc') === B ? 'ArrowUp' : 'ArrowDown'); await says(q, acct, 'picked with an arrow key'); assert.ok(await on(), `and after an arrow key (${acct})`) }
       await q.evaluate(B => { const t = S.trades.find(t => t.id === 'b0'); for (let i = 0; i < 60; i++) S.trades.push({ ...t, id: 'c' + i, close: t.close + i * 6e4 }); save(); pickA(B); render() }, B); await says(q, B);
-      const y = await q.evaluate(() => { const b = q => document.querySelector('#top ' + q).getBoundingClientRect(); return [b('.ui-stats').top - b('.ui-sub').bottom, b('.ui-actions').top - b('.ui-stats').bottom, b('.ui-hero-side').height] });
-      assert.ok(y[0] < 40 && y[1] < 40 && y[2] > 1000, `a busy day: ${y}`);
+      const look = () => q.evaluate(() => { const b = q => document.querySelector('#top ' + q).getBoundingClientRect(); return [b('.ui-stats').top - b('.ui-sub').bottom, b('.ui-actions').top - b('.ui-stats').bottom, b('.ui-hero-side').height, [...document.querySelectorAll('#top .ui-hero-log>li')].filter(x => x.offsetHeight).length] });
+      let y = await look(); assert.ok(y[0] < 40 && y[1] < 40 && y[2] < 500, `a busy day, folded: ${y}`);
+      const more = await q.textContent('#top .ui-hl-b'), rows = y[3]; assert.match(more, /^Show \d\d earlier$/);
+      assert.deepEqual(await settled(q, () => q.evaluate(() => { const b = document.querySelector('#top .ui-hl-b'), r = document.createRange(); r.selectNodeContents(b); const li = [...document.querySelectorAll('#top .ui-hero-log>li')].at(-1).children[2]; return [getComputedStyle(b).backgroundColor, Math.round(r.getBoundingClientRect().left - li.getBoundingClientRect().left)] }), x => x[1] === 0), ['rgba(0, 0, 0, 0)', 0], 'the button that shows the rest is a plain link, in line with the entries');
+      await q.click('#top .ui-hl-b'); y = await look(); assert.ok(y[0] < 40 && y[1] < 40 && y[2] > 1000, `a busy day, all of it: ${y}`); assert.equal(y[3], rows + +more.match(/\d+/)[0], 'every trade of it');
+      await q.click('#top .ui-hl-b'); assert.equal((await look())[3], rows, 'folded again');
     } finally { await ctx.close() }
   });
 
@@ -1062,7 +1081,7 @@ async function main() {
     await p.evaluate(() => { reviewForm('2026-11-25'); });
     await p.waitForTimeout(600);
     assert.equal(await p.evaluate(() => !!document.querySelector('img[src=x]') || !!window.__hit), false, 'no live markup in JOURNAL');
-    await p.goto(BASE + '#today'); await p.evaluate(() => drawToday()); await p.waitForTimeout(400);
+    await today(p); await p.waitForTimeout(400);
     assert.equal(await p.evaluate(() => !!document.querySelector('img[src=x]') || !!window.__hit), false, 'none on TODAY');
     assert.ok(!/NaN/.test(await card(p)), 'the week of sleep has no NaN: ' + await card(p));
   });
@@ -1433,7 +1452,7 @@ async function main() {
     await p.evaluate(() => UI.undo('Trade deleted', () => {}));
     assert.deepEqual(await p.evaluate(() => __hap.splice(0)), ['[20,70,20]'], 'a delete');
     // an iPhone: no vibration API; a hidden switch control flips, which iOS answers with a tick
-    const ctx = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
+    const ctx = await browser.newContext({ locale: 'en-US', viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block',
       userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.2 Mobile/15E148 Safari/604.1' });
     await ctx.route(/cdnjs|jsdelivr|youtube|ytimg|fonts\.g|gstatic/, r => r.abort());
     const q = await ctx.newPage();
@@ -1492,6 +1511,200 @@ async function main() {
     await tap(p, '#today [data-tset]'); await tap(p, 'dialog.tsd [data-ts=sample]'); await p.click('dialog.ui-cf:not(.tsd) [data-cf=yes]');
     await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 60000 });
     assert.match(await p.evaluate(() => document.querySelector('.ui-toast').textContent), /, but not your sleep: The database stopped answering/, 'Sample data says the sleep wasn\'t saved');
+  });
+
+  // ---- ready for every day (ARCHITECTURE.md 2oo to 2uu) ----
+  // one app alone at this time, holding only this
+  const alone = async (p, dir, time, data = {}) => {
+    await p.clock.install({ time: new Date(time) });
+    await p.addInitScript(d => { if (!sessionStorage.planted) { sessionStorage.planted = 1; for (const k in d) localStorage.setItem(k, JSON.stringify(d[k])) } }, data);
+    await goApp(p, dir);
+  };
+  const text = (p, sel) => p.evaluate(s => (document.querySelector(s)?.innerText || '').replace(/\s+/g, ' ').trim(), sel);
+  const shutAll = p => p.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+  const J0 = o => ({ 'isx.journal.v1': { trades: [], notes: {}, plans: {}, reviews: {}, roll: 18, maxLoss: 0, ...o } });
+  const deal = (id, time, entry, exit) => ({ id, account: 'A1', contract: 'MNQH7', side: 'Long', qty: 1, entry, exit, open: ms(time) - 6e4, close: ms(time), mult: 2, fee: 0, comm: 0, note: '' });
+
+  await check('Settings › Remove (2oo): the sample goes from every app and your sleep, what you added stays, REWIRE counts from today; Undo puts it all back', async p => {
+    await open(p, '2027-01-01T15:00:00'); await sampleAll(p);
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 45000 });
+    // one of your own in four of them: a session, a trade, an urge, and this morning's sleep put right
+    const fr = dir => p.frames().find(f => f !== p.mainFrame() && f.url().includes('/' + dir + '/'));
+    await fr('MEDITATE').evaluate(() => { S.log.push({ id: uid(), at: Date.now(), kind: 'M', tech: 'Breath counting', mins: 12, pre: null, post: null, depth: null, note: 'mine' }); save() });
+    await fr('JOURNAL').evaluate(() => { S.trades.push({ id: uid(), account: 'A1', contract: 'MNQH7', side: 'Long', qty: 1, entry: 21000, exit: 21010, open: Date.now() - 6e4, close: Date.now(), mult: 2, fee: 0, comm: 0, note: 'mine' }); save() });
+    await fr('rewire').evaluate(() => { S.log.push({ id: uid(), t: 'resist', at: Date.now(), b: S.bad[0].id, int: 5 }); save() });
+    await p.waitForTimeout(1300); await tap(p, '#today [data-ci=edit]'); await tap(p, 'dialog.slp [data-slp=save]'); await shutAll(p);
+    const count = () => p.evaluate(() => { const j = k => JSON.parse(localStorage.getItem(k) || 'null'), c = j('isx.checkin.v1'), w = j('isx.rewire.v1');
+      return { mind: j('isx.mind.v1').log.length, training: j('isx.training.v1').log.length, nutrition: j('nj.meals.v1').length, learn: j('xl.sessions.v1').length + j('xl.events.v1').length, journal: j('isx.journal.v1').trades.length, rewire: w.log.length, habits: w.bad.length + w.good.length, nights: c.log.length, outs: c.outs.length } });
+    const before = await count(); assert.ok(Object.entries(before).every(([k, n]) => k === 'habits' ? n === 4 : n > 200), JSON.stringify(before));
+    await tap(p, '#today [data-tset]'); await tap(p, 'dialog.tsd [data-ts=unsample]');
+    assert.match(await text(p, 'dialog.ui-cf[open]:not(.tsd)'), /What you added stays: Mind 1, Journal 1, Rewire 1, Sleep 1\. Your REWIRE habits stay, counting from today\./);
+    await tap(p, 'dialog.ui-cf:not(.tsd) [data-cf=yes]'); await p.waitForSelector('.ui-undo.ui-on', { timeout: 45000 }); await p.waitForTimeout(400);
+    assert.deepEqual(await count(), { mind: 1, training: 0, nutrition: 0, learn: 0, journal: 1, rewire: 1, habits: 4, nights: 1, outs: 0 }, 'yours alone');
+    assert.equal(await p.$eval('.ui-toast:not(.ui-undo)', e => e.classList.contains('ui-on') && e.textContent), false, 'the toast that said it was under way is gone');
+    assert.ok(await p.evaluate(() => Date.now() - JSON.parse(localStorage.getItem('isx.rewire.v1')).bad[0].start) < 36e5, 'clean from today, not since last year');
+    await p.click('.ui-undo-b'); await p.waitForTimeout(1500);
+    assert.deepEqual(await count(), before, 'Undo');
+  });
+
+  await check('Remove (2oo) with two old samples, one loaded on each device before they synced: both go whole, the habit they doubled is one again, and an import and a repeated workout of mine stay', async p => {
+    const KEYS = ['isx.mind.v1', 'isx.journal.v1', 'isx.training.v1', 'nj.meals.v1', 'nj.settings.v1', 'xl.progress.v1', 'xl.events.v1', 'xl.sessions.v1', 'isx.rewire.v1', 'isx.checkin.v1'];
+    // a device's sample as it was before its records were marked: the same ids without the mark
+    const load = async () => { await shutAll(p); await p.evaluate(() => drawToday()); await sampleAll(p); await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 45000 }); await p.waitForTimeout(1200);
+      return p.evaluate(K => Object.fromEntries(K.map(k => [k, JSON.parse((localStorage.getItem(k) || 'null').replace(/"smp([0-9a-z]{9,})"/g, '"$1"'))])), KEYS) };
+    await open(p, '2026-12-30T20:10:00'); const phone = await load();
+    await tap(p, '#today [data-tset]'); await tap(p, 'dialog.tsd [data-ts=unsample]'); await tap(p, 'dialog.ui-cf:not(.tsd) [data-cf=yes]'); await p.waitForSelector('.ui-undo.ui-on', { timeout: 45000 });
+    await p.clock.setSystemTime(new Date('2026-12-31T16:40:00')); await p.reload(); await today(p); await p.waitForTimeout(600); const mac = await load();
+    const id = (time, n) => Date.parse(time + '-05:00').toString(36) + 'own' + n, at = (d, h) => Date.parse(`2026-12-${d}T${h}:00-05:00`);
+    await p.evaluate(([phone, mac, mine]) => {   // what sync makes of the two (sync.js)
+      for (const k in phone) { const del = new Set(), x = ISXSync.dedupe(ISXSync.merge(undefined, phone[k], mac[k], del), del); mine[k]?.forEach(([f, r]) => x[f].push(...r)); localStorage.setItem(k, JSON.stringify(x)) }
+    }, [phone, mac, {
+      // mine, each made in one moment: three sessions from a file, Thursday's workout logged again, and a trade
+      'isx.mind.v1': [['log', [28, 29, 30].map(d => ({ id: id('2026-12-31T21:00:00', d), at: at(d, '07:30'), kind: 'M', tech: 'Breath counting', mins: 12, pre: 5, post: 6, depth: 5, note: '' }))]],
+      'isx.training.v1': [['log', [0, 1, 2, 3, 4].map(i => ({ id: id('2026-12-31T18:00:00', i), at: at(31, '17:24') + i * 9 * 6e4, ex: 'Bench press', type: 'W', sets: 1, reps: 5, load: 135, dist: 0, mins: 0, rpe: null, note: '' }))]],
+      'isx.journal.v1': [['trades', [deal(id('2026-12-31T15:00:00', 1), '2026-12-31T14:59:00', 21000, 21010)]]] }]);
+    await p.clock.setSystemTime(new Date('2027-01-01T08:00:00')); await p.reload(); await today(p); await p.waitForTimeout(800); await shutAll(p);
+    const has = () => p.evaluate(() => { const j = k => JSON.parse(localStorage.getItem(k) || 'null') || {}, n = x => (x || []).length, w = j('isx.rewire.v1');
+      return { mind: n(j('isx.mind.v1').log), training: n(j('isx.training.v1').log), journal: n(j('isx.journal.v1').trades), nutrition: n(j('nj.meals.v1')), learn: n(j('xl.sessions.v1')) + n(j('xl.events.v1')), rewire: n(w.log), nights: n(j('isx.checkin.v1').log), habits: [...w.bad, ...w.good].map(h => h.name).join() } });
+    const both = await has(); assert.equal(both.habits.split(',')[0], both.habits.split(',')[1], 'the two samples doubled the habit: ' + both.habits);
+    await tap(p, '#today [data-tset]'); await tap(p, 'dialog.tsd [data-ts=unsample]');
+    assert.match(await text(p, 'dialog.ui-cf[open]:not(.tsd)'), /What you added stays: Mind 3, Train 5, Journal 1\. Your REWIRE habits stay/);
+    await tap(p, 'dialog.ui-cf:not(.tsd) [data-cf=yes]'); await p.waitForSelector('.ui-undo.ui-on', { timeout: 45000 }); await p.waitForTimeout(400);
+    assert.deepEqual(await has(), { mind: 3, training: 5, journal: 1, nutrition: 0, learn: 0, rewire: 0, nights: 0, habits: both.habits.split(',').slice(1).join() });
+    await p.click('.ui-undo-b'); await p.waitForTimeout(1500); assert.deepEqual(await has(), both, 'Undo');
+  });
+
+  await check('A session on the bar (2rr) leaves the other sheet alone: a note typed while a rest, a meditation or an urge runs out is kept, and what comes next waits for it', async p => {
+    const type = async words => { await p.evaluate(() => ACT.note()); await p.waitForTimeout(400); await p.locator('dialog[open] textarea').first().pressSequentially(words) };
+    const note = () => p.evaluate(() => document.querySelector('dialog[open] textarea')?.value), saved = k => p.evaluate(k => Object.values(JSON.parse(localStorage.getItem(k)).notes), k), head = () => text(p, 'dialog[open] h3');
+    // TRAINING: a set logged, its rest on the bar
+    await alone(p, 'TRAINING', '2027-01-04T07:30:00', { 'isx.training.v1': { log: [], notes: {}, wu: 'lb', du: 'mi', goal: 4 } });
+    await tap(p, '[data-ui-nx=go]'); await tap(p, '#sf button.pri'); await p.fill('#ir', '5'); await p.fill('#il', '135'); await tap(p, '#ls'); await p.keyboard.press('Escape'); await p.waitForTimeout(500);
+    await type('Right shoulder tight'); await p.clock.runFor(95000); await p.waitForTimeout(300);
+    assert.equal(await note(), 'Right shoulder tight', 'TRAINING: the rest is over'); await tap(p, 'dialog[open] button.pri'); await p.waitForTimeout(500);
+    assert.deepEqual(await saved('isx.training.v1'), ['Right shoulder tight']); await tap(p, '[data-ui-nx=go]'); assert.match(await text(p, 'dialog[open] #ls'), /^Log set/, 'and Return opens the workout');
+    // MIND: five minutes of breathing on the bar, ending under the note
+    await goApp(p, 'MEDITATE');
+    await p.evaluate(() => { R = { kind: 'M', tech: 'Breath focus', target: 5, bells: 0, lb: 0, pi: -1, settle: false, voice: false, note: '', intent: '', pre: 5, start: Date.now(), t0: Date.now(), paused: null }; keepRun(); runView() }); await p.waitForTimeout(400);
+    await p.keyboard.press('Escape'); await p.waitForTimeout(400); await type('Calm before the open'); await p.clock.runFor(302000); await p.waitForTimeout(300);
+    assert.equal(await note(), 'Calm before the open', 'MIND: the session is over'); await tap(p, 'dialog[open] button.pri'); await p.waitForTimeout(1200);
+    assert.deepEqual(await saved('isx.mind.v1'), ['Calm before the open']); assert.ok(await p.$('dialog[open] #wf'), 'then the session asks how it went');
+    // REWIRE: an urge surfed for ten minutes
+    await goApp(p, 'rewire');
+    await p.evaluate(() => { S.bad = [{ id: 'h1', name: 'Scrolling', why: '', cost: '', unit: '$', goal: 30, start: Date.now() - 864e5, reps: ['Go for a walk'] }]; save(); render(); ACT.urge() }); await p.waitForTimeout(500);
+    await tap(p, 'dialog[open] [data-n=int] [data-r="7"]'); await tap(p, '#uf .pri'); await p.keyboard.press('Escape'); await p.waitForTimeout(400);
+    await type('Tired after work'); await p.clock.runFor(11 * 6e4); await p.waitForTimeout(300);
+    assert.equal(await note(), 'Tired after work', 'REWIRE: the ten minutes are over'); await tap(p, 'dialog[open] button.pri'); await p.waitForTimeout(1200);
+    assert.deepEqual(await saved('isx.rewire.v1'), ['Tired after work']); assert.match(await head(), /./, 'then the urge asks how it went'); assert.ok(await p.$('dialog[open] #of'));
+  });
+
+  await check('The first days are judged fairly (2ss): a week begun on a Friday has no missed Monday, one still running is not behind, and a day at 2 PM says what is left of it', async p => {
+    const sit = (day, h) => ({ id: 'm' + day, at: ms(`2027-01-0${day}T0${h}:00:00`), kind: 'M', tech: 'Breath counting', mins: 10, pre: 5, post: 7, depth: 6, note: '' });
+    await alone(p, 'MEDITATE', '2027-01-03T10:00:00', { 'isx.mind.v1': { log: [sit(1, 8), sit(2, 8)], notes: {}, goal: 70 },
+      'nj.meals.v1': [{ id: 'q1', time: new Date(ms('2027-01-03T08:00:00')).toISOString(), kind: 'quick', name: 'Oats', kcal: 600, p: 30, c: 80, f: 15 }], 'xl.sessions.v1': [{ id: 's1', time: new Date(ms('2027-01-03T08:30:00')).toISOString(), min: 10, lessons: [], tracks: [] }],
+      ...J0({ trades: [deal('t1', '2027-01-04T10:00:00', 21000, 21010), deal('t2', '2027-01-05T10:00:00', 21000, 21020)] }) });
+    await p.evaluate(() => ACT.week()); await p.waitForTimeout(400); const week = await text(p, '.ui-wr');
+    assert.match(week, /20 min over 2 sessions on 2 days: 29% of my 1h 10m goal/); assert.doesNotMatch(week, /No practice on|short of|Fewer minutes/, 'MIND'); await shutAll(p);
+    // TODAY's Your week the same Sunday: rings from the first day on, not from Monday
+    await today(p); await p.waitForTimeout(500);
+    const mine = await p.evaluate(() => [...document.querySelectorAll('#today .card, #today section')].map(c => c.innerText.replace(/\s+/g, ' ')).find(t => /^Your week/.test(t)) || ''); assert.match(mine, /3 of 5 rings closed/, mine);
+    // the afternoon of the first day in NUTRITION and LEARN
+    await p.clock.setSystemTime(new Date('2027-01-03T14:00:00'));
+    for (const [dir, what, not] of [['nutrition', /kcal to go\. Protein is at 30 g/, /kcal under|short on time|came up/], ['data-analytics', /20 minutes to go to my 30-minute goal/, /got in the way|20 minutes short/]]) {
+      await goApp(p, dir); assert.equal(await text(p, '#ctx'), 'Jan 3, 2027', dir + ': one day, one date');
+      if (dir === 'nutrition') { const tiles = () => p.$$eval('.ui-hero .ui-stat', e => e.slice(1).map(x => x.innerText.trim().split('\n').pop())); assert.deepEqual(await tiles(), ['today so far', 'today so far', 'today so far'], 'a day still being eaten is not a miss');
+        await p.clock.setSystemTime(new Date('2027-01-04T08:00:00')); await p.evaluate(() => render()); assert.deepEqual(await tiles(), ['nothing logged', '0 of 1 day on target', '0 of 1 day on target'], 'the next morning it counts'); await p.clock.setSystemTime(new Date('2027-01-03T14:00:00')); await p.evaluate(() => render()) }
+      await p.evaluate(() => reviewForm()); await p.waitForTimeout(400); const t = await p.evaluate(() => document.querySelector('#rvb').innerText.replace(/\s+/g, ' ')); assert.match(t, what, dir + ': ' + t); assert.doesNotMatch(t, not, dir) }
+    // JOURNAL on the Tuesday
+    await p.clock.setSystemTime(new Date('2027-01-05T16:30:00')); await goApp(p, 'JOURNAL'); await p.evaluate(() => ACT.week()); await p.waitForTimeout(400); const j = await text(p, '#rvb');
+    assert.match(j, /I traded 2 days and am at \+\$60\.00 net so far/); assert.match(j, /The week is at its high so far/); assert.doesNotMatch(j, /finished/, 'JOURNAL');
+  });
+
+  await check('A focus ring is for the keyboard (2vv): none on what TODAY opens with a tap, or on a workout open again after a reload; opened with Enter, the first button has it', async p => {
+    await alone(p, 'JOURNAL', '2027-01-04T16:20:00', { ...J0({ trades: [deal('t1', '2027-01-04T10:00:00', 21000, 21010)] }), 'isx.training.v1': { log: [], notes: {}, wu: 'lb', du: 'mi', goal: 4 } });
+    const ring = f => f.evaluate(() => { const r = [...document.querySelectorAll(':focus-visible')].filter(e => !e.matches('input,textarea,select')); return [document.querySelectorAll('dialog[open]').length, r.map(e => e.getAttribute('aria-label') || e.textContent.trim()).join()] });
+    const notes = async how => { await goApp(p, 'JOURNAL'); await today(p); await shutAll(p); await p.waitForSelector('#today .pl-journal button'); await how(p.locator('#today .pl-journal button')); const f = () => p.frames().find(x => x !== p.mainFrame() && x.url().includes('/JOURNAL/'));
+      await p.waitForFunction(() => document.querySelector('#f-journal')?.contentDocument?.querySelector('dialog[open]')); await p.waitForTimeout(500); return ring(f()) };
+    assert.deepEqual(await notes(b => b.click()), [1, ''], 'a tap: the notes are open, no button rung');
+    const [open1, rung] = await notes(async b => { await b.focus(); await p.keyboard.press('Enter') }); assert.equal(open1, 1); assert.match(rung, /\w/, 'Enter: the focus shows where it is');
+    // a workout begun, and the page opened again
+    await goApp(p, 'TRAINING'); await tap(p, '[data-ui-nx=go]'); await tap(p, '#sf button.pri'); await p.fill('#ir', '5'); await p.fill('#il', '135'); await tap(p, '#ls'); await tap(p, '#rs'); await goApp(p, 'TRAINING'); await p.waitForSelector('dialog[open] #ls');
+    assert.deepEqual(await ring(p.mainFrame()), [1, ''], 'the workout is back, no button rung');
+  });
+
+  await check('JOURNAL reads what a platform exports (2tt): Tradovate, NinjaTrader and TopstepX, each side, size, fee and time right; a price pasted or typed with its comma', async p => {
+    await alone(p, 'JOURNAL', '2027-01-04T16:05:00', J0());
+    const at = t => new Date(`2027-01-04T${t}`).getTime(), ny = t => Date.parse(`2027-01-04T${t}-05:00`);
+    const read = async (name, csv, ask) => { await p.evaluate(() => { S.trades = []; save(); render() }); await p.setInputFiles('#file', { name, mimeType: 'text/csv', buffer: Buffer.from(csv) });
+      if (ask) { await p.waitForSelector('dialog.ui-cf[open] input'); await p.fill('dialog.ui-cf input', ask); await tap(p, 'dialog.ui-cf [data-cf=yes]') } await p.waitForFunction(() => S.trades.length === 2, null, { timeout: 8000 });
+      return p.evaluate(() => S.trades.slice().sort((a, b) => a.open - b.open).map(t => [t.account, t.contract, t.side, t.qty, t.entry, t.exit, t.mult, Math.round((t.fee + t.comm) * 100) / 100, t.open, net(t)])) };
+    assert.deepEqual(await read('Position History.csv', `Position ID,Timestamp,Trade Date,Net Pos,Net Price,Bought,Avg. Buy,Sold,Avg. Sell,Account,Contract,Product,Product Description,_priceFormat,_priceFormatType,_tickSize,Pair ID,Buy Fill ID,Sell Fill ID,Paired Qty,Buy Price,Sell Price,P/L,Currency,Bought Timestamp,Sold Timestamp
+1,01/04/2027 09:45:00,2027-01-04,0,,3,21450.25,3,21460.25,APEX1,MNQH7,MNQ,Micro,-2,0,0.25,5001,6001,6002,3,21450.25,21460.25,60.00,USD,01/04/2027 09:31:05,01/04/2027 09:33:10
+1,01/04/2027 09:45:00,2027-01-04,0,,2,21440.00,2,21455.00,APEX1,MNQH7,MNQ,Micro,-2,0,0.25,5002,6003,6004,2,21440.00,21455.00,60.00,USD,01/04/2027 09:44:30,01/04/2027 09:40:00
+`), [['APEX1', 'MNQH7', 'Long', 3, 21450.25, 21460.25, 2, 0, at('09:31:05'), 60], ['APEX1', 'MNQH7', 'Short', 2, 21455, 21440, 2, 0, at('09:40:00'), 60]], 'Tradovate: sold first is a short');
+    assert.deepEqual(await read('NinjaTrader Grid.csv', `Trade number,Instrument,Account,Strategy,Market pos.,Qty,Entry price,Exit price,Entry time,Exit time,Entry name,Exit name,Profit,Cum. net profit,Commission,Clearing Fee,Exchange Fee,IP Fee,NFA Fee,MAE,MFE,ETD,Bars,
+1,MNQ 03-27,APEX-1,,Long,3,21450.25,21460.25,1/4/2027 9:31:05 AM,1/4/2027 9:33:10 AM,Entry,Profit target1,$60.00,$60.00,$3.12,$0.00,$0.00,$0.00,$0.00,$12.00,$66.00,$6.00,3,
+2,MNQ MAR27,APEX-1,,Short,2,21455.00,21461.00,1/4/2027 9:40:00 AM,1/4/2027 9:44:30 AM,Entry,Stop loss1,($24.00),$36.00,$2.08,$0.00,$0.00,$0.00,$0.00,$24.00,$8.00,$32.00,5,
+`), [['APEX-1', 'MNQH7', 'Long', 3, 21450.25, 21460.25, 2, 3.12, at('09:31:05'), 56.88], ['APEX-1', 'MNQH7', 'Short', 2, 21455, 21461, 2, 2.08, at('09:40:00'), -26.08]], 'NinjaTrader: both ways it writes a month, and its commission');
+    assert.deepEqual(await read('trades_export.csv', `Id,ContractName,EnteredAt,ExitedAt,EntryPrice,ExitPrice,Fees,PnL,Size,Type,TradeDay,TradeDuration,Commissions
+1080563498,MNQH7,01/04/2027 09:31:05 -05:00,01/04/2027 09:33:10 -05:00,21450.250000000,21460.250000000,2.22000,60.000000000,3,Long,01/04/2027 00:00:00 -05:00,00:02:05.1230000,
+1080563499,MNQH7,01/04/2027 09:40:00 -05:00,01/04/2027 09:44:30 -05:00,21455.000000000,21461.000000000,1.48000,-24.000000000,2,Short,01/04/2027 00:00:00 -05:00,00:04:30.0000000,
+`, 'TOPSTEP-1'), [['TOPSTEP-1', 'MNQH7', 'Long', 3, 21450.25, 21460.25, 2, 2.22, ny('09:31:05'), 57.78], ['TOPSTEP-1', 'MNQH7', 'Short', 2, 21455, 21461, 2, 1.48, ny('09:40:00'), -25.48]], 'TopstepX: its time with an offset, and its fees');
+    // by hand: pasted with its comma, and typed key by key
+    await p.evaluate(() => { document.querySelector('[data-a=add]').click() }); await p.waitForTimeout(400); await p.fill('#tf [name=entry]', '21,450.25'); await p.click('#tf [name=exit]'); await p.keyboard.type('21,460.25');
+    assert.deepEqual([await p.inputValue('#tf [name=entry]'), await p.inputValue('#tf [name=exit]')], ['21450.25', '21460.25']);
+  });
+
+  await check('The trading day (2pp): New Year\'s Day is closed by name, Sunday 6 PM is Monday\'s session, and a Monday stays on the page until the evening\'s first trade; then its notes go by its name', async p => {
+    await alone(p, 'JOURNAL', '2027-01-01T10:00:00', J0({ trades: [deal('t1', '2027-01-04T10:00:00', 21000, 21010)] }));
+    const sub = async (time, wait) => { await p.clock.setSystemTime(new Date(time)); await p.evaluate(() => { render(); UI.replan() }); await p.waitForTimeout(300); await p.evaluate(() => render()); return [await text(p, '.ui-hero .ui-sub'), await text(p, '.ui-nx')] };
+    assert.match((await sub('2027-01-01T10:00:00'))[0], /^New Year's Day · markets closed$/);
+    assert.match((await sub('2027-01-03T18:30:00'))[0], /^Monday's session, since 6/);
+    assert.match((await sub('2027-01-04T15:00:00'))[1], /^Up next Today's notes 1 trade · \+\$20/);
+    let eve = await sub('2027-01-04T19:30:00'); assert.match(eve[0], /^Today's notes still to write$/); assert.match(eve[1], /^Up next Today's notes 1 trade · \+\$20/);
+    await p.evaluate(t => { S.trades.push(t); save() }, deal('t2', '2027-01-04T19:20:00', 21000, 21005)); eve = await sub('2027-01-04T19:31:00');
+    assert.match(eve[0], /^Tuesday's session, since 6/); assert.match(eve[1], /^Up next Monday's notes 1 trade · \+\$20/);
+  });
+
+  await check('Every sheet ends in reach (2uu): the row of buttons of the forms, Settings, both reviews and TODAY\'s sheets is on screen on a computer and on a phone, the title keeps off the edge, its date on one line, a rating\'s 5 in its track', async p => {
+    const HOW = { review: ['ACT.review()', 'review'], week: ['ACT.week()', 'week'], set: ['ACT.set()', 'data'], add: ['ACT.add()', { nutrition: 'quick', 'data-analytics': 'startnext' }] }, bad = [];
+    await p.setViewportSize({ width: 402, height: 874 }); await open(p, '2027-01-05T16:20:00'); await sampleAll(p);
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 30000 });
+    // TODAY's: its Settings, the sleep history, the days behind a pattern; and the 1 to 5 in the morning's check-in
+    for (const [width, height] of [[402, 874], [1440, 900]]) {
+      await p.setViewportSize({ width, height }); await p.waitForTimeout(150);
+      for (const [k, sel] of [['settings', '[data-tset]'], ['history', '[data-ci=hist]'], ['pattern', '[data-ins]'], ['check-in', '[data-ci=edit]']]) {
+        await p.evaluate(sel => document.querySelector('#today ' + sel).click(), sel);
+        const r = await p.evaluate(async () => {
+          const wait = ms => new Promise(r => setTimeout(r, ms)), sheet = () => document.querySelector('dialog[open]');
+          for (let i = 0, was = null; i < 40; i++) { await wait(80); const r = sheet()?.getBoundingClientRect(); if (r && r.top === was && r.bottom <= innerHeight + 1) break; was = r?.top }
+          const d = sheet(), D = d.getBoundingClientRect(), pin = d.querySelector('.ui-pin')?.getBoundingClientRect(), font = e => getComputedStyle(e).fontFamily, out = { font: [...d.querySelectorAll('button')].every(b => font(b) === font(d)) };
+          if (pin) out.row = pin.top > D.top + 100 && pin.bottom <= Math.min(D.bottom, innerHeight) + 1;
+          else out.five = [...d.querySelectorAll('.ui-rating .ui-seg')].every(s => s.lastElementChild.getBoundingClientRect().right <= s.getBoundingClientRect().right);
+          d.close(); await wait(260); return out;
+        });
+        for (const what in r) if (!r[what]) bad.push(`TODAY ${k} ${what} at ${width}`);
+      }
+    }
+    for (const a of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics']) {
+      await goApp(p, a);
+      for (const [width, height] of [[402, 874], [1440, 900]]) {
+        await p.setViewportSize({ width, height }); await p.waitForTimeout(150);
+        for (const [k, [js, act]] of Object.entries(HOW)) {
+          const r = await p.evaluate(async ([js, act]) => {
+            if (typeof ACT === 'object' && ACT.review) (0, eval)(js); else document.querySelector(`[data-act=${act}]`).click();
+            const wait = ms => new Promise(r => setTimeout(r, ms)), sheet = () => document.querySelector('dialog[open]') || document.querySelector('.modal:not(.hidden) .box');
+            for (let i = 0, was = null; i < 40; i++) { await wait(80); const r = sheet()?.getBoundingClientRect(); if (r && r.top === was && r.bottom <= innerHeight + 1) break; was = r?.top }   // it slides up on a phone
+            const d = sheet(), D = d.getBoundingClientRect(), row = [...d.querySelectorAll('.fa2,.mact,.ui-wr-a')].at(-1).getBoundingClientRect(), t = d.querySelector('h3'), nb = t.querySelector('.ui-nb');
+            const out = { row: row.top > D.top + 100 && row.bottom <= Math.min(D.bottom, innerHeight) + 1, title: t.getBoundingClientRect().top - D.top >= 16, date: !nb || nb.getClientRects().length === 1 };
+            document.querySelectorAll('dialog[open]').forEach(d => d.close()); if (typeof closeModal === 'function') closeModal();
+            await wait(260); return out;
+          }, [js, typeof act === 'string' ? act : act[a]]);
+          for (const what in r) if (!r[what]) bad.push(`${a} ${k} ${what} at ${width}`);
+        }
+      }
+    }
+    assert.deepEqual(bad, []);
   });
 
   await browser.close(); server.close();

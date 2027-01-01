@@ -30,21 +30,31 @@ async function main() {
   const errs = [];
   // one gist per check; each device is a browser context (its own storage) syncing to it with the same sync code
   const check = async (name, fn) => {
-    // NET.failPatch: every upload fails (the connection dropped as iOS suspended the app, or GitHub said no)
-    const GIST = {}, NET = { failPatch: false, failed: 0 }, ctxs = [];
+    // NET.failPatch: every upload fails (the connection dropped as iOS suspended the app, or GitHub said no).
+    // NET.answer(request): what GitHub answers instead (a status, or 'abort' for no connection). NET.slow: how long an
+    // upload takes, ms. NET.ups: the uploads so far. Like GitHub's, the gist has a version for each upload (VERS), and an
+    // answer lists them, the newest first
+    const GIST = {}, NET = { failPatch: false, failed: 0, answer: null, slow: 0, ups: 0 }, VERS = [{ version: 'v0', files: {} }], ctxs = [];
     // init: a script each of the device's pages runs first (a database that fails, a localStorage that's full)
     const device = async (plant, init) => {
       const c = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
       ctxs.push(c);
       await c.route(/cdnjs|jsdelivr|youtube|ytimg|fonts\.g|gstatic/, r => r.abort());
-      await c.route(/api\.github\.com\/gists\/g1/, r => {
-        const q = r.request();
+      await c.route(/api\.github\.com\/gists\/g1/, async r => {
+        const q = r.request(), at = /gists\/g1\/(v\d+)$/.exec(q.url()), no = NET.answer?.(q);
+        if (no === 'abort') return r.abort();
+        if (no) return r.fulfill({ status: no, contentType: 'application/json', body: '{"message":"test"}' });
         if (q.method() === 'PATCH' && NET.failPatch) { NET.failed++; return r.abort() }
-        if (q.method() === 'PATCH') { const f = JSON.parse(q.postData()).files; for (const k in f) { if (f[k] == null) delete GIST[k]; else GIST[k] = f[k].content } }
-        r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'g1', files: Object.fromEntries(Object.entries(GIST).map(([k, v]) => [k, { filename: k, content: v, truncated: false }])) }) });
+        if (q.method() === 'PATCH') { const f = JSON.parse(q.postData()).files; NET.ups++; await new Promise(ok => setTimeout(ok, NET.slow / 2));
+          for (const k in f) { if (f[k] == null) delete GIST[k]; else GIST[k] = f[k].content } VERS.push({ version: 'v' + VERS.length, files: { ...GIST } }) }
+        const files = Object.entries(at ? VERS.find(v => v.version === at[1]).files : GIST).map(([k, v]) => [k, { filename: k, content: v, truncated: false }]), history = VERS.slice().reverse().map(v => ({ version: v.version }));
+        if (q.method() === 'PATCH') await new Promise(ok => setTimeout(ok, NET.slow / 2));
+        r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'g1', history, files: Object.fromEntries(files) }) }).catch(() => {});
       });
       // sync set up (a pairing code entered) and, once, what this device holds before it first syncs
+      // (not while sessionStorage.nosync says the browser has lost it)
       await c.addInitScript(([plant]) => {
+        if (sessionStorage.nosync) return;
         if (!localStorage.getItem('isx.sync.cfg')) localStorage.setItem('isx.sync.cfg', JSON.stringify({ token: 't', gist: 'g1', pass: 'pw' }));
         if (plant && !localStorage.getItem('test.planted')) { for (const k in plant) localStorage.setItem(k, JSON.stringify(plant[k])); localStorage.setItem('test.planted', '1') }
       }, [plant || null]);
@@ -244,6 +254,110 @@ async function main() {
     assert.deepEqual((await rewire(phone)).ids.filter(i => /^u\d$/.test(i)).sort(), ['u1', 'u2'], 'both on the phone, after its sync');
     const mac = await device(); await openRewire(mac);
     assert.deepEqual((await rewire(mac)).ids.filter(i => /^u\d$/.test(i)).sort(), ['u1', 'u2'], 'and on the mac');
+  });
+
+  // the rest is what relying on it every day asked for (ARCHITECTURE.md 2qq)
+  const up = async (p, dir) => { await p.goto(BASE + dir + '/'); await p.waitForFunction(() => window.ISXSync && typeof S === 'object' && document.documentElement.classList.contains('ui-ready'), null, { timeout: 20000 }) };
+  const settle = p => p.waitForFunction(() => window.ISXSync?.state === 'ok', null, { timeout: 20000 });   // (not there yet while a page that took something in reloads)
+  const go = async p => { await p.evaluate(() => ISXSync.sync()).catch(() => {}); await p.waitForTimeout(400); await settle(p) };
+  const stored = (p, k) => p.evaluate(k => JSON.parse(localStorage.getItem(k) || 'null'), k);
+  const sit = (id, m, o) => ({ id, at: Date.now() - m * 6e4, kind: 'M', tech: 'Breath counting', mins: 10, pre: null, post: null, depth: null, note: '', ...o });
+  const mindOf = async p => { const s = await stored(p, 'isx.mind.v1'); return { ids: s.log.map(e => e.id).sort(), note: s.log.find(e => e.id === 'x')?.note, goal: s.goal } };
+
+  await check('Two devices that upload in the same second both keep what they recorded: an edit, a deletion and a goal on one, a session on the other', async (device, GIST, NET) => {
+    const start = { 'isx.mind.v1': { log: [sit('x', 60), sit('y', 50), sit('z', 40)], notes: {}, goal: 70 } };
+    const phone = await device(start); await up(phone, 'MEDITATE'); await go(phone);
+    const mac = await device(start); await up(mac, 'MEDITATE'); await go(mac); await go(phone);
+    NET.slow = 1500;   // GitHub keeps the later of two uploads made together: the phone's went under the mac's
+    await phone.evaluate(() => { S.log.find(e => e.id === 'x').note = 'Typed on the phone'; S.log = S.log.filter(e => e.id !== 'y'); S.goal = 120; save() });
+    await mac.evaluate(e => { S.log.push(e); save() }, sit('new', 1));
+    const a = phone.evaluate(() => ISXSync.sync()).catch(() => {}); await mac.waitForTimeout(250); await Promise.all([a, mac.evaluate(() => ISXSync.sync()).catch(() => {})]);
+    NET.slow = 0; for (const p of [phone, mac, phone, mac]) { await p.waitForTimeout(500); await go(p) }
+    const want = { ids: ['new', 'x', 'z'], note: 'Typed on the phone', goal: 120 };
+    assert.deepEqual([await mindOf(phone), await mindOf(mac)], [want, want]);
+  });
+
+  const trade = (id, m, entry) => ({ id, account: 'A', contract: 'MNQH7', side: 'Long', qty: 1, entry, exit: entry + 10, open: Date.now() - m * 6e4, close: Date.now() - (m - 1) * 6e4, mult: 2, fee: 0, comm: 0, note: '' });
+  await check('JOURNAL open twice on one device (in TODAY and in a tab of its own): a trade saved in each, and all of them stay', async device => {
+    const one = await device(); await up(one, 'JOURNAL'); const two = await one.context().newPage(); await up(two, 'JOURNAL');
+    for (const [p, t] of [[one, trade('t1', 30, 21000)], [two, trade('t2', 20, 21100)], [one, trade('t3', 10, 21200)]]) { await p.evaluate(t => { S.trades.push(t); save() }, t); await p.waitForTimeout(300) }
+    assert.deepEqual((await stored(one, 'isx.journal.v1')).trades.map(t => t.id).sort(), ['t1', 't2', 't3'], 'on the device');
+    await one.waitForTimeout(3500); await go(one); await go(two);
+    const mac = await device(); await up(mac, 'JOURNAL'); await go(mac); await mac.waitForTimeout(600);
+    assert.deepEqual((await stored(mac, 'isx.journal.v1')).trades.map(t => t.id).sort(), ['t1', 't2', 't3'], 'and on another');
+  });
+
+  await check('Four fills of the same second, price and size are four trades: imported, stored before they were numbered, and after a sync', async device => {
+    const same = ['f1', 'f2', 'f3', 'f4'].map(id => ({ ...trade(id, 30, 21000), open: 1798800000000, close: 1798800060000 }));
+    const phone = await device({ 'isx.journal.v1': { trades: same, notes: {}, plans: {}, reviews: {}, roll: 18, maxLoss: 0 } }); await up(phone, 'JOURNAL'); await phone.waitForTimeout(3500); await go(phone);
+    const mac = await device(); await up(mac, 'JOURNAL'); await go(mac); await mac.waitForTimeout(600); await go(phone);
+    const n = async p => (await stored(p, 'isx.journal.v1')).trades.length;
+    assert.deepEqual([await n(phone), await n(mac)], [4, 4]);
+    await mac.evaluate(() => importCSV('Account,Contract,Side,Qty,Entry,Exit,Opened,Closed\n' + Array(3).fill('B,MNQH7,Long,1,21500,21510,2027-01-04 09:31:05,2027-01-04 09:32:05').join('\n'))); await mac.waitForTimeout(3500); await go(mac); await go(phone); await phone.waitForTimeout(600);
+    assert.deepEqual([await n(phone), await n(mac)], [7, 7], 'three more, imported on the mac');
+  });
+
+  await check('The browser emptying localStorage loses nothing: the database fills it again, and no device takes it for a deletion', async device => {
+    const log = Array.from({ length: 12 }, (_, i) => sit('s' + i, 100 + i)), phone = await device(); await up(phone, 'MEDITATE');
+    await phone.evaluate(log => { S.log = log; S.notes = { '2027-01-01': 'Kept' }; save() }, log); await phone.waitForTimeout(600); await go(phone);
+    const mac = await device(); await up(mac, 'MEDITATE'); await go(mac); await mac.waitForTimeout(400);
+    // every page of the site closed and localStorage gone, the sync setup with it; TODAY opened, then MIND, and one logged
+    await phone.route('**/__none', r => r.fulfill({ contentType: 'text/html', body: '<p>' })); await phone.goto(BASE + '__none'); await phone.evaluate(() => { localStorage.clear(); sessionStorage.nosync = 1 });
+    await phone.goto(BASE + 'ISIONXXX/#today'); await phone.waitForTimeout(2500); await up(phone, 'MEDITATE'); await phone.waitForTimeout(800);
+    await phone.evaluate(e => { S.log.push(e); save() }, sit('after', 1)); await phone.waitForTimeout(600);
+    // sync set up again (before, everything the phone had lost was then deleted from the gist, and from the mac)
+    await phone.evaluate(() => { delete sessionStorage.nosync }); await up(phone, 'MEDITATE'); await phone.waitForTimeout(1500); await go(phone); await go(mac); await mac.waitForTimeout(400);
+    const n = async p => { const s = await stored(p, 'isx.mind.v1'); return [s.log.length, s.notes['2027-01-01']] };
+    assert.deepEqual([await n(phone), await n(mac)], [[13, 'Kept'], [13, 'Kept']]);
+  });
+
+  await check('The sample removed on one device goes from the other too, and what was added on each stays on both (2oo)', async device => {
+    const APPS = ['MEDITATE', 'JOURNAL', 'TRAINING', 'nutrition', 'data-analytics', 'rewire'];
+    const visit = async p => { for (const a of APPS) { await up(p, a); await go(p); await p.waitForTimeout(500); await settle(p) } await openToday(p); await shut(p) };
+    const counts = p => p.evaluate(() => { const j = k => JSON.parse(localStorage.getItem(k) || 'null') || {}, n = x => (x || []).length;
+      return [n(j('isx.mind.v1').log), n(j('isx.journal.v1').trades), n(j('isx.training.v1').log), n(j('nj.meals.v1')), n(j('xl.sessions.v1')) + n(j('xl.events.v1')), n(j('isx.rewire.v1').log), n(j('isx.checkin.v1').log)] });
+    const ts = async (p, what) => { await p.click('#today [data-tset]'); await p.waitForTimeout(400); await p.click(`dialog.tsd [data-ts=${what}]`); await p.waitForTimeout(400); await p.click('dialog.ui-cf:not(.tsd) [data-cf=yes]') };
+    const phone = await device(), mac = await device();
+    await openToday(phone); await shut(phone); await ts(phone, 'sample'); await phone.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 60000 });
+    await visit(phone); await visit(mac);
+    const full = await counts(phone); assert.ok(full.every(n => n > 200), JSON.stringify(full)); assert.deepEqual(await counts(mac), full, 'the sample is on both');
+    // one of your own on each
+    await up(phone, 'MEDITATE'); await phone.evaluate(e => { S.log.push(e); save() }, sit('mine', 5)); await go(phone);
+    await up(mac, 'JOURNAL'); await mac.evaluate(() => { S.trades.push({ id: 'mine', account: 'A1', contract: 'MNQH7', side: 'Long', qty: 1, entry: 21000, exit: 21010, open: Date.now() - 6e4, close: Date.now(), mult: 2, fee: 0, comm: 0, note: '' }); save() }); await go(mac);
+    await openToday(phone); await shut(phone); await ts(phone, 'unsample'); await phone.waitForSelector('.ui-undo.ui-on', { timeout: 60000 });
+    await visit(phone); await visit(mac); await visit(phone);
+    assert.deepEqual([await counts(phone), await counts(mac)], [[1, 1, 0, 0, 0, 0, 0], [1, 1, 0, 0, 0, 0, 0]]);
+  });
+
+  await check('Two devices with the same records in another order don\'t upload them to each other for ever', async (device, GIST, NET) => {
+    const L = [sit('a', 60), sit('b', 50), sit('c', 40)], of = log => ({ 'isx.mind.v1': { log, notes: {}, goal: 70 } });
+    const phone = await device(of(L)), mac = await device(of([L[2], L[0], L[1]])); await up(phone, 'MEDITATE'); await go(phone); await up(mac, 'MEDITATE'); await go(mac); await go(phone);
+    const before = NET.ups; for (let i = 0; i < 3; i++) { await go(mac); await go(phone) }
+    assert.equal(NET.ups - before, 0, 'nothing changed, so nothing goes up');
+  });
+
+  await check('The cloud goes red only when it needs you: a dropped signal passes by itself, and a token that ran out is replaced in its sheet', async (device, GIST, NET) => {
+    const p = await device({ 'isx.mind.v1': { log: [sit('x', 60)], notes: {}, goal: 70 } }); await up(p, 'MEDITATE'); await go(p);
+    const red = () => p.evaluate(() => [...document.getElementById('isx-sync').classList].some(c => /^(err|error)$/.test(c)));
+    NET.answer = () => 'abort'; await p.evaluate(() => ISXSync.sync()).catch(() => {}); await p.waitForTimeout(600);
+    assert.equal(await red(), false, 'one request lost: it tries again first'); NET.answer = null; await settle(p);
+    NET.answer = q => /new/.test(q.headers().authorization || '') ? 0 : 401; await p.evaluate(() => ISXSync.sync()).catch(() => {}); await p.waitForFunction(() => ISXSync.state === 'error', null, { timeout: 15000 });
+    assert.equal(await red(), true); await p.click('#isx-sync'); await p.waitForTimeout(300);
+    assert.match(await p.textContent('#isx-sd .st'), /no longer accepts the token/);
+    await p.fill('#isx-sd .tok input', 'ghp_new'); await p.click('#isx-sd .tok button'); await settle(p); await p.waitForTimeout(300);
+    assert.deepEqual([await red(), await p.evaluate(() => JSON.parse(localStorage.getItem('isx.sync.cfg')).token), (await stored(p, 'isx.mind.v1')).log.length], [false, 'ghp_new', 1]);
+  });
+
+  await check('A year of trades on a weak signal still goes up: an upload gets a minute, and more for its size', async (device, GIST, NET) => {
+    const p = await device(); await p.context().clock.install({ time: new Date('2027-01-05T17:00:00') }); await up(p, 'JOURNAL'); await go(p);
+    // sent, and no answer yet: the page's clock then goes on by 100 seconds
+    NET.slow = 6000; const before = NET.ups;
+    await p.evaluate(() => { const t0 = Date.now() - 3e10;   // 60 trades a day
+      S.trades = Array.from({ length: 15000 }, (_, i) => ({ id: 'y' + i, account: 'APEX-1', contract: 'MNQH7', side: 'Long', qty: 3, entry: 21000 + i / 4, exit: 21005 + i / 4, open: t0 + i * 2e6, close: t0 + i * 2e6 + 9e4, mult: 2, fee: 2.22, comm: 0, note: '' }));
+      save(); ISXSync.sync() });
+    for (let i = 0; i < 200 && NET.ups === before; i++) await p.waitForTimeout(50);
+    await p.clock.fastForward(100e3); await p.waitForFunction(() => ISXSync.state === 'ok', null, { timeout: 15000 });
+    assert.equal(NET.ups - before, 1, 'one upload, not given up and started over');
   });
 
   await check('no browser JavaScript errors', async () => { assert.deepEqual(errs, []) });

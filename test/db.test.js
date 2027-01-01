@@ -34,8 +34,8 @@ async function main() {
   let checks = 0;
   const pass = name => { checks++; console.log('PASS', name); };
   const errors = [];
-  const fresh = async (init = '') => {
-    const c = await browser.newContext({ serviceWorkers: 'block', viewport: { width: 1280, height: 900 } });
+  const fresh = async (init = '', serviceWorkers = 'block') => {
+    const c = await browser.newContext({ serviceWorkers, viewport: { width: 1280, height: 900 } });
     await c.route(/fonts\.g|gstatic|cdnjs|jsdelivr|youtube|ytimg|googleapis/, r => r.abort());
     await c.addInitScript(RAW + ';' + init);
     return c;
@@ -257,6 +257,12 @@ async function main() {
         await t.waitForTimeout(3000);
         return t.evaluate(() => document.querySelector('.ui-toast')?.textContent);
       };
+      // and Settings › Remove, which stands in Load's place while there is a sample: everything it loaded, in every app
+      const unsampleAll = async t => {
+        await t.evaluate(() => document.querySelectorAll('dialog[open]').forEach(d => d.close()));
+        await t.click('#today [data-tset]'); await t.waitForTimeout(400); await t.click('dialog.tsd [data-ts=unsample]'); await t.waitForTimeout(400);
+        await t.click('dialog.ui-cf:not(.tsd) [data-cf=yes]'); await t.waitForSelector('.ui-undo.ui-on', { timeout: 45000 }); await t.waitForTimeout(1500);
+      };
       // how many records each app and TODAY hold up to last night, as a page opening now reads them (today's come with
       // the minute: a sample stops at now)
       const years = t => t.evaluate(() => { const t0 = new Date().setHours(0, 0, 0, 0), past = L => L.filter(x => new Date(x.at ?? x.close ?? x.time) < t0).length;
@@ -279,20 +285,22 @@ async function main() {
       assert.ok(await t.$('#today [data-ci=hist]'), 'and the Sleep card has its week and History');
       pass('Sample data on a nearly full phone whose database connections iOS dropped: the year of sleep, and every app\'s, is there when TODAY opens again');
       await c.close();
-      // loaded twice: the same year as once, to the record, in every app. Before, the apps added a second year where
-      // TODAY says the sample replaces what's there, and pages moving keys into the database at the same moment each
-      // saved the list of those keys without the others': the next page to open deleted what had dropped off it (MIND
-      // and TRAINING). And MIND skipped a draw for each day the first load had left a note on, so its second year was
-      // another one, a few percent longer or shorter
+      // loaded, taken out and loaded again: nothing is left between the two, and the second year is the first one to the
+      // record, in every app. Before, pages moving keys into the database at the same moment each saved the list of
+      // those keys without the others': the next page to open deleted what had dropped off it (MIND and TRAINING). And
+      // MIND skipped a draw for each day the first load had left a note on, so its second year was another one, a few
+      // percent longer or shorter
       c = await phone('');
       t = await today(c); await sampleAll(t); await t.close();
       t = await today(c); const once = await years(t);
       assert.ok(Object.values(once).every(n => n > 300), `a year everywhere: ${JSON.stringify(once)}`);
+      await unsampleAll(t); await t.close(); t = await today(c);
+      assert.deepEqual(await years(t), Object.fromEntries(Object.keys(once).map(k => [k, 0])), 'taken out, nothing is left of it when the app opens again');
       await sampleAll(t); await t.close();
       for (let i = 0; i < 2; i++) { t = await today(c); if (i === 0) await t.close() }
       y = await years(t);
       assert.deepEqual(y, once, 'records after the second load, as after the first');
-      pass('Sample data loaded twice on a nearly full phone leaves one year in every app, and deletes nothing');
+      pass('Sample data loaded, removed and loaded again on a nearly full phone: nothing is left in between, then one year in every app');
       await c.close();
       // a save to a key in the database alone, then a reload straight after it (sync.js reloads a page after a merge,
       // db.js after a late start), on a slow device where a write takes 400 ms to land (its transaction kept busy), as a
@@ -309,6 +317,22 @@ async function main() {
       assert.equal(await p.evaluate(() => JSON.parse(localStorage.getItem('isx.mind.v1') || '{}')?.mark), 'reload', 'the save made just before the reload');
       pass('a save the page reloads straight after is kept, for a key that lives in the database alone');
       await c.close();
+    }
+
+    // an app's script waits for the database, which a year of data makes slower than the page: the worker that makes the
+    // app open offline is registered all the same (it waited for the page's load event, which had passed by then)
+    {
+      const slow = `{ const d = Object.getOwnPropertyDescriptor(IDBRequest.prototype, 'onsuccess');
+        Object.defineProperty(IDBOpenDBRequest.prototype, 'onsuccess', { configurable: true, get() { return d.get.call(this) }, set(f) { d.set.call(this, e => setTimeout(() => f.call(this, e), 1500)) } }) }`;
+      const got = await Promise.all(['ISIONXXX', 'JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics'].map(async app => {
+        const c = await fresh(slow, 'allow'), p = await c.newPage(); await p.goto(BASE + app + '/');
+        const late = await p.evaluate(() => !!document.querySelector('script[type="isx/app"]'));
+        const on = await p.evaluate(() => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise(r => setTimeout(() => r(false), 9000))]));
+        await c.close(); return [app, late, on];
+      }));
+      assert.deepEqual(got.filter(x => !x[1]), [], 'each app starts after its page has loaded');
+      assert.deepEqual(got.filter(x => !x[2]).map(x => x[0]), [], 'and registers its offline worker');
+      pass('a database slower than the page: every app still registers the worker that makes it open offline');
     }
     assert.deepEqual(errors, [], 'no page errors');
     pass('no browser JavaScript errors');

@@ -1051,15 +1051,150 @@ filters; the line under them names the account. With trades in one account there
 - *What I've just added is never hidden.* A new trade starts in the account picked, with its usual market, size and
   fees; a file without an account column is offered it. A trade saved or imported under another account takes the card
   there, or to all accounts when an import has several. An account whose last trade is deleted gives way to all of them.
-- *Still every account:* the pre-market plan's max loss (a stop for the whole day), TODAY's Journal card and its plan's
-  weekly review, and LEARN's tables. So when TODAY opens JOURNAL on the day or on that review and the account picked
-  didn't trade then, all accounts are shown until the page next opens: the review of an older week would have opened,
-  and left the ring open.
+- *TODAY follows it too:* Your week's Journal row and JOURNAL's row in today's plan are the picked account's, while it
+  has trades.
+- *Still every account:* the pre-market plan's max loss (a stop for the whole day), TODAY's Journal ring, and LEARN's
+  tables. So when TODAY opens JOURNAL on the day or on the week's review and the account picked didn't trade then, all
+  accounts are shown until the page next opens: the review of an older week would have opened, and left the ring open.
 - *On a computer* 65 trades made the card 2,200 px tall, and the tiles and the button were spread down it, 700 px
   apart. They stay under the title.
 The menu is one `<select>` for as long as the page is open, put back whenever the title's row is drawn anew, so a
 keyboard keeps its place on it. `checkin.test.js` adds each account up from the saved trades and compares every tile,
 then the page below it; the iPhone lane draws the menu in WebKit.
+
+**2oo. The sample goes again, and only the sample.** I looked around the apps with a year of sample data, and then
+started using them for real: my first entries sat on top of thousands of made-up ones, and the only way out was Clear
+all, app by app, which takes mine too. TODAY's Settings › Sample data now has Remove… while there is a sample
+anywhere: one ask, which counts what goes and names what stays ("Journal 3, Sleep 2"), then every app takes out its
+own and TODAY its check-ins, with Undo for 15 s. Each app's Settings has the same row for itself.
+- *How a sample's record is known:* its id starts with `smp`. One loaded before ids did is known by how it was made:
+  hundreds of records spread over a year, all made within milliseconds and in the sample's own shape (`UI.sampleIn`).
+  An import of a real year is made as fast, but doesn't have the shape. TODAY's check-ins are the sample's when they
+  were saved a whole number of minutes after waking: mine are saved when I tap, to the millisecond.
+- *Two samples*, one loaded on each device while the cloud was red, become one and a bit when they sync: what is the
+  same merges, and of the second a few dozen records are left, too few to know by their number. They go too, when another
+  app has some made in the same minute, as a load from TODAY does; an import of mine doesn't. The habit both samples
+  brought is one again.
+- *What goes with it:* the day notes that still read exactly as the sample wrote them, LEARN's lessons that only the
+  sample finished, REWIRE's clean-since date when it was the sample's. Notes, plans, reviews and habits of mine stay.
+- *Each app says how:* `UI.sampled({app, what, take, close})`. `take()` removes and returns the way back.
+`checkin.test.js` loads the sample, adds an entry of its own to every app, removes the sample from TODAY, and compares
+what's left with what it added.
+
+**2pp. The market's days, and which day "today" is.** I started on a January 1: a Friday the futures market is shut.
+JOURNAL asked for a pre-market plan, and TODAY counted a missed ring.
+- *`UI.market(day)`* says whether US futures trade: shut on Saturday, Sunday, New Year's Day, Good Friday and
+  Christmas (one on a Sunday is kept on Monday, a Saturday Christmas on Friday), a short session on the seven other
+  holidays. It is worked out, not a list that runs out. JOURNAL's plan, tiles and reviews, TODAY's ring and the
+  samples all ask it. On a shut day the plan is the next session's when there's one left in the week, else the week's
+  review.
+- *The evening belongs to the day that just closed.* A trading day starts at 6 PM the evening before, so at 6 PM
+  TODAY's Journal ring opened again and the Today card went blank, just as I sat down to write the day's notes. Now
+  that day stays today's until midnight, or until the evening session has a trade (`cur()`); from then on its notes go
+  by its name ("Monday's notes") in Up next and in TODAY's plan. At the weekend the session is Monday's from Sunday
+  6 PM, as before.
+- *Up next is today's.* An app opened cold in the morning showed the plan it had saved yesterday, "✓ Done today", with
+  no Start, for as long as it stayed open. It builds today's before it draws; the saved one only stands in while it's
+  fresh.
+- *At midnight* REWIRE, left open, draws the new day like the other apps.
+
+**2qq. Nothing recorded can be lost to sync or storage.** Before relying on this every day I had every way to lose an
+entry tried against a stand-in for GitHub, with two devices, two tabs and TODAY's seven pages at once. What was found:
+- *Lost localStorage read as deletions.* iOS can drop localStorage and keep the database. Every record then looked
+  deleted here, and sync deleted it everywhere. An emptied localStorage is filled again from the database first
+  (`db.js`), and a missing copy means "nothing known yet", never "deleted"; Clear all leaves an empty copy, not none.
+- *Two pages of one app.* JOURNAL in TODAY and JOURNAL in its own tab each saved their own list over the other's. A
+  page takes on what another one saved (`storage`), and one page syncs at a time (`navigator.locks`).
+- *Two devices at the same second.* GitHub keeps the later of two uploads made together. The answer to an upload says
+  which version it replaced; when that isn't the one read, the missed version is read, joined and uploaded again.
+- *Identical fills.* Four fills of the same second, price and size are four trades, but looked like one repeated.
+  JOURNAL numbers them (`fill`), on import and for those already stored.
+- *An upload that never ends.* The same records in another order counted as a change, so two devices sent their own
+  order back and forth for ever. Order no longer counts.
+- *The red cloud.* A dropped signal, GitHub busy, or a sign-in page on a hotel's Wi-Fi turned it red for five minutes.
+  Those are tried again after 2, 8 and 20 seconds, then every minute, and it turns green by itself. Red now means it
+  needs me, and the sheet says what for: a token that ran out (GitHub's run 30 days unless told otherwise) is replaced
+  in the sheet, where before I had to stop syncing and set everything up again.
+- *A request nobody answers* is given up after a minute (sync waited for it for good), but an upload gets more for its
+  size: a year of trades is about 4 MB, and on a weak signal it would have started over for ever.
+- *No offline copy on a new device.* Five pages registered their service worker on the page's `load` event, but an app's
+  script starts once the database has been read. With a year in it that is often after `load`, so the worker was never
+  registered and the app didn't open without a signal. It's registered at once when the page has already loaded.
+`sync.test.js` and `db.test.js` hold each of these.
+
+**2rr. A session on the bar leaves the other sheets alone.** Every sheet in an app is the same `<dialog>`, and a
+session's clock wrote into it. So with a workout down on the bar, a rest that ended while I was typing a note drew the
+workout over the note, and the note was gone; MIND's bell and REWIRE's surf did the same, and MIND's clock stopped
+with an error.
+- While a session is on the bar only its time goes on: the bar's clock comes from the session, not from the sheet.
+  When it runs out the bell rings, the bar says so, and its form comes once the other sheet closes.
+- Escape or a swipe closes the sheet that's open. It used to send the session to the bar again and leave the note.
+- What's filled in after a session (mood, note, strength) is kept with it, so the app closing before Save loses
+  nothing.
+- A surf that ran out while the phone was locked ends when it ran out, not when I unlock it.
+- *TRAINING's workout* puts the exercise in hand first and the day's list under it: from the second set on, Log set
+  sat under the bottom bar, where a tap hit Next. A run's clock stops when I go on to something else, and its time can
+  be typed (2730 is 27:30). A weight changed from lb to kg and back is the weight it was.
+- Every sheet opens at its top: the shared `<dialog>` kept the last one's scroll.
+
+**2ss. Fair to a first week, and to a week that isn't over.** The reviews and counts were written with a year of data
+in mind. On my first weekend they would have scolded me for Monday to Thursday, before I had started.
+- `UI.weekReview` has `left(ws)` (days still to come), `counted(ws, first)` and `missed(ws, first, has)`: a day counts
+  from the first one the app was used, and today isn't missed until it's over. While the week runs a goal is "20 min
+  to go, with 3 days left", and nothing is "less than usual"; JOURNAL holds a running week against its usual day, not
+  its total.
+- *A day that isn't over isn't judged either.* At 2 PM NUTRITION's review said I was 1,300 kcal under and LEARN's that
+  I was 20 minutes short. Until 8 PM they say what's left ("20 minutes to go to my 30-minute goal"), and MIND doesn't
+  call the day shorter than usual. A figure from an earlier week says "the week before", never "last week", because the
+  review can be of any week.
+- *Your week* on TODAY starts each app's dots on its first day.
+- *A perfect day* needs three apps in use, or all of them. One meditation on an otherwise empty phone made it
+  "Everything done today. Perfect day. 1/1", over five rows that said "Not set up yet".
+- *Calendars open on this month.* They opened on the last entry's, so on the 1st they showed December.
+- *One of something:* a chart with one day says so instead of "Not enough data"; "most of my urges come at 10 PM"
+  needs five urges; a clean day with nothing logged is a clean day on REWIRE's calendar, from the date it's clean
+  since.
+- *The empty page* has one main button, in the header. Two or three said Start, or Cook. REWIRE's is on its card: an
+  Urge needs a habit first.
+
+**2tt. JOURNAL reads what a platform exports.** Tradovate's position history, NinjaTrader's grid (MAR27 and 03-27
+names) and TopstepX's trades import with the right side, times, size, dollars per point and fees.
+- Every fee column is added up; NinjaTrader has one each for the broker, the exchange and the NFA, and only the first
+  was read.
+- A contract's month and year are read in each platform's way and kept as MNQH7, whatever the file calls it.
+- A file of orders or fills, which has no closed trades in it, says which columns are missing instead of guessing.
+- The import says how many came in, how many were here already and how many rows couldn't be read. The same file twice
+  adds nothing.
+- Prices can be typed with a comma (21,450.25), and a new trade starts in the current front-month contract.
+
+**2uu. Small things I'd have met every day.**
+- *The page jumped* 16 to 18 px in the six apps on a phone each time I scrolled past the Today card. Its main button
+  hands over to the header's there, and while that one grew in, the header broke onto a second line. It stays on one.
+- *A long day's list folds.* 65 trades made the Today card 2,700 px of rows. Over 12 it shows the last 8 and "Show 57
+  earlier".
+- *Undo stays reachable.* Another toast drawn over it hid the button; it now sits above.
+- *A minus where one is needed.* A phone's number pad has none, so a log couldn't be filtered to trades under -$200.
+  A Min or Max on amounts below 0 gets the keyboard that has it.
+- *JOURNAL's Avg win/loss* gives the ratio, "Win ÷ loss 1.20". It gave the average win less the average loss, "Average
+  -$127.50", which reads like what a trade loses on average, and isn't.
+- *Every sheet ends in reach.* On a phone a form's buttons were already pinned to the bottom; on a computer a long
+  review's Done was a scroll away, and the weekly review and TODAY's own sheets never had them pinned. One rule
+  (`--sh-b` and `.ui-pin`, `ui.css`) now pins the last row of every sheet, on every screen.
+- *TODAY's Settings and check-in, up close.* Its Settings buttons were in the browser's font, and Clear all on its grey.
+  On a computer a check-in's 5 stuck out of its track.
+
+**2vv. What a first morning showed.** The whole first day done by taps, from removing the sample to the check-out.
+Nothing was lost or miscounted, and these looked wrong:
+- *A focus ring is for the keyboard.* A sheet gives its first button the focus, and the browser rings it when nothing
+  was clicked in that page yet. So what TODAY opened with a tap, or a workout back after a reload, had a blue ring on a
+  button nobody chose. `ui.js` lets go of that focus unless a key was the last thing used, in the app or in TODAY.
+- *A running day isn't a missed one.* At breakfast NUTRITION's Week, Month and Year each said "0 of 1 day on target".
+  Today counts once it's on target or over it, and until another day is logged they say "today so far".
+- *One day has one date.* "Jan 1, 2027 → Jan 1, 2027" stood under NUTRITION's and LEARN's title.
+- *Two cards don't touch.* On an empty MIND and TRAINING, Up next and "Nothing logged" were one block.
+- *A message that something is under way goes when it's done.* "Removing the sample data…" stayed up beside "Sample data
+  removed".
+- *An amount stays whole.* "max −$500" in a plan broke after its minus.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL

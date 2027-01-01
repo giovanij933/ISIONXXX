@@ -93,11 +93,12 @@ They cover:
   answers after the app started without it (its empty copy never saved over the data; the page starts again with it);
 - TODAY's Settings › Sample data on a phone-sized TODAY with localStorage nearly full (ARCHITECTURE.md 2kk): after
   every page's database connection was dropped (iOS does), the year of sleep, written last and kept in the database
-  alone, and every app's year are there when TODAY opens again (before, the sleep and REWIRE's were gone); loaded
-  twice, it leaves the same year in every app, to the record, as TODAY says (before, a second year was added, MIND's
-  sample was another one each time, and the list of keys kept in the database lost some, which the next page deleted:
-  MIND's and TRAINING's); and a save the page reloads straight
-  after (sync does after a merge) is kept on a slow device, where each write takes 400 ms to land;
+  alone, and every app's year are there when TODAY opens again (before, the sleep and REWIRE's were gone); loaded,
+  removed and loaded again, nothing is left in between, then there is one year in every app, the same to the record
+  (before, a second year was added, MIND's sample was another one each time, and the list of keys kept in the database
+  lost some, which the next page deleted: MIND's and TRAINING's); and a save the page reloads straight after (sync does
+  after a merge) is kept on a slow device, where each write takes 400 ms to land;
+- each app registering the worker that makes it open offline, with a database that answers after the page has loaded;
 - TODAY's storage card measuring the real limit: no card for a year of data in every app with localStorage 84% full
   (the database holds what doesn't fit), a card when the room the browser gives the site runs low, and, without a
   database, a card naming whatever fills localStorage, data that is none of the apps' included.
@@ -153,15 +154,29 @@ And JOURNAL's account (2nn): no menu with trades in one; with two, the Today car
 picked adds up to, worked out from the saved trades, and the page below agrees to the cent, also after a reload; the
 menu on the title's row at 402, 360 and 320 px with a long name; a new trade starting in the account, and one saved or
 imported under another taking the card there; TODAY's day and week shown for all accounts when the one picked didn't
-trade then; on a computer, the focus staying on the menu and a day of 60 trades leaving the tiles and the button under
-the title.
-And one filled button on each app's first screen with a year of sample data, REWIRE's habit rows with an Urge of
-their own only with two habits to break, a plain one that opens the form on its habit (2cc).
+trade then; on a computer, the focus staying on the menu, a day of 60 trades leaving the tiles and the button under
+the title, and its list folded to the last 8 until all are asked for.
+And one filled button on each app's first screen, empty and with a year of sample data, REWIRE's habit rows with an Urge of
+their own only with two habits to break, a plain one that opens the form on its habit (2cc). The same check scrolls each
+app past its main button and back: the page must not move by a pixel (2uu).
+And the row of buttons that ends every sheet (2uu): for each app's form, Settings, daily and weekly review, and for TODAY's
+Settings, sleep history and the days behind a pattern, at 402 and 1440 px, it must be on screen without scrolling; the
+title off the sheet's edge and its date on one line; TODAY's buttons in its own font; a rating's 5 inside its track.
+And a focus ring only for the keyboard (2vv): none on JOURNAL's notes opened from TODAY with a tap or on a workout open
+again after a reload, and one on the notes' first button when Enter opened them.
 And the premium pass (2ff): every log row with one chevron and no Edit or X, a tap on a row opening its entry (in
 JOURNAL, MIND, TRAINING, REWIRE, NUTRITION and LEARN), Delete in the entry and Undo bringing it back; haptics on
 Android (vibrate) and on an iPhone (the switch control's tick) for a main button and a choice but not an everyday
 button, two for a delete, none before the page is touched; a row's "i" saying its title in a toast without toggling
 its row; and on a 360 px phone the month bar on one line in September, and LIVE-6513891 whole in its field.
+
+And ready for every day: Settings › Remove takes the sample out of every app and leaves an entry of mine in four of
+them, and Undo puts it all back; the same with two old samples merged by sync, where an import and a repeated workout
+of mine stay (2oo); New Year's Day closed by name, Sunday 6 PM as Monday's session, a Monday's notes under their own
+name once the evening has a trade (2pp); a note typed while a rest, a meditation or an urge runs out on the bar is
+kept, and what comes next waits for it (2rr); a week begun on a Friday without missed Mondays, a day at 2 PM saying
+what's left of it (2ss), with its date once and no "0 of 1 day on target" before the next morning (2vv); and files as
+Tradovate, NinjaTrader and TopstepX export them, each trade's side, size, prices, fees and time compared (2tt).
 
 And the logs as a timeline (2gg), in all six apps on a 360 px phone: every day starts with its header ("Today",
 "Yesterday", "Mon, Dec 7"), 20 rows a page, each under a day giving its time alone, "Page 1 of N" for N twenties with
@@ -224,6 +239,13 @@ And LEARN's progress kept through what a phone does to sync (ARCHITECTURE.md 2kk
 works (the lesson done and the goal changed in between stay, there and on a device joining); a database connection the
 browser closed; a merge the device can't save (not uploaded, and no reload loop: it was 77 opens in 12 s); and a
 database that never answers (the cloud says so).
+And six ways an entry could be lost, or the cloud be red for nothing (2qq): two devices uploading in the same second;
+JOURNAL open twice, each page taking on what the other saved; four fills alike to the second; localStorage emptied by
+the phone, where the next sync deleted every record on every device; the same records in another order, never uploaded
+again; and a dropped signal (tried again, no red) against a token that ran out (red, and replaced in the sheet). And a
+year of trades still going up on a signal that takes longer than a minute for it.
+And the sample taken out on one device (2oo): after a round of syncs both hold one session and one trade, the ones
+added on each, and nothing of the sample comes back.
 Then TODAY on a second device, which takes what sync brings without reloading: Undo on a check-out sync brought, the
 same night checked out again, and Delete check-ins all work, there and on the other device (before, none did); a
 device that lost an app's data gets it back and its next entry deletes nothing (before, every record went, on every

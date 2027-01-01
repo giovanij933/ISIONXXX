@@ -149,7 +149,8 @@ code,pre,kbd,samp{font-family:var(--ui-mono)}
 .ui-seg>button:disabled{opacity:.45;cursor:not-allowed}
 .ui-rating{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .ui-field-label{font:12px var(--ui-f);color:var(--ui-dim)}.ui-field-label em{font-style:normal;color:var(--text-primary);margin-left:6px}
-.ui-rating .ui-seg{flex:0 1 220px}
+/* five 44 px choices and the track's edges make 232 px: at 220 the 5 stuck out of its track. A long word goes under its label */
+.ui-rating .ui-field-label{flex:1 1 0;min-width:0}.ui-rating .ui-seg{flex:0 0 auto;min-width:232px}
 
 /* choice list */
 .ui-list{display:flex;flex-direction:column;border-top:1px solid var(--ui-line)}
@@ -208,9 +209,9 @@ html.ui-has-run .ui-toast{bottom:calc(var(--isx-tabs,24px) + 72px + env(safe-are
 .ui-card-open:focus-visible{outline:none}
 
 /* small screens: rating scales take the full row */
-@media(max-width:420px){.ui-rating .ui-seg{flex-basis:100%}}
+@media(max-width:420px){.ui-rating .ui-seg{flex:1 1 100%;min-width:0}}
 /* confirm / ask sheet and the undo toast (UI.confirm, UI.ask, UI.undo) */
-dialog.ui-cf{color:var(--ui-tx);font-family:var(--ui-f);border:1px solid var(--ui-line2);padding:22px 20px 18px;width:min(400px,calc(100vw - 24px));max-width:calc(100vw - 24px)}
+dialog.ui-cf{color:var(--ui-tx);font-family:var(--ui-f);border:1px solid var(--ui-line2);padding:22px 20px 20px;width:min(400px,calc(100vw - 24px));max-width:calc(100vw - 24px)}
 .ui-cf form{margin:0}
 .ui-cf-t{margin:0 0 8px;font:600 14px/1.4 var(--ui-f);letter-spacing:.02em;color:var(--ui-tx)}
 .ui-cf-b{margin:0 0 18px;font-size:13px;line-height:1.55;color:var(--ui-dim)}
@@ -288,6 +289,10 @@ svg.ui-draw{will-change:transform}
 /* hero log: today's entries inside the Today card, under the rings */
 .ui-hero-side{margin:14px 0 0;padding-top:8px;border-top:1px solid var(--ui-line)}.ui-hero-side.ui-empty{display:none}
 .ui-hero-side-h{display:none}.ui-hero-log{margin:0}.ui-hero-log::before{top:8px}.ui-hero .ui-tl i{box-shadow:0 0 0 3px var(--surface)}
+/* a long day folded to its last eight entries (ui.js, HL), and the button that shows the rest, lined up with the entries */
+.ui-hero-log.ui-folded>li:not(:nth-last-child(-n+8)){display:none}
+.ui-hl-b{display:block;width:100%;min-height:44px;margin:0;padding:0 0 0 81px;border:0;background:none;color:var(--accent-text);font:600 13px var(--ui-f);text-align:left;cursor:pointer}
+@media (hover:hover){.ui-hl-b:hover{text-decoration:underline}}
 
 /* app header on phones: name and sync status on one row, the buttons in one swipeable row under it */
 @media (max-width:640px){
@@ -322,7 +327,7 @@ svg.ui-draw{will-change:transform}
 .ui-set select{flex:none}
 .ui-set .ui-seg{flex:none}.ui-set .ui-seg>button{padding:0 12px}
 .ui-set>.ui-theme small{max-width:22ch}
-button.ui-danger{color:var(--error-text);border-color:var(--error-line)}button.ui-danger:hover{background:var(--error-soft);border-color:var(--error);color:var(--error-text)}
+button.ui-danger{color:var(--error-text);border:1px solid var(--error-line);background:none}button.ui-danger:hover{background:var(--error-soft);border-color:var(--error);color:var(--error-text)}
 
 /* layout rhythm shared by the apps' stat grids (wide screens). Every multi-column row sits on the same four columns
    as the stat cards, so card edges line up from row to row: pairs (.g21 / .gm) are 3/4 + 1/4 (1/2 + 1/2 below 1280 px), three-card rows (.g3)
@@ -411,6 +416,9 @@ html body :is(.card,.ui-card){border-radius:var(--g-r);background:var(--g-card);
 html body .ui-hero{border-radius:calc(var(--g-r) + 4px);border-color:var(--g-line);box-shadow:none}
 html body :is(.ui-hero-side,.ui-hero-none){border-radius:var(--g-r2)}
 html body :is(.card,.ui-card).empty{border-style:dashed;border-color:var(--border)}
+/* an app with nothing in it: its Up next and its empty card, with the same space between them as any two cards */
+html body #top:has(~#app>.empty)>.card:last-child{margin-bottom:14px}
+.ui-nb{white-space:nowrap}
 /* TODAY's own surfaces (check-in, hero) keep their colours and get the same corners and depth */
 html body #today :is(.ci,.hero){border-radius:calc(var(--g-r) + 4px);box-shadow:var(--g-hi),var(--g-drop)}
 /* segmented controls read as one pill, not separate keys */
@@ -434,8 +442,8 @@ html body :is(select,input:not([type=checkbox]):not([type=radio]):not([type=rang
 /* (each exception is its own :not, so this outranks the rounded-corner rule above; .ui-btn and the main buttons are left out of that rule) */
 html body :is(button,.btn):not(:has(*)):not(.ui-lf):not(.tl-go):not(.cd):not(.cell):not(.ui-seg>*):not(nav *):not(.ui-stat):not([role=menuitem]):not([role=tab]):not(.ui-sel-opt):not(.ui-more-pop>*),html body .ui-btn,
 html body :is(button.pri,.btn.go):not(.ui-lf):not(.tl-go):not(.cd):not(.cell):not(.ui-seg>*):not(nav *):not(.ui-stat):not([role=menuitem]){border-radius:999px}
-html body :is(button,.btn):not(:has(*)):where(:not(.pri,.go,.ui-primary,.ui-danger,.lnk,.chip,.chips>*,.xf>*,.cd,.cell,.ui-seg>*,nav *,header *,.ui-stat,.ui-lf,.tl-go,[role=menuitem],[role=tab],[role=radio],[role=checkbox],[aria-pressed=true],.on,.ui-sel-opt,.ui-more-pop>*,.ui-undo-b,.ui-card-open,.ui-upd,.ui-run)){background:var(--fill);border-color:transparent;color:var(--text-primary)}
-@media (hover:hover){html body :is(button,.btn):not(:has(*)):where(:not(.pri,.go,.ui-primary,.ui-danger,.lnk,.chip,.chips>*,.xf>*,.cd,.cell,.ui-seg>*,nav *,header *,.ui-stat,.ui-lf,.tl-go,[role=menuitem],[role=tab],[role=radio],[role=checkbox],[aria-pressed=true],.on,.ui-sel-opt,.ui-more-pop>*,.ui-undo-b,.ui-card-open,.ui-upd,.ui-run)):hover:not(:disabled){background:var(--fill-2);border-color:transparent;color:var(--text-primary)}}
+html body :is(button,.btn):not(:has(*)):where(:not(.pri,.go,.ui-primary,.ui-danger,.lnk,.chip,.chips>*,.xf>*,.cd,.cell,.ui-seg>*,nav *,header *,.ui-stat,.ui-lf,.tl-go,[role=menuitem],[role=tab],[role=radio],[role=checkbox],[aria-pressed=true],.on,.ui-sel-opt,.ui-more-pop>*,.ui-undo-b,.ui-hl-b,.ui-card-open,.ui-upd,.ui-run)){background:var(--fill);border-color:transparent;color:var(--text-primary)}
+@media (hover:hover){html body :is(button,.btn):not(:has(*)):where(:not(.pri,.go,.ui-primary,.ui-danger,.lnk,.chip,.chips>*,.xf>*,.cd,.cell,.ui-seg>*,nav *,header *,.ui-stat,.ui-lf,.tl-go,[role=menuitem],[role=tab],[role=radio],[role=checkbox],[aria-pressed=true],.on,.ui-sel-opt,.ui-more-pop>*,.ui-undo-b,.ui-hl-b,.ui-card-open,.ui-upd,.ui-run)):hover:not(:disabled){background:var(--fill-2);border-color:transparent;color:var(--text-primary)}}
 /* dropdowns draw their own chevron, so they look the same on iPhone, Android and desktop (each browser's native arrow
    differs, and iOS draws its own grey control); the native picker still opens */
 html body select:not([multiple]):not([size]){-webkit-appearance:none;appearance:none;padding-right:32px;background-repeat:no-repeat;background-position:right 12px center;background-size:10px 6px;
@@ -593,6 +601,8 @@ html body :is(.pick,[role=button],div[data-act],div[data-a],span[data-act],li[da
    (centred at left:50% they could only use half the screen, so short messages wrapped) */
 html body #toast{margin-bottom:env(safe-area-inset-bottom);width:max-content;box-sizing:border-box}
 html body .toast{width:max-content;box-sizing:border-box}
+/* above an Undo toast that is showing, not over its button (ui.js undo) */
+html.ui-has-undo body :is(#toast,.toast,.ui-toast:not(.ui-undo)){margin-bottom:calc(var(--ui-undo-h,44px) + 10px)}
 /* touch screens: form fields at 16px, so iOS doesn't zoom the page in when you tap one (it does for anything
    smaller). !important because some fields set their size with id-level rules (the sync dialog's); pinch-zoom still
    works, since nothing blocks it in the viewport tag */
@@ -711,7 +721,8 @@ html body .card.ui-nx{padding:14px 16px;display:block}
 .ui-nx-x b{font-size:15px;font-weight:600;color:var(--text-primary);overflow-wrap:anywhere}.ui-nx-x span{font-size:13px;color:var(--text-secondary);overflow-wrap:anywhere}
 .ui-nx-done .ui-nx-x b{color:var(--text-secondary);font-weight:500}
 .ui-nx-r .ui-btn{flex:none;min-width:96px}.ui-nx-r .ui-btn.ui-secondary{color:var(--text-primary)}
-.ui-nx-art,.pl-art{flex:none;width:52px;height:44px;display:flex;align-items:center;justify-content:center}.ui-nx-art svg,.pl-art svg{display:block;width:52px;height:44px;overflow:visible}
+.ui-nx-art,.pl-art{flex:none;width:52px;height:44px;display:flex;align-items:center;justify-content:center}/* the picture itself, not an svg inside it: Chrome takes the size for those too (TRAINING's two bodies came out 5 px tall) */
+.ui-nx-art>svg,.pl-art>svg{display:block;width:52px;height:44px;overflow:visible}
 .ui-nx-done .ui-nx-art{opacity:.65}
 /* a plan's picture (the plan-art classes, ARCHITECTURE.md 2h): on TODAY's plan and in Up next */
 :is(.pl-art,.ui-nx-art) polygon{fill:color-mix(in srgb,var(--text-muted) 22%,var(--track))}
@@ -728,9 +739,10 @@ html body .card.ui-nx{padding:14px 16px;display:block}
 html body dialog.ss:not(#isx-sd){background:radial-gradient(90% 42% at 50% 30%,var(--accent-soft),transparent 72%),var(--bg,var(--background));-webkit-backdrop-filter:none;backdrop-filter:none}
 /* the weekly review (UI.weekReview): the same sheet in every app, laid out like JOURNAL's */
 dialog.ui-wr{width:min(680px,calc(100vw - 24px));max-height:min(88vh,860px);overflow:auto;overscroll-behavior:contain;color:var(--text-primary)}
-/* its own side padding: NUTRITION resets every element's padding (* {padding:0}), and the review ran edge to edge there,
-   its kcal and Done cut off at the right */
+/* its own padding: NUTRITION and LEARN reset every element's (* {padding:0}), and the review ran edge to edge there, its
+   kcal and Done cut off at the right, and on a computer its title and its buttons against the sheet's edges */
 html body dialog.ui-wr{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+@media (min-width:641px){html body dialog.ui-wr{padding-top:20px;padding-bottom:20px}}
 .ui-wr-h{display:flex;align-items:center;gap:8px;margin:0 0 6px}.ui-wr-h .ui-btn{min-width:44px;padding-left:0;padding-right:0}
 .ui-wr-t{flex:1;margin:0;font-size:17px;font-weight:600;line-height:1.3}.ui-wr-t:focus{outline:0}
 .ui-wr-s{border-top:1px solid var(--border-soft,var(--border));padding:12px 0 4px}
@@ -741,14 +753,15 @@ html body dialog.ui-wr{padding-left:max(20px,env(safe-area-inset-left));padding-
 /* a day: the date, what happened with its bar under it, the day's number; the text gets the width (the bar is a line) */
 .ui-wr-d{display:grid;grid-template-columns:minmax(6.5em,auto) minmax(0,1fr) auto;grid-template-areas:"d t v" "d b v";align-items:center;column-gap:12px;row-gap:5px;min-height:44px;padding:8px 0;border-bottom:1px solid var(--border-soft,var(--border));font-size:14px;text-align:left}
 .ui-wr-dn{grid-area:d}.ui-wr-dt{grid-area:t}.ui-wr-db{grid-area:b}.ui-wr-d>b{grid-area:v}
-button.ui-wr-d{width:100%;background:none;border:0;border-bottom:1px solid var(--border-soft,var(--border));border-radius:0;color:inherit;font:inherit;font-size:14px;cursor:pointer}
+button.ui-wr-d{width:100%;background:none;border:0;border-bottom:1px solid var(--border-soft,var(--border));border-radius:0!important;color:inherit;font:inherit;font-size:14px;cursor:pointer}
 button.ui-wr-d:active{opacity:.6}
 .ui-wr-dt{color:var(--text-secondary);min-width:0;overflow-wrap:break-word;line-height:1.35}.ui-wr-dt i{font-style:normal;color:var(--text-muted)}
 .ui-wr-db{height:4px;border-radius:2px;background:var(--track);overflow:hidden}.ui-wr-db i{display:block;height:100%;border-radius:3px;background:var(--accent)}
 .ui-wr-db i.pos{background:var(--success)}.ui-wr-db i.neg{background:var(--error)}
 .ui-wr-d b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.ui-wr-d b.pos{color:var(--success-text)}.ui-wr-d b.neg{color:var(--error-text)}
 .ui-wr-hint{font-size:12px!important;color:var(--text-muted)}
-.ui-wr-a{display:flex;justify-content:space-between;gap:10px;margin-top:12px}.ui-wr-a .ui-btn{min-width:104px}
+.ui-wr-a{display:flex;gap:10px}
+html body :is(.ui-wr-a,.ui-pin)>.ui-btn{flex:1 1 0;justify-content:center;min-height:50px;font-size:16px;font-weight:600}
 /* cards and the filters are the pills' clear glass (ARCHITECTURE.md 2c): the same tint, sheen, rim and edge as the
    header's pills and the tab bar, over the plain page, the way the personal homepage looks: a dark card with a light
    across it and a bright edge on black, a pale one on the light page. Nothing moves behind a card, so it has no blur of
@@ -909,7 +922,7 @@ html body .ui-set{background:color-mix(in srgb,var(--text-muted) 12%,transparent
 html body .ui-set>div{padding:14px 0;border-top-color:color-mix(in srgb,var(--text-muted) 18%,transparent)}
 html body .ui-set b{font-size:15px;letter-spacing:-.005em}
 html body .ui-set small{font-size:13px;color:var(--text-muted)}
-html body .ui-set-btns>:is(button,.btn){font-size:14px;letter-spacing:0}
+html body .ui-set-btns>:is(button,.btn){font-family:var(--ui-f);font-size:14px;letter-spacing:0}
 /* reviews: sections led by their heads, not split by rules */
 html body :is(#dlg,#mbox).rvd .rv{border-top-color:transparent;padding-top:14px;font-size:15px;line-height:1.6}
 html body :is(#dlg,#mbox).rvd .rv h4{font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:6px}
@@ -920,7 +933,8 @@ html body :is(#dlg,#mbox):not(.ss) .chips>button:not(.on){background:var(--sh-fi
 /* the buttons along the bottom: large, sharing the width; a status line sits above them; a ghost (Cancel, Discard)
    keeps its own width */
 html body :is(#dlg,#mbox):not(.ss) :is(.fa2,.mact){gap:10px;flex-wrap:wrap;margin-top:18px}
-html body :is(#dlg,#mbox):not(.ss) :is(.fa2>button,.fa2>span>button,.mact>button,.mact>.btn){flex:1 1 0;min-width:0;justify-content:center;text-align:center;min-height:50px;font-size:16px;font-weight:600;letter-spacing:0;padding-left:14px;padding-right:14px}
+/* equal widths, but never narrower than the words: "Write notes" broke in two beside Copy and Done */
+html body :is(#dlg,#mbox):not(.ss) :is(.fa2>button,.fa2>span>button,.mact>button,.mact>.btn){flex:1 1 0;min-width:max-content;justify-content:center;text-align:center;min-height:50px;font-size:16px;font-weight:600;letter-spacing:0;padding-left:14px;padding-right:14px}
 html body :is(#dlg,#mbox):not(.ss) .fa2>.ghost{flex:0 0 auto;font-weight:500;color:var(--text-secondary)}
 html body :is(#dlg,#mbox):not(.ss) .fa2>span:has(>button){display:contents}
 html body :is(#dlg,#mbox):not(.ss) .fa2>span:not(:has(button)):not(:empty){flex:1 0 100%;order:-1;margin:0;text-align:center;font-size:13px}
@@ -934,18 +948,19 @@ html.ui-first body .bar{display:none!important}
 @media (max-width:640px){html body svg.chart text{font-size:12px}html body svg.radar text{font-size:13px}}
 /* one filled button for one action: while the hero's (▶ Start session) is on screen, the header's twin (▶ Start) steps
    aside, and it's back once the hero scrolls away (ui.js, html.ui-hero-cta) */
-html body header.top .acts>:is(.pri,.go){transition:opacity .2s,max-width .25s var(--ui-ease),padding .25s var(--ui-ease),margin .25s var(--ui-ease);max-width:200px}
+html body header.top .acts>:is(.pri,.go){transition:opacity .2s,max-width .25s var(--ui-ease),padding .25s var(--ui-ease),margin .25s var(--ui-ease);max-width:200px;white-space:nowrap}
 html.ui-hero-cta body header.top .acts>:is(.pri,.go){opacity:0;max-width:0;padding-left:0;padding-right:0;margin-left:0;margin-right:0;border-width:0;overflow:hidden;pointer-events:none;visibility:hidden}
 @media(prefers-reduced-motion:reduce){html body header.top .acts>:is(.pri,.go){transition:none}}
-/* the row at the end of a form stays in reach: on a phone a form taller than the screen kept Save below the fold (a
-   trade's 1,160 px down an 874 px screen, a session's and a food's too), so it's pinned to the sheet's bottom, over the
-   sheet's own tint, with the home indicator's room under it */
-@media (max-width:640px){
-  html body :is(#dlg,#mbox):not(.ss) :is(.fa2,.mact):last-child{position:sticky;bottom:calc(-20px - env(safe-area-inset-bottom));z-index:3;
-    margin:18px -20px calc(-20px - env(safe-area-inset-bottom));padding:12px 20px calc(20px + env(safe-area-inset-bottom));
-    background:color-mix(in srgb,var(--float-solid) 94%,transparent);-webkit-backdrop-filter:var(--glass-sheet-filter);backdrop-filter:var(--glass-sheet-filter);
-    box-shadow:0 -1px 0 color-mix(in srgb,var(--text-muted) 16%,transparent)}
-}
+/* the row at the end of a sheet stays in reach: a form taller than the screen kept Save below the fold (a trade's 1,160 px
+   down an 874 px phone), and on a computer a review's Done was a scroll away. So it's pinned to the sheet's bottom, over
+   the sheet's own tint, with the home indicator's room under it on a phone; a field reached with Tab stops above it.
+   .ui-pin asks for the same in a dialog of the page's own (TODAY's Settings, Sleep, a pattern's days) */
+html{--sh-b:20px}@media (max-width:640px){html{--sh-b:calc(20px + env(safe-area-inset-bottom))}}
+html body :is(#dlg,#mbox):not(.ss),html body dialog:is(.ui-wr,.ui-cf){scroll-padding-bottom:calc(76px + var(--sh-b))}
+html body :is(#dlg,#mbox):not(.ss) :is(.fa2,.mact):last-child,html body dialog.ui-wr>.ui-wr-a,html body dialog.ui-cf .ui-pin{position:sticky;bottom:calc(-1*var(--sh-b));z-index:3;
+  margin:18px -20px calc(-1*var(--sh-b));padding:12px 20px var(--sh-b);
+  background:color-mix(in srgb,var(--float-solid) 94%,transparent);-webkit-backdrop-filter:var(--glass-sheet-filter);backdrop-filter:var(--glass-sheet-filter);
+  box-shadow:0 -1px 0 color-mix(in srgb,var(--text-muted) 16%,transparent)}
 
 /* ---------- premium, round two (ARCHITECTURE.md 2ff) ----------
    A log row opens its entry on a tap: one chevron at its end (.ui-open, a button or a link) in place of Edit and X, and
