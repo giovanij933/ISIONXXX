@@ -945,7 +945,8 @@ async function main() {
       await start(q); await second(q); const on = () => q.evaluate(() => document.activeElement === document.querySelector('#top .acc'));
       // one with nothing this year: the line under the title changes too, so the title's row, menu and all, is drawn anew
       await q.evaluate(() => { S.trades.push({ ...S.trades.find(t => t.id === 'b6'), id: 'demo', account: 'DEMO-1' }); save(); render() });
-      await q.click('#top .acc'); await q.click(`.ui-sel-pop .ui-sel-opt:text-is("${B}")`); await says(q, B, 'picked from the list'); assert.ok(await on(), 'the focus is on the menu after a pick');
+      // (reached first and clicked once it's at rest: the driver scrolls while it looks for a page still arriving, and a scroll closes the menu)
+      await q.hover('#top .acc'); await q.waitForTimeout(200); await q.click('#top .acc'); await q.click(`.ui-sel-pop .ui-sel-opt:text-is("${B}")`); await says(q, B, 'picked from the list'); assert.ok(await on(), 'the focus is on the menu after a pick');
       for (const acct of [A, 'DEMO-1', A]) { await q.keyboard.press(acct === 'DEMO-1' || await q.inputValue('#top .acc') === B ? 'ArrowUp' : 'ArrowDown'); await says(q, acct, 'picked with an arrow key'); assert.ok(await on(), `and after an arrow key (${acct})`) }
       await q.evaluate(B => { const t = S.trades.find(t => t.id === 'b0'); for (let i = 0; i < 60; i++) S.trades.push({ ...t, id: 'c' + i, close: t.close + i * 6e4 }); save(); pickA(B); render() }, B); await says(q, B);
       const look = () => q.evaluate(() => { const b = q => document.querySelector('#top ' + q).getBoundingClientRect(); return [b('.ui-stats').top - b('.ui-sub').bottom, b('.ui-actions').top - b('.ui-stats').bottom, b('.ui-hero-side').height, [...document.querySelectorAll('#top .ui-hero-log>li')].filter(x => x.offsetHeight).length] });
