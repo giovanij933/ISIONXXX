@@ -43,8 +43,8 @@ t('week: no days renders nothing',()=>UI.week({days:[]})==='');
 t('card: no nested interactive controls',()=>{html(UI.card({id:'m',title:'MIND',actions:[{label:'Go',act:'go'}]}));return ![...stage.querySelectorAll('button')].some(b=>b.parentElement.closest('button'))});
 t('weekReview: a running week counts the days so far, from the first entry on, and today is no miss yet',()=>{const W=UI.weekReview,t0=W.day(new Date()),ws=W.mon(t0),i=[0,1,2,3,4,5,6].find(n=>W.add(ws,n)===t0),p=W.add(ws,-7);
   return W.left(ws)===6-i&&W.left(p)===0&&W.counted(ws).length===i+1&&W.counted(ws,t0).length===1&&W.missed(ws,t0,()=>false).length===0&&W.missed(ws,'',()=>false).length===i&&W.missed(p,W.add(ws,-5),d=>d===W.add(ws,-4)).length===4});
-t("market: futures are shut at weekends, on New Year's Day, Good Friday and Christmas, a Sunday's kept on the Monday; the other US holidays are short sessions",()=>{const m=d=>{const x=UI.market(d);return (x.shut?'shut':x.short?'short':'open')+(x.name?' '+x.name:'')};
-  return [['2027-01-01',"shut New Year's Day"],['2027-01-02','shut'],['2027-01-04','open'],['2027-01-18','short Martin Luther King Jr. Day'],['2027-03-26','shut Good Friday'],['2027-07-05','short Independence Day'],['2027-11-25','short Thanksgiving'],['2027-12-24','shut Christmas'],['2022-12-26','shut Christmas'],['2023-01-02',"shut New Year's Day"],['2021-12-31','open']].every(([d,w])=>m(d)===w)});
+t("market: futures are shut at weekends, on New Year's Day, Good Friday and Christmas, a Sunday's kept on the Monday; the other US holidays are short sessions, and so are the day after Thanksgiving, Christmas Eve and July 3 when they are days of their own",()=>{const m=d=>{const x=UI.market(d);return (x.shut?'shut':x.short?'short':x.early?'early':'open')+(x.name?' '+x.name:'')};
+  return [['2027-01-01',"shut New Year's Day"],['2027-01-02','shut'],['2027-01-04','open'],['2027-01-18','short Martin Luther King Jr. Day'],['2027-03-26','shut Good Friday'],['2027-07-05','short Independence Day'],['2027-11-25','short Thanksgiving'],['2027-12-24','shut Christmas'],['2022-12-26','shut Christmas'],['2023-01-02',"shut New Year's Day"],['2021-12-31','open'],['2027-11-26','early Day after Thanksgiving'],['2026-12-24','early Christmas Eve'],['2028-07-03','early July 3'],['2026-07-03','short Independence Day'],['2027-07-02','open'],['2027-12-23','open']].every(([d,w])=>m(d)===w)});
 t('weekReview: opens the week asked for, steps back, a day row calls onDay and closes; sections only when they have something',()=>{let got=null;
   UI.weekReview({weeks:['2026-11-02','2026-11-10'],ws:'2026-11-09',build:ws=>({week:`W ${ws}`,days:[{k:ws,n:'x',v:'1',bar:.5,cls:'pos'}],good:['g'],questions:['q']}),onDay:k=>got=k});
   const d=document.querySelector('dialog.ui-wr[open]'),t=()=>d.querySelector('.ui-wr-t').textContent;
@@ -359,6 +359,11 @@ t('calendar: the click a swipe ends in is dropped on the month the app drew agai
   const e2=s2.querySelector('.cal .d'),b2=e2.parentElement.getBoundingClientRect(),y2=b2.top+60;
   pe(e2,'pointerdown',b2.left+200,y2);pe(e2,'pointermove',b2.left+180,y2);pe(e2,'pointermove',b2.left+100,y2);pe(e2,'pointerup',b2.left+100,y2);   // its own press on the arrow is never dropped
   return ok1&&ok2&&log2.join()==='nx'});
+// the log's filter chips on a phone: drawn again, they stay where they were slid to (ARCHITECTURE.md 2yy)
+const chipRow=(n,x)=>`<div class="card"><table class="ui-lg"><thead><tr style="display:flex;width:200px;overflow-x:auto">${[...'abcdefgh'].map(c=>`<th style="flex:none"><button type="button" class="ui-lf" style="width:80px">${c}</button></th>`).join('')}</tr></thead><tbody><tr><td>${n}</td></tr></tbody></table></div>${x||''}`;
+// the filters over the cards are capsules (2c), and every other control keeps its own corners
+t('the filters over the cards are capsules',()=>{const s=html('<div class="bar"><select><option>All time</option></select></div><select id="o"><option>x</option></select>');
+  return getComputedStyle(s.querySelector('.bar select')).borderTopLeftRadius==='999px'&&getComputedStyle(s.querySelector('#o')).borderTopLeftRadius!=='999px'});
 // UI.held: a draw made in the run of code that closed a dialog waits for the next frame. These wait, so they come last:
 // closing a dialog marks only the run of code it happens in, and the kept draw is made after a frame. UI_TEST is set
 // when they are done
@@ -379,6 +384,19 @@ async function ta(name,fn){let ok,msg='';try{ok=(await fn())!==false}catch(e){ok
   await ta('held: after a dropped draw, the next kept one still comes after the next frame, not up to a second later',async()=>{
     const log=[];shut();UI.held(()=>log.push('old'),'a');await task();UI.held(()=>{},'a');await frame();await frame();
     shut();UI.held(()=>log.push('kept'),'a');await frame();await frame();return log.join()==='kept'});
+  await ta('log chips: slid sideways, they stay there when their card, or the whole page, is drawn again',async()=>{
+    const r=document.createElement('div');document.body.appendChild(r);const row=()=>r.querySelector('thead tr');
+    UI.paint(r,chipRow(1));row().scrollLeft=150;await frame();await frame();const was=row();
+    UI.paint(r,chipRow(2));UI.paint.flush();const a=row().scrollLeft,same=row()===was;await frame();await frame();
+    UI.paint(r,chipRow(3,'<div class="card">more</div>'));UI.paint.flush();const b=row().scrollLeft,txt=r.querySelector('td').textContent;r.remove();return !same&&a===150&&b===150&&txt==='3'});
+  await ta('menu: a scroll that didn\'t move its control leaves it open, one that did closes it',async()=>{
+    if(!matchMedia('(hover: hover) and (pointer: fine)').matches)return true;   // phones keep their own picker
+    const s=html('<select style="position:relative;top:0"><option>a</option><option>b</option></select>').querySelector('select'),open=()=>!!document.querySelector('.ui-sel-pop');
+    s.dispatchEvent(new MouseEvent('mousedown',{bubbles:true,cancelable:true,button:0}));const ok1=open();
+    document.dispatchEvent(new Event('scroll'));const ok2=open();s.style.top='40px';document.dispatchEvent(new Event('scroll'));return ok1&&ok2&&!open()});
+  await ta('bloom: the light rises over the page, not in the sheet that is just closing',async()=>{
+    const g=document.createElement('dialog');g.className='ui-ghost';g.setAttribute('open','');document.body.appendChild(g);
+    UI.bloom();const c=document.querySelector('.ui-bloom'),ok=!g.querySelector('.ui-bloom')&&(!c||c.parentNode===document.body);c?.remove();g.remove();return ok});   // (no light at all without WebGL)
   dlg.remove();window.UI_TEST={pass,fail};
 })().catch(e=>{const li=document.createElement('li');li.className='no';li.textContent='✗ the held tests stopped: '+e.message;out.appendChild(li);window.UI_TEST={pass,fail:fail+1}});
 </script>

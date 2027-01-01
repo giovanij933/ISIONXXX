@@ -67,6 +67,10 @@ swap"). Records made on a device before it joined still merge in. `sync.test.js`
 in the test: Sample data replacing your own habit everywhere, a device joining keeping the gist's good habits, and a
 device joining keeping what it logged before.
 
+Each key is one file in the gist, `<key>.enc`: `{v, iv, ct}`, the key's whole value and its tombstones, encrypted
+(AES-GCM). `v` is how it was written: 1 plain, 2 packed with gzip first (2ww). A page that meets a higher one says
+another device has a newer version.
+
 **Messages.** These are same-origin `postMessage` messages; anything else is ignored.
 - shell → app: `{isx:'do', act}`. `act` is one of the app's quick actions (`go`, `add`, `quick`, …).
 - shell → app: `{isx:'replan'}`. Rebuild the app's plan record now (ui.js handles it). TODAY sends it once per
@@ -1195,6 +1199,57 @@ Nothing was lost or miscounted, and these looked wrong:
 - *A message that something is under way goes when it's done.* "Removing the sample data…" stayed up beside "Sample data
   removed".
 - *An amount stays whole.* "max −$500" in a plan broke after its minus.
+
+**2ww. Quick with 60 trades a day.** I measured a year of my own pace, 15,000 trades, on a slow phone. Nothing was
+wrong, but it dragged, and it would have crept up month by month:
+
+| A year of 60-trade days, slow phone | Before | After |
+|---|---|---|
+| The page held by sync after one saved trade | 1.6 to 1.9 s | not at all |
+| That sync, start to end | 3.2 to 3.5 s | 1.0 s |
+| Sent and read for that trade, until February | 4.2 and 8.4 MB | the same |
+| Sent and read for that trade, packed from February | | 0.6 and 1.2 MB |
+| JOURNAL drawn after a tap | 704 ms | 283 ms |
+
+- *A file the gist still holds as this page last saw it* isn't decrypted and merged again (`SEEN` in `sync.js`), and
+  what a merge does compare it walks instead of turning a year into text four times. The merge gives the same answer:
+  160,000 made-up pairs of edits came out alike, old and new. One thing it does better: a record listed twice under
+  one id was deleted on every device; now it's listed once.
+- *From February 1, 2027 a file goes up packed* (gzip, then encrypted). Every device reads packed files from this
+  version on, and a month gives each of them time to open it once. One that hasn't by then says "Wrong passphrase"
+  until it updates itself, which it does as it opens; nothing is lost. A file written in a way this version doesn't
+  know says so instead.
+- *JOURNAL works each trade out once* (`book()`): its P&L, trading day, weekday, hour. Every card, filter and the
+  calendar read that list, which is made again only when a trade, an account or the rollover changes.
+- *For later in the year:* each upload stays in the gist's history, whole. The day's file imported once a day makes
+  about 80 MB a year, 240 with the day's notes and an edit. Typing 60 trades one by one, each synced by itself, would
+  reach 1 GB in June. The fix is one file a month under a new version number, which this version already answers with
+  "a newer version of this app".
+
+**2xx. An import asks for what its file leaves out.** Tradovate's performance file has no fees and no account. It was
+read as $0 and "DEFAULT", so every day looked better than it was (60 trades of one contract at $1.24 are $75), and the
+day's loss limit came late.
+- JOURNAL asks once: which account, and what a contract costs to trade, round trip, in each market in the file. Both
+  are filled in from the last trades that had them, and blank when there are none. It only asks for what's missing.
+- When it knows both it asks nothing and says "$1.24 fees a contract as last time".
+- A file whose fee columns are all $0 (NinjaTrader without a commission template) is asked about too.
+- Every import can be undone whole for ten seconds.
+- `UI.ask` takes several labelled fields for it.
+
+**2yy. The days that trip an app up, and the last small things.** I ran all seven on both clock changes, every month's
+end, the 2027 market holidays and New York time, and a first Monday of 60 trades. What was wrong:
+- *Sunday evening's page on Monday.* JOURNAL left open overnight still said "Monday's session, since 6:00 PM".
+- *Short sessions have names.* The Friday after Thanksgiving, Christmas Eve and July 3 close early, and the Today card
+  said nothing. Now: "Christmas Eve · short session".
+- *The log's filter chips* on a phone jumped back to the first one each time a value was ticked, away from their list.
+- *A filter menu on a computer* closed by itself when the page was still coming to rest from a scroll.
+- *The filters are capsules*, as 2c meant them to be. An older rule for every control won. The glow on a row just saved
+  is rounded too; it was a square box.
+- *The light when something is done* (2m) was cut off after half a second of its two and a half when the sheet it was
+  saved in had just closed: it rose inside that sheet.
+- *Numbers.* A minus is a real one everywhere (−$400, not -$400), and a time has no empty end (3h, not 3h 0m).
+- *LEARN's Tableau answers* gave "the apps' data" figures that are the samples'. They say so now, and that my own logs
+  give other ones.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL

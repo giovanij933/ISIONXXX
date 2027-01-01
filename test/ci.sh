@@ -6,6 +6,9 @@
 set -euo pipefail
 APP=$1 SELF=$2 HERE=$(cd "$(dirname "$0")" && pwd)
 export SITE=${SITE:-$PWD/site}
+# on New York time, as the apps are used: the runners' own clock is UTC, where a day worked out in the wrong time zone
+# still comes out right
+export TZ=${TZ:-America/New_York}
 bash "$HERE/site.sh" "$APP" "$SELF"
 # the harness as it will be merged: this PR's own in the shell's repo, else main with any same-named branch merged in
 T=$SITE/ISIONXXX/test

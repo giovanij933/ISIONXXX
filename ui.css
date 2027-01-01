@@ -180,7 +180,7 @@ code,pre,kbd,samp{font-family:var(--ui-mono)}
 @keyframes ui-shimmer{to{background-position:-200% 0}}
 
 /* toast */
-.ui-toast{position:fixed;left:50%;bottom:calc(var(--isx-tabs,24px) + 16px + env(safe-area-inset-bottom));transform:translate(-50%,8px);width:max-content;max-width:min(90vw,420px);box-sizing:border-box;padding:10px 14px;background:var(--ui-panel);border:1px solid var(--border-soft);color:var(--text-primary);font:12px var(--ui-f);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s var(--ui-ease);z-index:50}
+.ui-toast{text-wrap:pretty;position:fixed;left:50%;bottom:calc(var(--isx-tabs,24px) + 16px + env(safe-area-inset-bottom));transform:translate(-50%,8px);width:max-content;max-width:min(90vw,420px);box-sizing:border-box;padding:10px 14px;background:var(--ui-panel);border:1px solid var(--border-soft);color:var(--text-primary);font:12px var(--ui-f);opacity:0;pointer-events:none;transition:opacity .2s,transform .2s var(--ui-ease);z-index:50}
 .ui-toast.ui-on{opacity:1;transform:translate(-50%,0)}
 /* the session bar (UI.runBar): a running session put away, a tap from coming back. The toast rises above it. Centred
    with auto margins, not a transform: a pressed button's scale (:active) would replace it and move the bar under the finger */
@@ -216,6 +216,7 @@ dialog.ui-cf{color:var(--ui-tx);font-family:var(--ui-f);border:1px solid var(--u
 .ui-cf-t{margin:0 0 8px;font:600 14px/1.4 var(--ui-f);letter-spacing:.02em;color:var(--ui-tx)}
 .ui-cf-b{margin:0 0 18px;font-size:13px;line-height:1.55;color:var(--ui-dim)}
 .ui-cf-in{display:block;width:100%;box-sizing:border-box;margin:0 0 18px;padding:10px 12px;font:14px var(--ui-f);color:var(--ui-tx);background:var(--ui-panel);border:1px solid var(--ui-line2)}
+.ui-cf-l{display:block;font:500 13px var(--ui-f);color:var(--ui-dim)}.ui-cf-l>.ui-cf-in{margin:6px 0 14px}.ui-cf-l:last-of-type>.ui-cf-in{margin-bottom:18px}   /* one of several fields (UI.ask fields) */
 .ui-cf-a{display:flex;gap:10px;justify-content:flex-end}.ui-cf-a .ui-btn{min-width:104px}
 .ui-btn.ui-danger-fill{background:var(--error-fill);border-color:var(--error-fill);color:#fff}
 .ui-btn.ui-danger-fill:hover:not(:disabled){filter:brightness(1.08);color:#fff}
@@ -268,7 +269,7 @@ dialog.ui-cf{color:var(--ui-tx);font-family:var(--ui-f);border:1px solid var(--u
 @keyframes ui-out{to{opacity:0}}
 @keyframes ui-box-out{to{opacity:0;transform:translateY(14px) scale(.98)}}
 @keyframes ui-sheet-out{to{transform:translateY(100%)}}
-.ui-tl li.ui-new{animation:ui-new 1.6s var(--ui-ease)}
+.ui-tl li.ui-new{border-radius:10px;animation:ui-new 1.6s var(--ui-ease)}
 .ui-tl li.ui-new i,.tl li.ui-new i{animation:ui-dot 1.6s ease}
 @keyframes ui-new{from{opacity:0;transform:translateX(-10px);background:var(--accent-soft)}30%{opacity:1;transform:none;background:var(--accent-soft)}to{background:transparent}}
 @keyframes ui-dot{0%,40%{box-shadow:0 0 0 3px var(--ui-panel),0 0 0 7px var(--accent-soft)}}
@@ -434,7 +435,7 @@ html body .tw{border-radius:var(--g-r2)}
 html body .hb,html body .hb i,html body .ui-meter-bar,html body .ui-meter-bar i,html body .ui-week i{border-radius:999px}
 html body svg.chart rect:not(.hit){rx:2px}
 /* controls */
-html body :is(button,.btn,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea):not(.ui-lf):not(.tl-go):not(.cd):not(.cell):not(.ui-seg>*):not(nav *):not(.ui-stat):not(.ui-btn):not(.pri):not(.go):not(.ui-more-btn):not(button:not(:has(*))):not(.btn:not(:has(*))){border-radius:var(--g-r3)}
+html body :is(button,.btn,select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea):not(.ui-lf):not(.tl-go):not(.cd):not(.cell):not(.ui-seg>*):not(nav *):not(.ui-stat):not(.ui-btn):not(.pri):not(.go):not(.ui-more-btn):not(button:not(:has(*))):not(.btn:not(:has(*))):not(.bar select){border-radius:var(--g-r3)}
 html body :is(select,input:not([type=checkbox]):not([type=radio]):not([type=range]),textarea){background-color:var(--raised);border-color:var(--g-line2)}
 /* Liquid Glass (ARCHITECTURE.md, 2l): a button that is a line of text is a capsule. The main action keeps the accent
    fill; the others take a soft grey fill instead of an outline, with the text colour, so colour stays for what matters.

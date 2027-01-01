@@ -8,14 +8,17 @@ set -euo pipefail
 APP=$1 SELF=$(cd "$2" && pwd) SITE=${SITE:-$PWD/site} BRANCH=${BRANCH:-main}
 if [ -e "$SITE" ]; then echo "$SITE already exists: remove it or set SITE" >&2; exit 1; fi
 mkdir -p "$SITE"
+# a download is tried four times, a little longer apart each time: GitHub's servers now and then drop one
+again() { local i; for i in 1 2 3; do "$@" && return; echo "try $i of 4 failed: $*" >&2; sleep $((i * 10)); done; "$@"; }
+get() { rm -rf "$2"; git clone -q "$1" "$2"; }
 found=
 while read -r app repo; do
   if [ "$app" = "$APP" ]; then ln -s "$SELF" "$SITE/$app"; echo "$app: this checkout"; found=1; continue; fi
   d=$SITE/$app
-  git clone -q "https://github.com/giovanij933/$repo" "$d"
-  if [ "$BRANCH" != main ] && git -C "$d" fetch -q origin "refs/heads/$BRANCH" 2>/dev/null; then
-    if git -C "$d" -c user.name=ci -c user.email=ci@localhost merge -q --no-edit FETCH_HEAD >/dev/null 2>&1; then echo "$app: main + $BRANCH"
-    else git -C "$d" merge --abort; git -C "$d" checkout -q FETCH_HEAD; echo "$app: $BRANCH (it doesn't merge cleanly into main)"; fi
+  again get "https://github.com/giovanij933/$repo" "$d"   # every branch comes with it
+  if [ "$BRANCH" != main ] && git -C "$d" rev-parse -q --verify "refs/remotes/origin/$BRANCH" >/dev/null; then
+    if git -C "$d" -c user.name=ci -c user.email=ci@localhost merge -q --no-edit "origin/$BRANCH" >/dev/null 2>&1; then echo "$app: main + $BRANCH"
+    else git -C "$d" merge --abort; git -C "$d" checkout -q "origin/$BRANCH"; echo "$app: $BRANCH (it doesn't merge cleanly into main)"; fi
   else echo "$app: main"; fi
 done <<'APPS'
 ISIONXXX ISIONXXX

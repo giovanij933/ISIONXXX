@@ -1,6 +1,6 @@
 'use strict';
 
-// LEARN's Tableau lessons quote figures from "the apps' data": the other apps' sample years, as LEARN's tables show them
+// LEARN's Tableau lessons quote figures from "the apps' samples": the other apps' sample years, as LEARN's tables show them
 // (DATA.tab). This loads every sample on a clock the test sets, works each figure out again from LEARN's own tables
 // and checks it against the number in the lesson's text. A sample that changes, or a lesson edited without working
 // its figure out, fails here. The samples run a year back from today, so the figures move a little from day to day:
@@ -101,22 +101,22 @@ const within = (got, said, by, what) => assert.ok(Math.abs(got - said) <= by, `$
 
 // [lesson, the words in its answer (numbers captured), the check]
 const FIGURES = [
-  ['tab2', /Most logged: Weighted on both datasets \(\d+ entries on the built-in sample, about ([\d,]+) on the apps' data/, (m, F) => {
+  ['tab2', /Most logged: Weighted on both samples \(\d+ entries on the built-in sample, about ([\d,]+) on the apps' samples/, (m, F) => {
     const c = F.tab2.count; assert.equal(Object.keys(c).sort((a, b) => c[b] - c[a])[0], 'Weighted'); near(c.Weighted, n(m[1]), .06, 'Weighted entries');
   }],
-  ['tab2', /on the apps' data the two are level \(both about ([\d.]+), Bodyweight a shade ahead\)/, (m, F) => {
+  ['tab2', /on the apps' samples the two are level \(both about ([\d.]+), Bodyweight a shade ahead\)/, (m, F) => {
     const r = F.tab2.rpe; within(r.Weighted, n(m[1]), .1, 'Weighted RPE'); within(r.Bodyweight, n(m[1]), .1, 'Bodyweight RPE'); assert.ok(r.Bodyweight >= r.Weighted, 'Bodyweight ahead');
   }],
-  ['tab2', /On the apps' data Stretch has no RPE either/, (m, F) => { assert.ok(F.tab2.count.Stretch > 0); assert.equal(F.tab2.rpe.Stretch, null) }],
-  ['tab3', /apps' data: about ([\d,]+) trades, \$([\d,]+), ([\d,]+) h \(([\d,]+) check-ins\), ([\d.]+)/, (m, F) => {
+  ['tab2', /On the apps' samples Stretch has no RPE either/, (m, F) => { assert.ok(F.tab2.count.Stretch > 0); assert.equal(F.tab2.rpe.Stretch, null) }],
+  ['tab3', /apps' samples: about ([\d,]+) trades, \$([\d,]+), ([\d,]+) h \(([\d,]+) check-ins\), ([\d.]+)/, (m, F) => {
     const x = F.tab3; near(x.trades, n(m[1]), .03, 'trades'); near(x.pnl, n(m[2]), .03, 'P&L'); near(x.sleep, n(m[3]), .03, 'sleep'); near(x.checkins, n(m[4]), .03, 'check-ins'); within(x.energy, n(m[5]), .1, 'energy');
   }],
-  ['tab3', /apps' data: about ([\d,]+) trades, \$([\d,]+), ([\d,]+) h, ([\d.]+)/, (m, F) => {
+  ['tab3', /apps' samples: about ([\d,]+) trades, \$([\d,]+), ([\d,]+) h, ([\d.]+)/, (m, F) => {
     const x = F.tab3.inner; near(x.n, n(m[1]), .04, 'inner join trades'); near(x.pnl, n(m[2]), .1, 'inner join P&L'); near(x.sleep, n(m[3]), .04, 'inner join sleep'); within(x.energy, n(m[4]), .15, 'inner join energy');
     assert.ok(x.n < F.tab3.trades, 'the inner join drops trades');
   }],
-  ['tab3', /apps' data about ([\d,]+) and \$([\d,]+)\)/, (m, F) => { near(F.tab3.trades, n(m[1]), .03, 'left join trades'); near(F.tab3.pnl, n(m[2]), .03, 'left join P&L') }],
-  ['tab3', /apps' data about ([\d,]+) h\), energy is still weighted by trades \([\d.]+; about ([\d.]+)\)/, (m, F) => {
+  ['tab3', /apps' samples about ([\d,]+) and \$([\d,]+)\)/, (m, F) => { near(F.tab3.trades, n(m[1]), .03, 'left join trades'); near(F.tab3.pnl, n(m[2]), .03, 'left join P&L') }],
+  ['tab3', /apps' samples about ([\d,]+) h\), energy is still weighted by trades \([\d.]+; about ([\d.]+)\)/, (m, F) => {
     near(F.tab3.inner.sleep, n(m[1]), .04, 'left join sleep'); within(F.tab3.inner.energy, n(m[2]), .15, 'left join energy');
   }],
   ['tab13', /so (\d+) to (\d+) contracts/, (m, F) => assert.ok(F.tab13.length >= n(m[1]) && F.tab13.length <= n(m[2]), `${F.tab13.length} contracts`)],
@@ -133,32 +133,32 @@ const FIGURES = [
     const po = F.tab13.map(c => c.po).filter(v => v != null);
     assert.ok(po.filter(v => v >= n(m[1]) && v <= n(m[2])).length > po.length / 2, 'most payoff ratios in the range'); assert.ok(po.filter(v => v > n(m[3])).length <= 1, 'at most one above ' + m[3]);
   }],
-  ['tab13', /on the apps' data for most contracts, most of which made money too/, (m, F) => {
+  ['tab13', /on the apps' samples for most contracts, most of which made money too/, (m, F) => {
     const neg = F.tab13.filter(c => c.apm < 0); assert.ok(neg.length > F.tab13.length / 2, `${neg.length} of ${F.tab13.length} negative`);
     assert.ok(neg.filter(c => c.pnl > 0).length > neg.length / 2, 'most of them made money');
   }],
-  ['tab14', /apps' data: usually a loss of a few hundred vs about ([\d,]+)\), but some of them still finish green/, (m, F) => {
+  ['tab14', /apps' samples: usually a loss of a few hundred vs about ([\d,]+)\), but some of them still finish green/, (m, F) => {
     // about 30 trading mornings a year are that low, so their average swings with the date: from about -875 to a little
     // over +150 (a loss on 95% of a year's dates); the high ones go from about 670 to 990
     near(F.tab14.hi, n(m[1]), .21, 'a high-energy day'); assert.ok(F.tab14.lo < 200 && F.tab14.lo > -900 && F.tab14.lo < F.tab14.hi / 3, `a low-energy day: ${Math.round(F.tab14.lo)}`);
     assert.ok(F.tab14.loGreen > 0, 'a low-energy day that finished green');
   }],
-  ['tab15', /Apps' data: about ([\d,]+) a day \(above it\) and about ([\d,]+)\./, (m, F) => {
+  ['tab15', /Apps' samples: about ([\d,]+) a day \(above it\) and about ([\d,]+)\./, (m, F) => {
     near(F.tab15.day, n(m[1]), .03, 'kcal a day'); assert.ok(F.tab15.day > 2400, 'above the target'); near(F.tab15.meal, n(m[2]), .03, 'kcal a meal');
   }],
-  ['tab15', /apps' data: about ([\d,]+) → ([\d,]+)\)/, (m, F) => { near(F.tab15.day, n(m[1]), .03, 'kcal a day'); near(F.tab15.kindDay, n(m[2]), .03, 'kcal a kind-day') }],
-  ['tab15', /\(apps' data: about ([\d,]+) and ([\d,]+),/, (m, F) => { near(F.tab15.bowl, n(m[1]), .05, 'a bowl day'); near(F.tab15.snack, n(m[2]), .08, 'a snack day') }],
-  ['tab17', /about ([\d,]+) of ([\d,]+) on the apps' data/, (m, F) => { near(F.tab17.hit, n(m[1]), .08, 'days at 120 g'); near(F.tab17.days, n(m[2]), .03, 'days with meals') }],
-  ['tab18', /apps' data: about ([\d,]+) trade days, about ([\d,]+) check-in days; about ([\d,]+) only in sheet 1, about ([\d,]+) only in sheet 2/, (m, F) => {
+  ['tab15', /apps' samples: about ([\d,]+) → ([\d,]+)\)/, (m, F) => { near(F.tab15.day, n(m[1]), .03, 'kcal a day'); near(F.tab15.kindDay, n(m[2]), .03, 'kcal a kind-day') }],
+  ['tab15', /\(apps' samples: about ([\d,]+) and ([\d,]+),/, (m, F) => { near(F.tab15.bowl, n(m[1]), .05, 'a bowl day'); near(F.tab15.snack, n(m[2]), .08, 'a snack day') }],
+  ['tab17', /about ([\d,]+) of ([\d,]+) on the apps' samples/, (m, F) => { near(F.tab17.hit, n(m[1]), .08, 'days at 120 g'); near(F.tab17.days, n(m[2]), .03, 'days with meals') }],
+  ['tab18', /apps' samples: about ([\d,]+) trade days, about ([\d,]+) check-in days; about ([\d,]+) only in sheet 1, about ([\d,]+) only in sheet 2/, (m, F) => {
     const x = F.tab18; near(x.tradeDays, n(m[1]), .03, 'trade days'); near(x.ciDays, n(m[2]), .03, 'check-in days'); within(x.onlyTrades, n(m[3]), 4, 'only in sheet 1'); near(x.onlyCi, n(m[4]), .06, 'only in sheet 2');
   }],
-  ['tab5', /Apps' data: about ([\d,]+) green days \(about ([\d,]+) trades, ([\d.]+) a day, about \+([\d,]+) a trade\), about ([\d,]+) red \(about ([\d,]+) trades, ([\d.]+) a day, about -([\d,]+) a trade\)/, (m, F) => {
+  ['tab5', /Apps' samples: about ([\d,]+) green days \(about ([\d,]+) trades, ([\d.]+) a day, about \+([\d,]+) a trade\), about ([\d,]+) red \(about ([\d,]+) trades, ([\d.]+) a day, about -([\d,]+) a trade\)/, (m, F) => {
     const { green: g, red: r } = F.tab5;
     near(g.days, n(m[1]), .05, 'green days'); near(g.trades, n(m[2]), .05, 'green-day trades'); within(g.perDay, n(m[3]), .1, 'trades a green day'); near(g.avg, n(m[4]), .08, 'a green-day trade');
     near(r.days, n(m[5]), .05, 'red days'); near(r.trades, n(m[6]), .05, 'red-day trades'); within(r.perDay, n(m[7]), .1, 'trades a red day'); near(-r.avg, n(m[8]), .08, 'a red-day trade');
   }],
   ['tab5', /About the same number of trades either way/, (m, F) => within(F.tab5.red.perDay, F.tab5.green.perDay, .3, 'trades a red day against a green one')],
-  ['tab5', /Apps' data: (\d+) to (\d+) trades a day, (\d+) most often \(about ([\d,]+) days\); days with (\d+) or more are rare \(about (\d+)\)/, (m, F) => {
+  ['tab5', /Apps' samples: (\d+) to (\d+) trades a day, (\d+) most often \(about ([\d,]+) days\); days with (\d+) or more are rare \(about (\d+)\)/, (m, F) => {
     const h = F.tab5.hist, k = Object.keys(h).map(Number);
     assert.equal(Math.min(...k), n(m[1])); assert.equal(Math.max(...k), n(m[2])); assert.equal(k.sort((a, b) => h[b] - h[a])[0], n(m[3]), 'most often');
     near(h[m[3]], n(m[4]), .08, `${m[3]}-trade days`); within(k.filter(x => x >= n(m[5])).reduce((s, x) => s + h[x], 0), n(m[6]), 3, `days with ${m[5]} or more`);
@@ -166,29 +166,29 @@ const FIGURES = [
   ['tab5', /where NQZ6 is the front month only since September: about (\d+) days, most of them green/, (m, F) => {
     const q = F.tab5.nqz6; assert.equal(q.first.slice(5, 7), '09', 'NQZ6 from ' + q.first); near(q.days, n(m[1]), .1, 'NQZ6 days'); assert.ok(q.green > q.red, `${q.green} green, ${q.red} red`);
   }],
-  ['tab5', /about (\d+) on the apps' data\. Use context/, (m, F) => within(F.tab5.nqz6.flips, n(m[1]), 3, 'days that flip')],
-  ['tab19', /about (\d+) on the apps' data, where Stretch also goes from (\d+) to (\d+)\)/, (m, F) => {
+  ['tab5', /about (\d+) on the apps' samples\. Use context/, (m, F) => within(F.tab5.nqz6.flips, n(m[1]), 3, 'days that flip')],
+  ['tab19', /about (\d+) on the apps' samples, where Stretch also goes from (\d+) to (\d+)\)/, (m, F) => {
     const x = F.tab19; near(x.Weighted.perDay, n(m[1]), .05, 'Weighted sets a day'); within(x.Stretch.perEx, n(m[2]), .1, 'Stretch sets an entry'); within(x.Stretch.perDay, n(m[3]), 1, 'Stretch sets a day');
   }],
   ['tab19', /Weighted is about \d+% of all sets on the sample, (\d+)% on apps/, (m, F) => within(F.tab19.Weighted.share, n(m[1]), 2.5, 'Weighted share of sets')],
-  ['tab6', /On the apps' data a couple of weeks in the year have no meditation/, (m, F) => assert.ok(F.tab6.noMed >= 1 && F.tab6.noMed <= 4, `${F.tab6.noMed} weeks`)],
-  ['tab20', /Leg Press is your top exercise on both datasets \(on the apps' data the Other bar, over (\d+) exercises together, is bigger still\)/, (m, F) => {
+  ['tab6', /On the apps' samples a couple of weeks in the year have no meditation/, (m, F) => assert.ok(F.tab6.noMed >= 1 && F.tab6.noMed <= 4, `${F.tab6.noMed} weeks`)],
+  ['tab20', /Leg Press is your top exercise on both samples \(on the apps' samples the Other bar, over (\d+) exercises together, is bigger still\)/, (m, F) => {
     const x = F.tab20; assert.equal(x.top[0][0], 'Leg Press'); assert.ok(x.others > n(m[1]), `${x.others} others`); assert.ok(x.otherVol > x.top[0][1], 'Other is bigger');
   }],
-  ['tab20', /On the apps' data at most one place changes/, (m, F) => {
+  ['tab20', /On the apps' samples at most one place changes/, (m, F) => {
     const all = F.tab20.top.map(x => x[0]); assert.ok(F.tab20.oct.filter(e => all.includes(e)).length >= 4, `October: ${F.tab20.oct.join(', ')}; all time: ${all.join(', ')}`);
   }],
-  ['tab7', /Eggs, Salmon and a third bowl on the apps' data/, (m, F) => {
+  ['tab7', /Eggs, Salmon and a third bowl on the apps' samples/, (m, F) => {
     const t = F.tab7.top; assert.deepEqual(t.slice(0, 2), ['Eggs bowl', 'Salmon bowl']); assert.match(t[2], / bowl$/);
   }],
-  ['tab7', /apps' data: Protein shake about ([\d,]+), then two foods you have less often but bigger \(([^:]+): which two depends on the day\)/, (m, F) => {
+  ['tab7', /apps' samples: Protein shake about ([\d,]+), then two foods you have less often but bigger \(([^:]+): which two depends on the day\)/, (m, F) => {
     const [a, ...b] = F.tab7.snacks, named = m[2].split(/, (?:a )?/).map(x => x.replace(/^a /, ''));
     assert.equal(a.name, 'Protein shake'); near(a.kcal, n(m[1]), .08, 'Protein shake');
     b.forEach(s => { assert.ok(named.includes(s.name), `${s.name} isn't named (${named.join(', ')})`); assert.ok(s.n < a.n && s.each > a.each, `${s.name}: ${s.n} times, ${Math.round(s.each)} kcal each`) });
   }],
-  ['tab7', /Protein shake about ([\d.]+)% on the apps' data/, (m, F) => within(F.tab7.snacks[0].ofAll, n(m[1]), .3, 'Protein shake of all kcal')],
-  ['tab7', /about ([\d,]+) on the apps' data\): Almonds/, (m, F) => near(F.tab7.snackTotal, n(m[1]), .08, 'snack kcal')],
-  ['tab7', /apps' data: Protein shake about (\d+)%, the next two under (\d+)% each/, (m, F) => {
+  ['tab7', /Protein shake about ([\d.]+)% on the apps' samples/, (m, F) => within(F.tab7.snacks[0].ofAll, n(m[1]), .3, 'Protein shake of all kcal')],
+  ['tab7', /about ([\d,]+) on the apps' samples\): Almonds/, (m, F) => near(F.tab7.snackTotal, n(m[1]), .08, 'snack kcal')],
+  ['tab7', /apps' samples: Protein shake about (\d+)%, the next two under (\d+)% each/, (m, F) => {
     const [a, ...b] = F.tab7.snacks; within(a.share, n(m[1]), 2, 'Protein shake of snack kcal'); b.forEach(s => assert.ok(s.share < n(m[2]), `${s.name}: ${s.share.toFixed(1)}%`));
   }],
   ['tab7', /all three are far above 1,000 and stay/, (m, F) => F.tab7.snacks.forEach(s => assert.ok(s.kcal > 3000, `${s.name}: ${Math.round(s.kcal)}`))],
@@ -245,13 +245,16 @@ async function main() {
     await ctx.close();
   }
   // what LEARN keeps of what you do, on a phone, on a clock the test sets (ARCHITECTURE.md, 2u's *Later*)
+  // a check still waiting after four minutes (on a question nobody answers, say) fails: it held the whole run up to its
+  // time limit, without a word of which one it was
+  const ended = f => { let t; return Promise.race([f, new Promise((_, no) => { t = setTimeout(() => no(new Error('still waiting after 4 minutes')), 24e4) })]).finally(() => clearTimeout(t)) };
   const check = async (name, fn) => {
     const ctx = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
     await ctx.route(/cdnjs|jsdelivr|youtube|ytimg|fonts\.g|gstatic/, r => r.abort());
     const p = await ctx.newPage();
     p.on('pageerror', e => errs.push(`${name}: ${e.message}`)); p.on('dialog', d => d.accept());
     await p.clock.install({ time: new Date('2026-12-27T15:00:00') });
-    try { await fn(p); passed++; console.log('PASS ' + name) }
+    try { await ended(fn(p)); passed++; console.log('PASS ' + name) }
     catch (e) { failed++; console.log('FAIL ' + name + '\n  ' + String(e && e.stack || e).split('\n').slice(0, 4).join('\n  ')) }
     await ctx.close();
   };
