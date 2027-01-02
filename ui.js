@@ -1146,10 +1146,11 @@
     const hd = document.querySelector('header.top'), top = hd ? hd.getBoundingClientRect().bottom : 0, on = e => { const r = e.getBoundingClientRect(); return r.height > 0 && r.top >= top && r.bottom <= innerHeight };
     if (!on(lab) || !on(big)) return null;
     // each keeps the size it has: what it said, its style, its font size, and the room its text may take
-    // (its size as laid out, not as drawn: a card may be scaled while it rises into place)
-    const keep = e => {
+    // (its size as laid out, not as drawn: a card may be scaled while it rises into place; in whole 64ths of a pixel,
+    // what a browser lays out in: it reports four decimals, and set back from those the card under it moved by one)
+    const px = v => Math.round(parseFloat(v) * 64) / 64 + 'px', keep = e => {
       const cs = getComputedStyle(e), x = { e, html: e.innerHTML, style: e.getAttribute('style'), cls: e.getAttribute('class'), fs: parseFloat(cs.fontSize) || 16, room: rdRoom(e, c, svg) };
-      Object.assign(e.style, { width: cs.width, height: cs.height });
+      Object.assign(e.style, { width: px(cs.width), height: px(cs.height) });
       return x;
     };
     const h = { lab: keep(lab), big: keep(big) }, bs = getComputedStyle(big), n = v => parseFloat(bs[v]) || 0;

@@ -93,8 +93,9 @@ each of its sheets at the first and the last width, 104 in all, against the rule
 - **a sheet that doesn't open at its top**, or doesn't open;
 - **a button a finger can miss**: under 44 px with the room around it that counts as the button.
 
-Each line says the app, the width, the card or sheet and the words. `node look.test.js JOURNAL` reads one app,
-`WIDTHS=390,1366` other screens, `AT=2027-01-04T09:45:00` another moment. A new sheet goes in its `SHEETS` table.
+A page or a sheet is read once it has come to rest, however long that takes on a busy machine. Each line says the app,
+the width, the card or sheet and the words. `node look.test.js JOURNAL` reads one app, `WIDTHS=390,1366` other
+screens, `AT=2027-01-04T09:45:00` another moment. A new sheet goes in its `SHEETS` table.
 
 Every run also runs `db.test.js`, the tests for `db.js`, the layer that keeps every app's data in IndexedDB.
 They cover:

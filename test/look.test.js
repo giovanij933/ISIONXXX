@@ -110,13 +110,18 @@ const serve = root => new Promise(ok => { const s = http.createServer((q, r) => 
   if (f.endsWith('/')) f += 'index.html'; fs.readFile(f, (e, b) => { if (e) { r.writeHead(404); return r.end() } r.writeHead(200, { 'content-type': MIME[path.extname(f)] || 'application/octet-stream' }); r.end(b) }) }); s.listen(0, '127.0.0.1', () => ok(s)) });
 const SHUT = () => { [...document.querySelectorAll('dialog[open]')].reverse().forEach(d => d.close()); document.querySelectorAll('.modal:not(.hidden)').forEach(() => typeof closeModal === 'function' && closeModal()); document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) };
 
+// read once at rest: a sheet takes half a second to rise, longer on a busy machine (what goes on for good, or moves with
+// the scrolling, has no end and isn't waited for)
+const MOVES = () => document.getAnimations().some(a => a.playState === 'running' && a.effect.getComputedTiming().endTime < 1e7);
+const rest = async p => { for (let i = 0; i < 100 && await p.evaluate(MOVES); i++) await p.waitForTimeout(50) };
+
 (async () => {
   if (!fs.existsSync(SITE)) { console.error(`no site at ${SITE}: run site.sh first, or set SITE`); process.exit(2) }
   const srv = await serve(SITE), BASE = `http://127.0.0.1:${srv.address().port}/`, b = await chromium.launch(process.env.CHROME ? { executablePath: process.env.CHROME } : {});
   const open = async (app, w, store) => { const touch = w <= 1024, c = await b.newContext({ viewport: { width: w, height: w < 700 ? 800 : 900 }, isMobile: touch, hasTouch: touch, serviceWorkers: 'block', locale: 'en-US' }); await c.route(EXT, r => r.abort());
     const p = await c.newPage(); p.errs = []; p.on('pageerror', e => p.errs.push(e.message.slice(0, 200))); await p.clock.install({ time: new Date(AT) });
     if (store) { await p.route('**/__put', r => r.fulfill({ contentType: 'text/html', body: '<p>' })); await p.goto(BASE + '__put'); await p.evaluate(s => { for (const k in s) localStorage.setItem(k, s[k]) }, store) }
-    await p.goto(BASE + app + '/' + (app === 'ISIONXXX' ? '#today' : '')); await p.waitForTimeout(store ? 1400 : 800); return p };
+    await p.goto(BASE + app + '/' + (app === 'ISIONXXX' ? '#today' : '')); await p.waitForTimeout(store ? 1400 : 800); await rest(p); return p };
 
   // the year Settings › Sample data loads, in every app and TODAY's sleep: made once, then each page starts with it
   const first = await open('ISIONXXX', 402); await first.evaluate(() => { window.__said = []; const t = UI.toast; UI.toast = (m, ...a) => { __said.push(m); return t(m, ...a) }; sampleAll() });
@@ -127,7 +132,7 @@ const SHUT = () => { [...document.querySelectorAll('dialog[open]')].reverse().fo
   const work = async () => { for (let j; j = jobs.shift();) { const [app, w] = j, say = (rule, what) => { const m = R.get(app), k = rule + '\t' + what; m.set(k, [...(m.get(k) || []), w]) };
     try { const p = await open(app, w, year); (await p.evaluate(READ, w < 700)).forEach(x => say(...x)); seen.get(app)[0]++;
       if (SHEETS_AT.includes(w)) for (const [name, js] of SHEETS[app]) {
-        try { await p.evaluate(js + ';1'); await p.waitForTimeout(500); if (await p.evaluate(() => !!document.querySelector('dialog[open],.modal:not(.hidden)>.box'))) { (await p.evaluate(READ, w < 700)).forEach(([r, t]) => say(r, `${name} · ${t}`)); seen.get(app)[1]++ } else if (!/menu|filter/.test(name)) say('open', `${name} didn't open`) }
+        try { await p.evaluate(js + ';1'); await p.waitForTimeout(500); await rest(p); if (await p.evaluate(() => !!document.querySelector('dialog[open],.modal:not(.hidden)>.box'))) { (await p.evaluate(READ, w < 700)).forEach(([r, t]) => say(r, `${name} · ${t}`)); seen.get(app)[1]++ } else if (!/menu|filter/.test(name)) say('open', `${name} didn't open`) }
         catch (e) { say('open', `${name}: ${e.message.split('\n')[0].slice(0, 140)}`) }
         await p.evaluate(SHUT); await p.waitForTimeout(250) }
       p.errs.forEach(e => say('error', e)); await p.context().close() }
