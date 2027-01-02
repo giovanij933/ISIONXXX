@@ -1226,10 +1226,10 @@ wrong, but it dragged, and it would have crept up month by month:
   what a merge does compare it walks instead of turning a year into text four times. The merge gives the same answer:
   160,000 made-up pairs of edits came out alike, old and new. One thing it does better: a record listed twice under
   one id was deleted on every device; now it's listed once.
-- *From February 1, 2027 what goes up is packed* (gzip, then encrypted). Every device reads packed files from this
-  version on, and a month gives each of them time to open it once. One that hasn't by then says "Wrong passphrase"
-  until it updates itself, which it does as it opens; nothing is lost. A file written in a way this version doesn't
-  know says so instead.
+- *From February 1, 2027 what goes up is packed* (gzip, then encrypted), and it is what changed (below). Every device
+  reads that from the version of January 2 on, and a month gives each of them time to open it once. One that hasn't by
+  then syncs nothing until it updates itself, which it does as it opens; nothing is lost. With January 1's version it
+  says that another device has a newer one, with an older one "Wrong passphrase".
 - *JOURNAL works each trade out once* (`book()`): its P&L, trading day, weekday, hour. Every card, filter and the
   calendar read that list, which is made again only when a trade, an account or the rollover changes.
 - *Only what changed goes up,* from the same day on. Each upload stays in the gist's history, whole: 60 trades a day
