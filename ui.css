@@ -207,6 +207,8 @@ html.ui-has-run .ui-toast{bottom:calc(var(--isx-tabs,24px) + 72px + env(safe-are
 /* focus: always visible for keyboard users, never for taps */
 .ui-btn:focus-visible,.ui-seg>button:focus-visible,.ui-list>button:focus-visible,.ui-stepper>button:focus-visible,.ui-stepper>output:focus-visible{outline:2px solid var(--accent);outline-offset:2px;position:relative;z-index:2}
 .ui-card-open:focus-visible{outline:none}
+/* a sheet longer than the screen gives its title the focus as it opens (UI.openAt): nothing to press there, so no ring */
+html body :is(dialog,.modal) :is(h1,h2,h3)[tabindex="-1"]{outline:none;box-shadow:none}
 
 /* small screens: rating scales take the full row */
 @media(max-width:420px){.ui-rating .ui-seg{flex:1 1 100%;min-width:0}}
@@ -255,8 +257,8 @@ dialog.ui-cf{color:var(--ui-tx);font-family:var(--ui-f);border:1px solid var(--u
 .ui-tl li{display:grid;grid-template-columns:64px 17px 1fr;align-items:baseline;padding:6px 0;font-size:13px}
 .ui-tl time{color:var(--ui-dim);font-size:11px;text-align:right;padding-right:4px;white-space:nowrap}
 /* the dot sits on the first line, level with the time, also when the entry wraps onto a second line */
-.ui-tl i{width:9px;height:9px;border-radius:50%;background:var(--secondary);justify-self:center;align-self:baseline;top:1.5px;position:relative;z-index:1;box-shadow:0 0 0 3px var(--ui-panel)}
-.ui-tl li.ui-pos i{background:var(--success)}.ui-tl li.ui-neg i{background:var(--error)}
+.ui-tl li>i{width:9px;height:9px;border-radius:50%;background:var(--secondary);justify-self:center;align-self:baseline;top:1.5px;position:relative;z-index:1;box-shadow:0 0 0 3px var(--ui-panel)}
+.ui-tl li.ui-pos>i{background:var(--success)}.ui-tl li.ui-neg>i{background:var(--error)}
 .ui-tl b{font-size:11px;color:var(--ui-dim);font-weight:600;margin-right:4px}
 @media(prefers-reduced-motion:reduce){.ui-rf,.ui-ck,.ui-ring.ui-pop svg{animation:none!important;transition:none!important}}
 
@@ -270,7 +272,7 @@ dialog.ui-cf{color:var(--ui-tx);font-family:var(--ui-f);border:1px solid var(--u
 @keyframes ui-box-out{to{opacity:0;transform:translateY(14px) scale(.98)}}
 @keyframes ui-sheet-out{to{transform:translateY(100%)}}
 .ui-tl li.ui-new{border-radius:10px;animation:ui-new 1.6s var(--ui-ease)}
-.ui-tl li.ui-new i,.tl li.ui-new i{animation:ui-dot 1.6s ease}
+.ui-tl li.ui-new>i,.tl li.ui-new>i{animation:ui-dot 1.6s ease}
 @keyframes ui-new{from{opacity:0;transform:translateX(-10px);background:var(--accent-soft)}30%{opacity:1;transform:none;background:var(--accent-soft)}to{background:transparent}}
 @keyframes ui-dot{0%,40%{box-shadow:0 0 0 3px var(--ui-panel),0 0 0 7px var(--accent-soft)}}
 /* lines wipe in left to right. A clip, not a stroke dash: dashes are measured wrongly on stretched charts
@@ -289,7 +291,7 @@ svg.ui-draw{will-change:transform}
 
 /* hero log: today's entries inside the Today card, under the rings */
 .ui-hero-side{margin:14px 0 0;padding-top:8px;border-top:1px solid var(--ui-line)}.ui-hero-side.ui-empty{display:none}
-.ui-hero-side-h{display:none}.ui-hero-log{margin:0}.ui-hero-log::before{top:8px}.ui-hero .ui-tl i{box-shadow:0 0 0 3px var(--surface)}
+.ui-hero-side-h{display:none}.ui-hero-log{margin:0}.ui-hero-log time{text-align:left}.ui-hero-log::before{top:8px}.ui-hero .ui-tl li>i{box-shadow:0 0 0 3px var(--surface)}
 /* a long day folded to its last eight entries (ui.js, HL), and the button that shows the rest, lined up with the entries */
 .ui-hero-log.ui-folded>li:not(:nth-last-child(-n+8)){display:none}
 .ui-hl-b{display:block;width:100%;min-height:44px;margin:0;padding:0 0 0 81px;border:0;background:none;color:var(--accent-text);font:600 13px var(--ui-f);text-align:left;cursor:pointer}
@@ -314,7 +316,7 @@ svg.ui-draw{will-change:transform}
     padding:12px 16px 10px;border:1px solid var(--ui-line);background:var(--raised)}
   .ui-hero-side-h{display:flex;justify-content:space-between;gap:12px;margin-bottom:6px;font:600 13px var(--ui-f);color:var(--text-primary)}
   .ui-hero-side-h span+span{color:var(--ui-dim);font-weight:500;letter-spacing:.05em}
-  .ui-hero .ui-tl i{box-shadow:0 0 0 3px var(--raised)}
+  .ui-hero .ui-tl li>i{box-shadow:0 0 0 3px var(--raised)}
   .ui-hero-none{flex:1;display:flex;align-items:center;justify-content:center;text-align:center;padding:12px}
 }
 
@@ -335,8 +337,7 @@ button.ui-danger{color:var(--error-text);border:1px solid var(--error-line);back
    are 1/2 + 1/4 + 1/4. A chart card grows its chart to the row's height instead of leaving a blank strip under it. */
 @media (min-width:1001px){
   :is(#app,#top) .g21,:is(#app,#top) .gm,:is(#app,#top) .g3{grid-template-columns:repeat(4,minmax(0,1fr))}
-  :is(#app,#top) .g21>:first-child,:is(#app,#top) .gm>:first-child{grid-column:span 2}
-  :is(#app,#top) .g3>:first-child{grid-column:span 2}
+  :is(#app,#top) :is(.g21,.gm)>*,:is(#app,#top) .g3>:first-child{grid-column:span 2}
   :is(#app,#top) :is(.g21,.gm,.g3)>.card:has(svg.chart){display:flex;flex-direction:column}
   :is(#app,#top) :is(.g21,.gm,.g3)>.card>.bd:has(>svg.chart){flex:1 1 auto;display:flex;flex-direction:column}
   :is(#app,#top) :is(.g21,.gm,.g3)>.card svg.chart:last-of-type{flex:1 1 auto;min-height:160px;height:auto}
@@ -346,7 +347,21 @@ button.ui-danger{color:var(--error-text);border:1px solid var(--error-line);back
 }
 /* from 1280 px the side panel of a pair is narrow enough to give the main card (calendar, chart) three columns;
    below that it keeps half, so its label · value rows still fit. Either way the edges stay on the grid */
-@media (min-width:1280px){:is(#app,#top) .g21>:first-child,:is(#app,#top) .gm>:first-child{grid-column:span 3}}
+@media (min-width:1280px){:is(#app,#top) :is(.g21,.gm)>:first-child{grid-column:span 3}:is(#app,#top) :is(.g21,.gm)>:nth-child(2){grid-column:span 1}}
+/* between the two a month calendar has half the row: its narrow days keep each thing on one line, closer to their edges,
+   with two facts under each other (.cx, the dot between them, gives way) */
+@media (min-width:1001px) and (max-width:1279px){
+  html body .cal{grid-template-columns:repeat(8,minmax(0,1fr))}
+  html body :is(.cd,.cell){padding-left:1px;padding-right:1px}
+  html body :is(.cd,.cell) :is(b,em,small){white-space:nowrap}
+  html body :is(.cd,.cell) .cx{display:block;height:0;overflow:hidden}
+}
+/* the labels under a bar chart's bars (NUTRITION, LEARN): text beside the drawing, one size on every screen. In it they
+   shrank with the card, to 5 px on an iPad. Where the weeks are too close together every other one has its date, which
+   is wider than its own column there and has to run over it on both sides (flex; centred text only runs over on one) */
+.ui-xl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);container-type:inline-size;margin-top:4px;padding:0 2.5%;font-size:10px;line-height:1.3;text-align:center;white-space:nowrap;color:var(--text-secondary)}
+.ui-xl>*{display:flex;justify-content:center}
+@container (max-width:260px){.ui-xl.wks>:nth-last-child(even){visibility:hidden}.ui-xl:not(.wks)>*{font-size:9px}}
 /* filter dropdowns on phones share each row evenly (two to a row at 390 px, one at 320 px) instead of wrapping at
    their text's width */
 @media (max-width:640px){.bar>select{flex:1 1 9.5em;min-width:0}}
@@ -441,7 +456,7 @@ html body :is(select,input:not([type=checkbox]):not([type=radio]):not([type=rang
    fill; the others take a soft grey fill instead of an outline, with the text colour, so colour stays for what matters.
    Buttons holding more than text (rows, rings, icons, calendar days) keep their own shapes */
 /* (each exception is its own :not, so this outranks the rounded-corner rule above; .ui-btn and the main buttons are left out of that rule) */
-html body :is(button,.btn):not(:has(*)):not(.ui-lf):not(.tl-go):not(.cd):not(.cell):not(.ui-seg>*):not(nav *):not(.ui-stat):not([role=menuitem]):not([role=tab]):not(.ui-sel-opt):not(.ui-more-pop>*),html body .ui-btn,
+html body :is(button,.btn):not(:has(*)):not(.opt):not(.ui-lf):not(.tl-go):not(.cd):not(.cell):not(.ui-seg>*):not(nav *):not(.ui-stat):not([role=menuitem]):not([role=tab]):not(.ui-sel-opt):not(.ui-more-pop>*),html body .ui-btn,
 html body :is(button.pri,.btn.go):not(.ui-lf):not(.tl-go):not(.cd):not(.cell):not(.ui-seg>*):not(nav *):not(.ui-stat):not([role=menuitem]){border-radius:999px}
 html body :is(button,.btn):not(:has(*)):where(:not(.pri,.go,.ui-primary,.ui-danger,.lnk,.chip,.chips>*,.xf>*,.cd,.cell,.ui-seg>*,nav *,header *,.ui-stat,.ui-lf,.tl-go,[role=menuitem],[role=tab],[role=radio],[role=checkbox],[aria-pressed=true],.on,.ui-sel-opt,.ui-more-pop>*,.ui-undo-b,.ui-hl-b,.ui-card-open,.ui-upd,.ui-run)){background:var(--fill);border-color:transparent;color:var(--text-primary)}
 @media (hover:hover){html body :is(button,.btn):not(:has(*)):where(:not(.pri,.go,.ui-primary,.ui-danger,.lnk,.chip,.chips>*,.xf>*,.cd,.cell,.ui-seg>*,nav *,header *,.ui-stat,.ui-lf,.tl-go,[role=menuitem],[role=tab],[role=radio],[role=checkbox],[aria-pressed=true],.on,.ui-sel-opt,.ui-more-pop>*,.ui-undo-b,.ui-hl-b,.ui-card-open,.ui-upd,.ui-run)):hover:not(:disabled){background:var(--fill-2);border-color:transparent;color:var(--text-primary)}}
@@ -557,32 +572,38 @@ html body .card:not(:has(:is(.lg,.lr)>em:not(:empty))) :is(.lg,.lr)>em{display:n
     animation:ui-tw-more linear both;animation-timeline:scroll(self inline)}
   @keyframes ui-tw-more{0%,88%{--tw-fade:44px}100%{--tw-fade:0px}}
 }
-/* Logs on phones (a table marked ui-lg): each row is two lines instead of a table scrolled sideways, where only the
-   time and the name fitted and the numbers that matter sat off the screen. Line one is what it was (.lm, with .ln
-   beside it), then its key figure (.lk: P&L, mood shift, kcal, result) and the row's buttons (.la) on the right; a
-   long name is cut short with "…" rather than pushing them down. Line two is a summary only phones show (.lp): when,
-   then the figures the full table spreads over its other columns. Those other cells are for wider screens. .lu is a
+/* Logs on phones and tablets held upright (a table marked ui-lg; up to 1000 px, where the cards go to fewer columns too):
+   each row is two lines instead of a table scrolled sideways, where the numbers that matter sat off the screen. Line one is what it was (.lm, with .ln
+   beside it), then its key figure (.lk: P&L, mood shift, kcal, result) and the row's buttons (.la) on the right, level
+   with it; a long name takes a second line (cut short with "…", half of LEARN's lessons lost their end). Under it a
+   summary only these screens show (.lp): when, then the figures the full table spreads over its other columns. Those other cells are for wider screens. .lu is a
    unit only phones add ("160" under the table's kcal heading reads "160 kcal" on its own). The header becomes a row of
-   the columns' sort and filter buttons, scrolled sideways when it doesn't fit. Rows keep the cells' 10 px inset: some
-   cards (NUTRITION's, LEARN's) run the table to their edges and leave that inset to the cells. */
+   the columns' sort and filter buttons, scrolled sideways when it doesn't fit. What a row says lines up with the card's
+   title, its chips and its pager; the row itself reaches 10 px past that on both sides, for the light under a pressed
+   one. The line between rows is drawn inside it, as wide as the text: as a border it curled up at the row's corners. */
 html body table.ui-lg td.lp,html body table.ui-lg .lu{display:none}
-@media (max-width:640px){
-  html body table.ui-lg{display:block;width:100%;min-width:0}
+/* just past that the whole table fits with its columns a little closer */
+@media (min-width:1001px) and (max-width:1080px){html body table.ui-lg{min-width:0}html body table.ui-lg :is(th,td){padding-left:7px;padding-right:7px}html body table.ui-lg td.la{padding-right:8px}}
+@media (max-width:1000px){
+  html body table.ui-lg{display:block;width:calc(100% + 20px);min-width:0;margin-left:-10px;margin-right:-10px}
   html body table.ui-lg>:is(thead,tbody){display:block}
-  html body table.ui-lg>thead>tr{display:flex;gap:6px;overflow-x:auto;padding:2px 10px 8px;scrollbar-width:none}
+  html body table.ui-lg>thead>tr{display:flex;gap:6px;overflow-x:auto;margin-top:-4px;padding:6px 34px 8px 10px;scrollbar-width:none;-webkit-mask-image:linear-gradient(to left,transparent 6px,#000 34px);mask-image:linear-gradient(to left,transparent 6px,#000 34px)}
   html body table.ui-lg>thead>tr::-webkit-scrollbar{display:none}
   html body table.ui-lg>thead th{display:block;flex:none;padding:0;border:0}
   html body table.ui-lg>thead th:not(:has(.ui-lf)){display:none}
-  html body table.ui-lg .ui-lf{min-height:32px;padding:0 11px;border:1px solid var(--border-soft);border-radius:999px;font-size:12px}
+  html body table.ui-lg .ui-lf{position:relative;min-height:32px;padding:0 11px;border:1px solid var(--border-soft);border-radius:999px;font-size:12px}
+  html body table.ui-lg .ui-lf::after{content:'';position:absolute;inset:-6px 0}
   html body table.ui-lg>tbody>tr{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto auto;align-items:center;column-gap:8px;row-gap:3px;
-    padding:10px;border-bottom:1px solid var(--border-soft)}
+    padding:10px 10px 11px;border:0;background-image:linear-gradient(var(--border-soft),var(--border-soft));background-repeat:no-repeat;background-position:10px 100%;background-size:calc(100% - 20px) 1px}
   html body table.ui-lg>tbody td{display:none;padding:0;border:0;white-space:nowrap;text-align:left;box-shadow:none}
   html body table.ui-lg>tbody td[colspan]{display:block;grid-column:1/-1;padding:18px 0}
   html body table.ui-lg>tbody td:is(.lm,.ln,.lk,.la){display:block;grid-row:1;font-size:15px}
-  html body table.ui-lg>tbody td.lm{grid-column:1;overflow:hidden;text-overflow:ellipsis;color:var(--text-primary)}
+  html body table.ui-lg>tbody td.lm{grid-column:1;overflow:hidden;white-space:normal;text-wrap:pretty;color:var(--text-primary)}
   html body table.ui-lg>tbody td.ln{grid-column:2;overflow:hidden;text-overflow:ellipsis;color:var(--text-secondary);font-size:13px}
-  html body table.ui-lg>tbody td.lk{grid-column:3;text-align:right}
+  html body table.ui-lg>tbody td.lk,html body table.ui-lg>tbody td.lk b{grid-column:3;text-align:right;font-weight:600}
+  html body table.ui-lg>tbody td.lk :is(.lu,.dim,.mu){font-weight:400}html body table.ui-lg .lu{font-size:13px;color:var(--text-secondary)}
   html body table.ui-lg>tbody td.la{grid-column:4}
+  html body table.ui-lg>tbody>tr:not(:has(>.la)){grid-template-columns:minmax(0,auto) minmax(0,1fr) auto}   /* no button: its figure ends at the card's edge */
   html body table.ui-lg>tbody td.lp{display:block;grid-row:2;grid-column:1/-1;white-space:normal;font-size:13px;color:var(--text-secondary)}
   html body table.ui-lg .lu{display:inline}
   html body table.ui-lg>tbody tr:has(button) td{padding-top:0;padding-bottom:0}
@@ -592,7 +613,7 @@ html body table.ui-lg td.lp,html body table.ui-lg .lu{display:none}
 /* phones: labels, tags, badges, section heads and chart axis labels at 11 px, Apple's minimum for legible text (they
    were 10 px). The calendar's per-day figures and TODAY's tab bar stay smaller: they have to fit seven to a row */
 @media (max-width:640px){
-  html body :is(.ui-stat .ui-stat-l,.ui-tl b,.pl-a,.sec,.pill,.pr,.hl,.ev h4){font-size:11px}
+  html body :is(.ui-stat .ui-stat-l,.ui-tl b,.pl-a,.sec,.pill,.pr,.hl,.ui-xl,.ev h4){font-size:11px}
 }
 /* taps: no grey browser flash (iOS draws it square, over rounded controls, and late); buttons already shrink a little when
    pressed, and rows, cells and tap-to-filter items light up instead */
@@ -713,7 +734,7 @@ canvas.ui-bloom{position:fixed;inset:0;width:100%;height:100%;pointer-events:non
 .bub canvas.ui-orb{position:absolute;inset:16px;width:calc(100% - 32px);height:calc(100% - 32px);display:block;transition:opacity .5s}
 .bub.ui-gl .ball{visibility:hidden}.held canvas.ui-orb{opacity:.45}
 /* Up next (UI.upNext): the same card in every app, under Today. Its own padding and type, so it reads the same in all six */
-html body .card.ui-nx{padding:14px 16px;display:block}
+html body .card.ui-nx{padding:16px 20px;display:block}
 .ui-nx-h{display:flex;align-items:baseline;justify-content:space-between;gap:10px;margin:0 0 8px}
 .ui-nx-t{margin:0;font-size:15px;font-weight:600;color:var(--text-primary)}
 .ui-nx-s{font-size:12px;font-weight:600;color:var(--accent-text)}.ui-nx-ok{color:var(--success-text)}
@@ -744,10 +765,10 @@ dialog.ui-wr{width:min(680px,calc(100vw - 24px));max-height:min(88vh,860px);over
    kcal and Done cut off at the right, and on a computer its title and its buttons against the sheet's edges */
 html body dialog.ui-wr{padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
 @media (min-width:641px){html body dialog.ui-wr{padding-top:20px;padding-bottom:20px}}
-.ui-wr-h{display:flex;align-items:center;gap:8px;margin:0 0 6px}.ui-wr-h .ui-btn{min-width:44px;padding-left:0;padding-right:0}
-.ui-wr-t{flex:1;margin:0;font-size:17px;font-weight:600;line-height:1.3}.ui-wr-t:focus{outline:0}
-.ui-wr-s{border-top:1px solid var(--border-soft,var(--border));padding:12px 0 4px}
-.ui-wr-s h4{margin:0 0 6px;font-size:12px;font-weight:500;color:var(--text-secondary)}
+.ui-wr-h{display:flex;gap:8px}
+.ui-wr-t{flex:1;min-width:0;margin:0;font-size:20px;font-weight:700;letter-spacing:-.02em;line-height:1.2}:is(dialog,.modal) :is(h1,h2,h3)[tabindex="-1"]:focus{outline:0}
+.ui-wr-s{padding:14px 0 10px}
+.ui-wr-s h4{margin:0 0 6px;font-size:15px;font-weight:600;color:var(--text-primary)}
 .ui-wr-s p{margin:0 0 8px;font-size:15px;line-height:1.55}.ui-wr-s b{font-weight:600}.ui-wr-s b.pos{color:var(--success-text)}.ui-wr-s b.neg{color:var(--error-text)}
 .ui-wr-s ul,.ui-wr-s ol{margin:0 0 8px;padding-left:22px;font-size:15px;line-height:1.5}.ui-wr-s li{margin:0 0 6px}.ui-wr-s li::marker{color:var(--text-muted)}
 .ui-wr-dl{display:grid}
@@ -756,7 +777,7 @@ html body dialog.ui-wr{padding-left:max(20px,env(safe-area-inset-left));padding-
 .ui-wr-dn{grid-area:d}.ui-wr-dt{grid-area:t}.ui-wr-db{grid-area:b}.ui-wr-d>b{grid-area:v}
 button.ui-wr-d{width:100%;background:none;border:0;border-bottom:1px solid var(--border-soft,var(--border));border-radius:0!important;color:inherit;font:inherit;font-size:14px;cursor:pointer}
 button.ui-wr-d:active{opacity:.6}
-.ui-wr-dt{color:var(--text-secondary);min-width:0;overflow-wrap:break-word;line-height:1.35}.ui-wr-dt i{font-style:normal;color:var(--text-muted)}
+.ui-wr-dt{color:var(--text-secondary);min-width:0;overflow-wrap:break-word;line-height:1.35}.ui-wr-dt em{font-style:normal;color:var(--text-muted)}
 .ui-wr-db{height:4px;border-radius:2px;background:var(--track);overflow:hidden}.ui-wr-db i{display:block;height:100%;border-radius:3px;background:var(--accent)}
 .ui-wr-db i.pos{background:var(--success)}.ui-wr-db i.neg{background:var(--error)}
 .ui-wr-d b{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}.ui-wr-d b.pos{color:var(--success-text)}.ui-wr-d b.neg{color:var(--error-text)}
@@ -793,15 +814,38 @@ html body .bar select:not([multiple]):not([size]):focus{border-color:var(--accen
    filled instead of outlined; legend markers are dots; status chips are filled capsules. Placed last: it wins over the
    phone sizes above. */
 html body :is(.g,.grid){gap:14px;margin-bottom:14px}
+html body :is(#app,#top)>.card:not(:last-child){margin-bottom:14px}   /* and a card on its own between them */
 html body .card:not(.ui-nx):not(:has(>.bd)),html body .card>.bd,html body .ui-card{padding:20px 20px 18px}
-html body :is(.card>.h,.card>.rowh>.h,.card>.bd>h3,.card>h3,.ui-card-head h3){font-size:17px;font-weight:600;letter-spacing:-.01em;color:var(--text-primary)}
+html body :is(.card>.h,.card>.rowh>.h,.card>.rowh>div>.h,.card>.bd>h3,.card>.bd>:is(.rowh,.eqh)>div>h3,.card>.th>h3,.card>h3,.ui-card-head h3){font-size:17px;font-weight:600;letter-spacing:-.01em;color:var(--text-primary)}
 html body .card :is(.k,.lbl){font-size:13px;color:var(--text-muted)}
 html body .card .big{font-size:28px;font-weight:700;letter-spacing:-.035em;line-height:1.1;font-variant-numeric:tabular-nums}
+/* a small button beside a card's title (the log's Export CSV): level with it, and one size in every app, with a finger's
+   target around it (NUTRITION's and LEARN's was a 44 px blob there, and 12 px lower than its title everywhere) */
+html body .card>:is(.rowh,.th):has(>:is(button,.btn)){align-items:center;flex-wrap:nowrap;margin:-4px 0 10px;padding:0}
+html body .card>:is(.rowh,.th):has(>:is(button,.btn))>:is(.h,h3){margin:0}
+html body .card>:is(.rowh,.th)>:is(button,.btn){position:relative;flex:none;min-height:0;height:33px;padding:0 14px;font-size:13px;letter-spacing:0}
+html body .card>:is(.rowh,.th)>:is(button,.btn)::after{content:'';position:absolute;inset:-6px -4px}
+/* the same for the small buttons in a list's rows, over code and beside a sheet's title: grown to 44 px for a finger, a short
+   word (Close, Start, Copy) sat in a round blob */
+@media (pointer:coarse){
+  html body :is(.btn.xs,.ckh>.btn,.nxa>.btn,.nxb>.btn,.lvh>.btn){position:relative;min-height:0;height:33px;padding:0 13px;font-size:13px;letter-spacing:0;align-items:center}
+  html body :is(.btn.xs,.ckh>.btn,.nxa>.btn,.nxb>.btn,.lvh>.btn)::after{content:'';position:absolute;inset:-6px -4px}
+}
+html body .card .big>.mu{font-size:13px;font-weight:500;letter-spacing:0;color:var(--text-secondary)}
+html body .cap{letter-spacing:0}
+/* the figures beside a chart's title: five of them stand in two rows of three on a phone (in one row the fifth fell alone
+   onto a line of its own), and the chart keeps clear of them */
+@media (max-width:640px){html body .card :is(.eqs,.ks):has(>:nth-child(5)){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px;width:100%}}
+html body .card>.rowh:has(.eqs){margin-bottom:10px}
+/* a list's last row under a line of its own: the line is as wide as the text, also where the row can be tapped (a tappable
+   row reaches 6 px further on both sides) */
+html body .card .ev.rule{border-top:0;margin-top:6px;padding-top:11px;background-image:linear-gradient(var(--border-soft),var(--border-soft));background-repeat:no-repeat;background-size:100% 1px}
+html body .card .ev.rule.pick{background-position:6px 0;background-size:calc(100% - 12px) 1px}   /* the words beside it ("this week") aren't tight like the figure: they ran together */
 html body .card :is(.lg,.lr){padding-top:5px;padding-bottom:5px;font-size:14px}
 html body :is(.lg,.lr)>i,html body .card .dot{border-radius:50%}
 html body svg.chart rect:not([fill=none]){rx:3px}
 /* the Today card */
-html body .ui-hero{padding:20px 18px 18px}
+html body .ui-hero{padding:20px 20px 18px;margin-bottom:14px}
 html body .ui-hero h2{font-size:28px;font-weight:700;letter-spacing:-.025em}
 html body .ui-hero .ui-sub{font-size:14px;margin-top:6px}
 html body .ui-stats{gap:10px;margin:18px 0 6px}
@@ -904,11 +948,18 @@ html body :is(#dlg,#mbox):not(.ss) :is(form>h3:first-child),html body :is(#dlg,#
 html body dialog.ui-cf .ui-cf-t{font-size:20px;font-weight:700;letter-spacing:-.015em}
 html body #mbox:not(.ss)>:is(.ckh,.row)>h3{font-size:22px!important;font-weight:700;letter-spacing:-.02em;color:var(--text-primary)}   /* LEARN sets 15 px inline */
 html body :is(#dlg,#mbox):not(.ss) .rvh>h3{font-size:20px}
+/* and a paragraph doesn't leave its last word alone on a line, where the browser knows how */
+html body :is(dialog,.modal>.box,.card,.ui-card,.ui-hero,#today) :is(p,li,.sub){text-wrap:pretty}
+/* a plan's name and its line, two short lines at most: even ones ("Closes the 55 g protein" left "gap" alone) */
+html body :is(.ui-nx-x>*,.pl-t,.pl-s,.ui-set small,dialog h3,.modal>.box h3){text-wrap:balance}
+/* a sheet about a day or a week (UI.rvTitle): its name, and the day under it */
+.ui-rvd{display:block;margin-top:3px;font-size:15px;font-weight:500;letter-spacing:0;line-height:1.3;color:var(--text-secondary);font-variant-numeric:tabular-nums}
+html body :is(#dlg,#mbox):not(.ss) .rvh,html body .ui-wr-h{align-items:flex-start;margin-bottom:10px}
 html body #mbox:not(.ss) pre.gl{border:0;border-radius:14px;background:var(--sh-fill);padding:14px 16px;font-size:13px}
 /* captions over fields; a checkbox's own label reads as an option */
 html body :is(#dlg,#mbox):not(.ss) label{font-size:13px;font-weight:500;color:var(--text-secondary);gap:6px}
 html body :is(#dlg,#mbox):not(.ss) label:has(>input:is([type=checkbox],[type=radio])){font-size:14px;font-weight:400;color:var(--text-primary)}
-html body :is(#dlg,#mbox):not(.ss) legend{font-size:13px;font-weight:500;color:var(--text-secondary)}
+html body :is(#dlg,#mbox):not(.ss) legend{font-size:17px;font-weight:600;letter-spacing:-.01em;color:var(--text-primary)}
 html body :is(#dlg,#mbox):not(.ss) .fgrid{gap:12px;margin-bottom:12px}
 html body :is(#dlg,#mbox):not(.ss) :is(.fgrid,form)>button{min-height:48px;font-size:15px;letter-spacing:0}
 html body .ui-set select{max-width:min(46vw,220px)}
@@ -923,7 +974,18 @@ html body .ui-set{background:color-mix(in srgb,var(--text-muted) 12%,transparent
 html body .ui-set>div{padding:14px 0;border-top-color:color-mix(in srgb,var(--text-muted) 18%,transparent)}
 html body .ui-set b{font-size:15px;letter-spacing:-.005em}
 html body .ui-set small{font-size:13px;color:var(--text-muted)}
+/* phones: a row with two buttons has them under its text, side by side; beside it they left the text four lines of two words */
+@media (max-width:640px){
+  html body .ui-set>div:has(>.ui-set-btns>:is(button,.btn):nth-of-type(2)){flex-direction:column;align-items:stretch;gap:12px}
+  html body .ui-set-btns:has(>:is(button,.btn):nth-of-type(2)){display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  html body .ui-set-btns:has(>:is(button,.btn):nth-of-type(2))>:is(button,.btn){justify-content:center;text-align:center}
+}
 html body .ui-set-btns>:is(button,.btn){font-family:var(--ui-f);font-size:14px;letter-spacing:0}
+/* a row's own button is a thin capsule with a finger's target around it, like the ones in the cards */
+@media (pointer:coarse){
+  html body .ui-set>div>:is(button,.btn),html body .ui-set-btns:not(:has(>:is(button,.btn):nth-of-type(2)))>:is(button,.btn){position:relative;min-height:0;height:36px;padding:0 15px;font-size:14px;align-items:center}
+  html body .ui-set>div>:is(button,.btn)::after,html body .ui-set-btns:not(:has(>:is(button,.btn):nth-of-type(2)))>:is(button,.btn)::after{content:'';position:absolute;inset:-6px -4px}
+}
 /* reviews: sections led by their heads, not split by rules */
 html body :is(#dlg,#mbox).rvd .rv{border-top-color:transparent;padding-top:14px;font-size:15px;line-height:1.6}
 html body :is(#dlg,#mbox).rvd .rv h4{font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:6px}
@@ -971,7 +1033,7 @@ html body table.ui-lg>tbody>tr:has(.ui-open){cursor:pointer;-webkit-tap-highligh
 html body table.ui-lg>tbody>tr:has(.ui-open)>td{transition:background-color .2s}
 @media (hover:hover){html body table.ui-lg>tbody>tr:has(.ui-open):hover>td{background-color:color-mix(in srgb,var(--text-muted) 7%,transparent)}}
 html body table.ui-lg>tbody>tr:has(.ui-open):active>td{background-color:color-mix(in srgb,var(--text-muted) 13%,transparent);transition:none}
-@media (max-width:640px){html body table.ui-lg>tbody>tr:has(.ui-open){border-radius:14px}
+@media (max-width:1000px){html body table.ui-lg>tbody>tr:has(.ui-open){border-radius:14px}
   html body table.ui-lg>tbody>tr:has(.ui-open):active{background-color:color-mix(in srgb,var(--text-muted) 13%,transparent)}
   html body table.ui-lg>tbody>tr:has(.ui-open):active>td{background-color:transparent}}
 html body :is(button,a).ui-open{display:inline-grid;place-items:center;width:30px;height:30px;min-height:0;min-width:0;padding:0;margin:0 -8px 0 0;border:0;border-radius:50%;
@@ -980,6 +1042,9 @@ html body :is(button,a).ui-open::before{content:'';width:8px;height:8px;box-sizi
 @media (hover:hover){html body :is(button,a).ui-open:hover{background:none;color:var(--text-secondary)}}
 html body :is(button,a).ui-open:focus-visible{outline:2px solid var(--accent);outline-offset:0}
 html body table.ui-lg td.la{white-space:nowrap}
+/* in a two-line row its point is on the card's right edge, under the totals', and it is one size in every log: the row's first
+   line is as tall as it, and the whole row is the target */
+@media (max-width:1000px){html body table.ui-lg>tbody td.la .ui-open{width:30px;min-width:30px;height:30px;min-height:30px;margin-right:-11px}}
 /* Delete, in an entry's sheet: a full-width row in red, after the fields and before the buttons, as in iOS */
 html body button.ui-del{display:block;width:100%;min-height:48px;margin:16px 0 0;padding:0 16px;border:0;border-radius:14px;background:var(--sh-fill,var(--fill));
   color:var(--error-text);font:500 16px var(--ui-f);letter-spacing:0;text-align:center;cursor:pointer}
@@ -1007,6 +1072,10 @@ html body :is(.calf,.rvh) button[aria-label^="Next"]::before{transform:translate
 @media (hover:hover){html body :is(.calf,.rvh) button:is([aria-label^="Previous"],[aria-label^="Next"]):hover:not(:disabled){background:var(--fill)}}
 html body :is(.calf,.rvh) button:is([aria-label^="Previous"],[aria-label^="Next"]):disabled{opacity:.3;background:none}
 @media (pointer:coarse){html body :is(.calf,.rvh) button:is([aria-label^="Previous"],[aria-label^="Next"]){height:44px;min-height:44px;min-width:36px}}
+/* a log's pager: "Page 1 of 33" level with its arrows, the left one's point on the card's text edge */
+html body .card>.ui-pg{padding-left:0;padding-right:0}
+html body .ui-pg>div{display:flex;align-items:center;gap:2px}
+html body .ui-pg>div>[aria-label="Previous page"]{margin-left:-11px}
 html body .calf>div:has(>[aria-label="Previous month"]){display:flex;align-items:center;flex:1 1 100%;gap:0;flex-wrap:nowrap}
 html body .calf>div>[aria-label="Previous month"]{margin-left:-10px}
 html body .calf>div:has(>[aria-label="Previous month"])>b{font-size:16px;font-weight:600;white-space:nowrap;letter-spacing:-.01em;padding:0 1px}
@@ -1023,19 +1092,27 @@ html body .calf>div:has(>[aria-label="Previous month"])>button:not([aria-label])
 html body table.ui-lg>tbody>tr.ui-dh>th{position:static;padding:18px 10px 7px;border:0;border-bottom:1px solid var(--border-soft);background:none;box-shadow:none;
   text-align:left;font:600 13px/1.3 var(--ui-f);letter-spacing:0;text-transform:none;color:var(--text-primary);white-space:nowrap}
 html body table.ui-lg>tbody:first-of-type>tr.ui-dh>th{padding-top:8px}
-html body .ui-dh-in{display:flex;align-items:baseline;gap:14px}
+html body .ui-dh-in{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 14px}   /* a long day's totals go under its name, never out of the card */
 html body .ui-dh-t{font-weight:500;color:var(--text-secondary);font-variant-numeric:tabular-nums}
 html body .ui-dh-t b{font-weight:600}
-@media (max-width:640px){
+@media (max-width:1000px){
   html body table.ui-lg>tbody>tr.ui-dh{display:block;padding:22px 10px 6px;border:0;border-radius:0}
   html body table.ui-lg>tbody:first-of-type>tr.ui-dh{padding-top:4px}
   html body table.ui-lg>tbody>tr.ui-dh>th{display:block;padding:0;border:0;font-size:15px}
   html body .ui-dh-in{justify-content:space-between}
   html body .ui-dh-t{font-size:13px}
-  html body table.ui-lg>tbody>tr:last-child{border-bottom-color:transparent}
+  html body table.ui-lg>tbody>tr:last-child,html body table.ui-lg>tbody>tr.ui-dh{background-image:none}
 }
-/* the summary line under a row (UI.segs) wraps only between its parts (.ui-part), never inside "48 g fat" */
-html body .ui-part{display:inline-block;max-width:100%}
+/* the summary line under a row (UI.segs) wraps only between its parts (.ui-part), never inside "48 g fat". Each part has
+   its dot in front, in a box of one width (the first one's is empty); the line starts that much to the left and is
+   clipped there, so no line starts or ends with a dot. A part longer than the line goes on under its own words, past the
+   dot's box (the hanging indent), where nothing is clipped. At the start of a list item it is a box on the item's own
+   line, or the clip would take the item's number with it */
+html body .ui-segs{--sg:.85em;display:block;margin-left:calc(-1*var(--sg));clip-path:inset(0 0 0 var(--sg))}
+html body :is(ol,ul)>li>.ui-segs:first-child{display:inline-block;vertical-align:top}
+html body .ui-part{display:inline-block;box-sizing:border-box;max-width:100%;padding-left:var(--sg);text-indent:calc(-1*var(--sg))}
+html body .ui-part>*{text-indent:0}
+html body .ui-part>i:first-child{display:inline-block;width:var(--sg);text-align:center;font-style:normal;white-space:nowrap}
 /* ---------- a chart read with a finger, a month calendar swiped (ui.js, ARCHITECTURE.md 2hh) ---------- */
 /* up and down still scroll the page from a chart or a calendar; sideways is theirs. A held press selects nothing */
 html body :is(svg.chart,svg.radar){touch-action:pan-y;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
@@ -1070,11 +1147,11 @@ html body .cal.ui-cal-r{animation:ui-cal-r .28s var(--ui-ease) both}
 html body .cal.ui-cal-l{animation:ui-cal-l .28s var(--ui-ease) both}
 @media (prefers-reduced-motion:reduce){.ui-rd-pop{transition:none}html body .cal:is(.ui-cal-r,.ui-cal-l){animation:none}}
 @media (prefers-reduced-transparency:reduce){.ui-rd-pop{background:var(--float-solid);-webkit-backdrop-filter:none;backdrop-filter:none}}
-/* a log row swiped to delete (2ii), on phones, where a log row is a two-line grid: the app's own delete rides in each
+/* a log row swiped to delete (2ii), where a log row is a two-line grid (1000 px and under): the app's own delete rides in each
    row, hidden (.ui-lgdel); while a row slides it clips what slides off (.ui-lg-sw), and a red Delete widens on its right
    (td.ui-lg-act, out of the row's flow); past the point where letting go deletes, its label keeps to its left edge */
 html body :is(.ui-lgdel,.ui-lgagain){display:none!important}
-@media (max-width:640px){
+@media (max-width:1000px){
   html body table.ui-lg>tbody>tr:has(.ui-lgdel,.ui-lgagain){touch-action:pan-y}
   html body table.ui-lg>tbody>tr.ui-lg-sw{position:relative;overflow:hidden;overflow:clip}
   html body table.ui-lg>tbody>tr>td.ui-lg-act{position:absolute;top:4px;bottom:4px;right:0;width:0;box-sizing:border-box;display:flex!important;align-items:center;justify-content:center;
@@ -1105,7 +1182,7 @@ html body .ui-cm-pop>.ui-cm-it:focus-visible{outline:1px solid var(--accent);out
 html body .ui-cm-pop>.ui-cm-sep{flex:none;height:1px;margin:4px 12px;background:var(--ui-line)}
 @keyframes ui-cm-in{from{opacity:0;transform:scale(.92)}}
 html body table.ui-lg>tbody>tr.ui-cm-row>td{background-color:color-mix(in srgb,var(--text-muted) 13%,transparent)}
-@media (max-width:640px){
+@media (max-width:1000px){
   html body table.ui-lg>tbody>tr.ui-cm-row{background-color:color-mix(in srgb,var(--text-muted) 13%,transparent)}
   html body table.ui-lg>tbody>tr.ui-cm-row>td{background-color:transparent}
   html body table.ui-lg>tbody>tr:has(.ui-lgdel,.ui-lgagain){transition:transform .25s cubic-bezier(.2,.8,.2,1)}

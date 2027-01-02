@@ -146,9 +146,12 @@ t('undo: the toast\'s button runs the callback once, then hides',()=>{
     const pg=x=>`<section class="g">${card('a'+x,chart(2))}${card('b')}</section><section class="g">${card('c')}${card('d',chart(2))}</section>`;UI.paint(R,pg('!'));UI.animate(R);
     return R.querySelector('.card').textContent==='a!'&&!R.querySelector('.ui-draw')});
   R.remove()}
-t('hero log: "a · b · c" wraps between its parts: no line starts with a dot, and a short part ("42 g protein") stays whole',()=>{
-  const h=UI.hero({key:'k',title:'Today',log:[{at:Date.now(),tag:'Bowl',text:'Eggs · 921 kcal · 42 g protein · a much longer note about this meal'}]});
-  return h.includes('Eggs\u00A0· 921\u00A0kcal\u00A0· 42\u00A0g\u00A0protein\u00A0· a much longer note about this meal')});
+t('hero log: "a · b · c" wraps between its parts: each stays whole, and no dot shows at the start or the end of a line',()=>{
+  const s=html(UI.hero({key:'k',title:'Today',log:[{at:Date.now(),tag:'Bowl',text:'Eggs · 921 kcal · 42 g protein · a much longer note about this meal than fits'}]})),li=s.querySelector('li>span');
+  const P=[...li.querySelectorAll('.ui-part')],ok=P.map(x=>x.textContent).join('|')==='Bowl Eggs| · 921 kcal| · 42 g protein| · a much longer note about this meal than fits';
+  li.style.cssText='display:block;width:190px';const L=li.getBoundingClientRect().left,tops=P.map(x=>x.getBoundingClientRect().top),dot=P.map(x=>x.querySelector('i').getBoundingClientRect());
+  // on a line of its own or not: a part that starts a line has its dot left of the text, where the line is clipped
+  return ok&&new Set(tops).size>1&&P.every((x,i)=>!i||(tops[i]>tops[i-1]+4?dot[i].right<=L+1:dot[i].left>=L-1))&&/inset/.test(getComputedStyle(li.querySelector('.ui-segs')).clipPath)});
 t('hero: the same data gives the same HTML (no running ids), so paint can tell that nothing changed',()=>{const o={key:'k',title:'Today',stats:[{label:'A',value:'1'}],log:[{at:Date.now(),label:'x'}]};return UI.hero(o)===UI.hero(o)});
 
 document.getElementById('sum').textContent=`${pass} passed, ${fail} failed`;document.getElementById('sum').className=fail?'no':'ok';
@@ -210,7 +213,7 @@ t('gauge: nothing to show is an empty track with its label',()=>{const g=html(UI
 t('firstRun: an app with nothing in it yet puts its filters aside, and back',()=>{UI.firstRun(true);const a=document.documentElement.classList.contains('ui-first');UI.firstRun(false);return a&&!document.documentElement.classList.contains('ui-first')});
 // a log as a timeline (UI.filter(…).list, ARCHITECTURE.md 2gg) and its summary lines (UI.segs)
 const lgRows=()=>{const D=864e5,m=new Date(new Date().setHours(12,0,0,0)).getTime();
-  return [{at:m-2*D,v:1},{at:m,v:2},{at:m-D,v:3},{at:m+36e5,v:4},{at:m-D-6e4,v:5},{at:new Date(new Date().getFullYear()-1,5,3,9).getTime(),v:6}]};   // out of order on purpose
+  return [{at:m-2*D,v:1},{at:m,v:2},{at:m-D,v:3},{at:m+36e5,v:4},{at:m-D-6e4,v:5},{at:m-400*D,v:6}]};   // out of order on purpose
 const lgList=(F,o)=>F.list(F.apply(lgRows()),{at:r=>r.at,cols:2,per:3,prev:'data-a="pp"',next:'data-a="pn"',day:rs=>'n'+rs.length,row:(r,d)=>`<tr data-v="${r.v}" data-d="${d}"><td>${r.v}</td></tr>`,...o});
 const lgHeads=t=>[...t.querySelectorAll('tr.ui-dh')].map(r=>r.textContent),lgVs=t=>[...t.querySelectorAll('tr[data-v]')].map(r=>r.dataset.v).join();
 t('list: newest first under a header a day, its totals from all of the day\'s rows, a page at a time; a day over two pages heads both',()=>{
@@ -222,8 +225,8 @@ t('list: newest first under a header a day, its totals from all of the day\'s ro
   const ok2=pv&&nx&&pv.disabled&&!nx.disabled&&pv.getAttribute('aria-label')==='Previous page'&&/Page 1 of 2/.test(f.textContent.replace(/\s+/g,' '))&&/6 records/.test(f.textContent);
   // page 2: yesterday again, with the whole day's total, then the rest; Next is off at the last page
   const P=lgList(F,{page:1}),q=html(`<table>${P.body}</table>`),hs=lgHeads(q),vs=lgVs(q),g=html(P.foot);   // (html() reuses one stage: read each before the next)
-  const y=new Date(Date.now()-2*864e5).getFullYear(),y2=y===new Date().getFullYear()?'':', '+y;   // on January 1 and 2 the day before yesterday is last year's, and its header says so
-  const ok3=vs==='5,1,6'&&hs.length===3&&hs[0]==='Yesterdayn2'&&new RegExp('^[A-Z][a-z]{2}, [A-Z][a-z]{2} \\d{1,2}'+y2+'n1$').test(hs[1])&&new RegExp(', '+(new Date().getFullYear()-1)+'n1$').test(hs[2])
+  const y6=new Date(Date.now()-400*864e5).getFullYear();   // over 300 days back a day says its year; the day before yesterday never does, on January 1 either
+  const ok3=vs==='5,1,6'&&hs.length===3&&hs[0]==='Yesterdayn2'&&/^[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}n1$/.test(hs[1])&&new RegExp(', '+y6+'n1$').test(hs[2])
     &&/Page 2 of 2/.test(g.textContent.replace(/\s+/g,' '))&&!g.querySelector('[data-a=pp]').disabled&&g.querySelector('[data-a=pn]').disabled;
   // a page past the end shows the last one, and says so; one before the start, the first
   const ok4=lgList(F,{page:9}).page===1&&lgList(F,{page:-3}).page===0&&lgList(F,{page:NaN}).page===0&&html(`<table>${lgList(F,{page:9}).body}</table>`).querySelectorAll('tr[data-v]').length===3;
@@ -243,7 +246,7 @@ t('list: a row whose time can\'t be read goes under "No date", and the list stil
   return lgHeads(t).join('|')==='Todayn1|No daten2'&&t.querySelectorAll('tr[data-v]').length===3});
 t('segs: parts joined by " · " in spans that keep each part whole; empty parts dropped, 0 kept',()=>{
   const s=html(`<p>${UI.segs(['9:14 PM','',null,0,false,'48 g fat'])}</p>`),P=[...s.querySelectorAll('.ui-part')];
-  return P.length===3&&s.textContent==='9:14 PM · 0 · 48 g fat'&&P[2].textContent==='48 g fat'&&UI.segs([])===''&&/^\d{1,2}:\d{2} [AP]M$/.test(UI.tm(Date.now()))});
+  return P.length===3&&s.textContent==='9:14 PM · 0 · 48 g fat'&&P[2].textContent===' · 48 g fat'&&UI.segs([])===''&&/^\d{1,2}:\d{2} [AP]M$/.test(UI.tm(Date.now()))});
 // a chart read with a finger, a month calendar swiped (ARCHITECTURE.md 2hh): touches made here as pointer events
 t('readout: a chart column\'s title without its click hint, as what it is over what it says',()=>{
   const eq=(s,a,b)=>{const r=UI.readout(s);return r[0]===a&&r[1]===b};

@@ -62,10 +62,10 @@
   }
   // writes are gathered and sent in one transaction a moment later; a page that is going away sends them at once
   const pend = new Map(); let flushT = 0, leaving = false, reopening = null, reopens = 0, sending = 0;
-  // flush() answers once what is queued has landed, or can't land for now (no room in the database, or it stopped
-  // answering): a page that reloads itself waits for that, or a write to a key that lives in the database alone is lost
+  // flush() answers once what is queued has landed (true), or can't land for now (false: no room in the database, or it
+  // stopped answering): a page that reloads itself waits for that, or a write to a key that lives in the database alone is lost
   const waiting = [];
-  const settle = () => { if (!sending && (!pend.size || !reopening)) waiting.splice(0).forEach(r => r()) };
+  const settle = () => { if (!sending && (!pend.size || !reopening)) waiting.splice(0).forEach(r => r(!pend.size)) };
   function flush() {
     clearTimeout(flushT); flushT = 0;
     const answered = new Promise(r => waiting.push(r));

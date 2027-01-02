@@ -5,16 +5,16 @@
 
    How it works
    - The app keeps saving to localStorage exactly as before; it works offline.
-   - Each key is mirrored to one private GitHub gist, one file per key, encrypted on the device
-     (AES-GCM, key from your passphrase), so the gist holds nothing readable.
+   - Each key is mirrored to one private GitHub gist, a file per key and one for what changed since,
+     encrypted on the device (AES-GCM, key from your passphrase), so the gist holds nothing readable.
    - Sync is a merge, not an overwrite: records with an `id` are merged one by one, deletions
      travel as tombstones, and anything else is a three-way merge against the last synced copy.
      Entries made on two devices while offline both survive.
    - Runs on open, after every save (debounced), when the app comes back to the foreground and
      every few minutes. When another device changed something, the page reloads to show it, but
      never while a dialog is open.
-   - A key goes up whole, packed (gzip) before it is encrypted, and only when it changed; one the
-     gist still holds as this page last saw it isn't decrypted or merged again (ARCHITECTURE.md 2ww).
+   - Only what changed goes up, packed (gzip) before it is encrypted; a key the gist still holds
+     as this page last saw it isn't decrypted or merged again (ARCHITECTURE.md 2qq, 2ww).
    - Setup is shared by every app on the same site: set it up once per browser.
 
    Storage budget
@@ -194,11 +194,16 @@
   // argument limit), and then nothing syncs
   const b64 = u => { const a = new Uint8Array(u); let s = ''; for (let i = 0; i < a.length; i += 0x8000) s += String.fromCharCode.apply(null, a.subarray(i, i + 0x8000)); return btoa(s) };
   const unb64 = s => { const b = atob(s), u = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) u[i] = b.charCodeAt(i); return u };
-  /* What goes up is packed before it is encrypted (gzip). Every saved trade sends JOURNAL's file whole: after a year of
-     60 trades a day that is 4.2 MB, or 0.6 packed. A device still on a version from before January 2027 can't read a
-     packed one (it says the passphrase is wrong), so every device reads them from this version on, and writes them only
-     from ZIP on, when all of them have opened it. */
-  const ZIP = Date.UTC(2027, 1, 1);
+  /* What goes up is packed before it is encrypted (gzip), and it is what changed, not everything: a saved trade used to
+     send JOURNAL's whole file, 4.2 MB after a year of 60 trades a day, and GitHub keeps every version of it for good.
+     So a key has two files: its whole copy (NAME.enc) and, small, what has changed since (NAME.since): for each part of
+     the data (JOURNAL's trades, its notes) where its text starts to differ and what stands there now. That one says which
+     whole copy it belongs to (of: that one's iv) and how much the ones before it came to (sum, in characters). Once they
+     would come to as much as the whole copy, that one goes up anew.
+     v says how a file was written: 1 as it is, 2 packed, 3 packed and in two files. Versions from before January 2027
+     read only 1 (and say the passphrase is wrong), the first of January 1 and 2. So every device reads all three from
+     this version on, and writes the third only from ZIP on, when all of them have opened it. */
+  const ZIP = Date.UTC(2027, 1, 1), NONE = '{"v":3}', packs = () => Date.now() >= ZIP && 'CompressionStream' in window;
   const through = async (u, S) => new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(new S('gzip'))).arrayBuffer());
   let ck = null, ckFor = '';
   async function key() {
@@ -209,20 +214,72 @@
       raw, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
     ckFor = f; return ck;
   }
-  // v: how it was written, 1 plain or 2 packed
-  async function seal(text) {
-    const iv = crypto.getRandomValues(new Uint8Array(12)), zip = Date.now() >= ZIP && 'CompressionStream' in window;
+  async function seal(text, more) {
+    const iv = crypto.getRandomValues(new Uint8Array(12)), zip = packs();
     let u = enc.encode(text); if (zip) u = await through(u, CompressionStream);
     const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await key(), u);
-    return JSON.stringify({ v: zip ? 2 : 1, iv: b64(iv), ct: b64(ct) });
+    return JSON.stringify({ v: zip ? 3 : 1, ...more, iv: b64(iv), ct: b64(ct) });
   }
-  async function open(text) {
-    let o, u; try { o = JSON.parse(text) } catch (e) { throw oops('GitHub\'s answer was cut short', true) }
-    if (o.v > 2) throw new Error('Another device has a newer version of this app. Close this one and open it again');
-    if (o.v === 2 && !('DecompressionStream' in window)) throw new Error('This browser is too old to read what your other devices send. Update it');
-    try { u = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, await key(), unb64(o.ct))) }
+  function envelope(text) {
+    let o; try { o = JSON.parse(text) } catch (e) { throw oops('GitHub\'s answer was cut short', true) }
+    if (o.v > 3) throw new Error('Another device has a newer version of this app. Close this one and open it again');
+    if (o.v > 1 && !('DecompressionStream' in window)) throw new Error('This browser is too old to read what your other devices send. Update it');
+    return o;
+  }
+  async function unseal(o) {
+    let u; try { u = new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(o.iv) }, await key(), unb64(o.ct))) }
     catch (e) { throw new Error('Wrong passphrase for this gist') }
-    return JSON.parse(dec.decode(o.v === 2 ? await through(u, DecompressionStream) : u));
+    return dec.decode(o.v > 1 ? await through(u, DecompressionStream) : u);
+  }
+
+  /* ---------- what changed ---------- */
+  // a key's data in parts, each as text: its fields ('.trades'), or all of it ('*') when it is a list; '' the deletions
+  const parts = ({ data, del }) => { const p = new Map([['', JSON.stringify(del || [])]]);
+    if (isObj(data)) { for (const f in data) if (data[f] !== undefined) p.set('.' + f, JSON.stringify(data[f])) } else p.set('*', JSON.stringify(data));
+    return p };
+  const unite = p => { const o = {}; p.forEach((t, f) => { if (f[0] === '.') o[f.slice(1)] = JSON.parse(t) });
+    return { data: p.has('*') ? JSON.parse(p.get('*')) : o, del: JSON.parse(p.get('')) } };
+  // b as a change to a: where they start to differ, how much of a goes, what stands there instead
+  const cut = (a, b) => { let i = 0, j = 0; const n = Math.min(a.length, b.length);
+    while (i < n && a.charCodeAt(i) === b.charCodeAt(i)) i++;
+    while (j < n - i && a.charCodeAt(a.length - 1 - j) === b.charCodeAt(b.length - 1 - j)) j++;
+    return [i, a.length - i - j, b.slice(i, b.length - j)] };
+  const paste = (a, [i, n, t]) => a.slice(0, i) + t + a.slice(i + n);
+  // the parts that are another (0: gone), and the parts once those are in
+  const changes = (a, b) => { const x = {}; b.forEach((t, f) => { const was = a.get(f) ?? ''; if (was !== t) x[f] = cut(was, t) }); a.forEach((t, f) => { if (!b.has(f)) x[f] = 0 }); return x };
+  const changed = (a, x) => { const p = new Map(a); for (const f in x) if (x[f]) p.set(f, paste(p.get(f) ?? '', x[f])); else p.delete(f); return p };
+  // a part a line, its name first: JSON's text has no line breaks or tabs of its own
+  const lines = p => [...p].map(([f, t]) => JSON.stringify(f) + '\t' + t).join('\n');
+  const unlines = s => new Map(s.split('\n').map(l => { const i = l.indexOf('\t'); return [JSON.parse(l.slice(0, i)), l.slice(i + 1)] }));
+
+  // the whole copy (w) the gist holds for a key, in parts, kept to compare the next save with. One from before version 3
+  // has none: nothing can be added to it
+  const WHOLE = new Map();
+  async function whole(k, w) {
+    const c = WHOLE.get(k); if (c?.w === w) return c;
+    const o = envelope(w); if (!(o.v >= 3)) return null;
+    const n = { w, iv: o.iv, p: unlines(await unseal(o)) }; WHOLE.set(k, n); return n;
+  }
+  // a key's two files are handled as one text, a line each (their own texts have no line breaks)
+  const both = (w, s) => w ? s ? w + '\n' + s : w : null;
+  async function open(k, text) {
+    const [w, s] = text.split('\n'), a = await whole(k, w), e = envelope(w);
+    if (!a) return { ...JSON.parse(await unseal(e)), n: e.n };
+    const o = s ? envelope(s) : {};   // (changes to a whole copy that has been replaced say nothing any more)
+    return o.of === a.iv ? { ...unite(changed(a.p, JSON.parse(await unseal(o)))), n: o.n } : { ...unite(a.p), n: e.n };
+  }
+  // what goes up for a key the gist holds as text: { s } what changed since its whole copy, or { w } a whole copy anew
+  // (s then says nothing has changed since, if there was such a file)
+  async function send(k, m, text) {
+    const [w, s] = (text || '').split('\n');
+    if (!packs()) return { w: await seal(`{"data":${m.raw},"del":${JSON.stringify(m.del)}}`, { n: m.n }), s: s && NONE };
+    const p = parts(m), a = w ? await whole(k, w) : null;
+    if (a) {
+      const o = s ? envelope(s) : {}, sum = o.of === a.iv ? o.sum + s.length : 0, n = await seal(JSON.stringify(changes(a.p, p)), { n: m.n, of: a.iv, sum });
+      if (sum + n.length < w.length) return { s: n };
+    }
+    const n = await seal(lines(p), { n: m.n }); WHOLE.set(k, { w: n, iv: envelope(n).iv, p });
+    return { w: n, s: s && NONE };
   }
 
   /* ---------- gist ---------- */
@@ -249,7 +306,7 @@
     if (!o) throw oops('GitHub\'s answer was cut short', true);
     return o;
   }
-  const fname = k => k.replace(/[^\w.-]/g, '_') + '.enc';
+  const fname = k => k.replace(/[^\w.-]/g, '_') + '.enc', sname = k => fname(k).replace(/enc$/, 'since');
   async function fileText(f) {
     if (!f) return null;
     if (!f.truncated) return f.content;
@@ -258,29 +315,74 @@
     if (!r.ok) throw oops(`GitHub is busy (${r.status})`, true);
     return r.text;
   }
+  const held = async (files, k) => both(await fileText(files[fname(k)]), await fileText(files[sname(k)]));
 
-  /* ---------- last synced copy ----------
-     The three-way merge needs the last synced copy of each key. It is as big as the data itself, and every app on this
-     site shares one ~5 MB localStorage: the data plus these copies outgrew it after about two years of heavy use, and
-     then every save failed. So the copies live in IndexedDB; ones still in localStorage move over the first time they
-     are read. Without IndexedDB (rare) they stay in localStorage as before. */
+  /* ---------- last synced copies ----------
+     The three-way merge needs the copy this device and the gist both started from. It is as big as the data itself, and
+     every app on this site shares one ~5 MB localStorage: the data plus these copies outgrew it after about two years
+     of heavy use, and then every save failed. So the copies live in IndexedDB; ones still in localStorage move over the
+     first time they are read. While IndexedDB fails (rare) the last two are in localStorage instead.
+     What goes up is kept before it goes: its answer may never come (no signal, the app closed meanwhile) and the gist
+     have it all the same. Taken for not sent, an entry deleted after that came back, and a correction to it was undone.
+     So each file in the gist says which uploads are in it (n: for each device, the time of its last one), and the
+     newest copy kept here whose uploads are all in there is the one both started from. */
   // a connection the browser has closed (iOS closes them in an app left in the background) is opened again
   let idbP = null;
   const idb = () => idbP ??= new Promise((res, rej) => { const r = indexedDB.open('isx-sync', 1); r.onupgradeneeded = () => r.result.createObjectStore('base'); r.onsuccess = () => { r.result.onclose = () => { idbP = null }; res(r.result) }; r.onerror = () => { idbP = null; rej(r.error) } });
   const tx1 = (mode, f) => idb().then(db => new Promise((res, rej) => { const t = db.transaction('base', mode), q = f(t.objectStore('base')); t.oncomplete = () => res(q.result); t.onerror = t.onabort = () => rej(t.error) }));
   const tx = (mode, f) => tx1(mode, f).catch(() => { idbP = null; return tx1(mode, f) });
-  const baseSet = (k, v) => tx('readwrite', s => s.put(v, k)).catch(() => put(BASE(k), v));
+  const baseSet = (k, v) => tx('readwrite', s => s.put(v, k)).then(() => ls.removeItem(BASE(k)), () => put(BASE(k), v));
   // every app's, not only this page's: a copy another app kept made it read everything as deleted here the next time
   // this device joined. The lists of deletions go first, at once, and a copy without its list doesn't count (below)
-  const forget = () => { SEEN.clear(); [...Object.keys(ls), ...(get('isx.db.only') || [])].filter(k => /^isx\.sync\.(base|del)\./.test(k)).forEach(k => ls.removeItem(k)); return tx('readwrite', s => s.clear()).catch(() => {}) };
+  const forget = () => { SEEN.clear(); WHOLE.clear(); [...Object.keys(ls), ...(get('isx.db.only') || [])].filter(k => /^isx\.sync\.(base|del|at)\./.test(k)).forEach(k => ls.removeItem(k)); return tx('readwrite', s => s.clear()).catch(() => {}) };
   async function baseGet(k) {
-    // no list of deletions: this app hasn't synced since this device was connected (or its data was lost here, below)
-    if (ls.getItem(DEL(k)) == null) return null;
     const old = get(BASE(k));
     if (old != null) { try { await tx('readwrite', s => s.put(old, k)); ls.removeItem(BASE(k)) } catch (e) {} return old }
     // a copy that can't be read is not "never synced": merged without it, the gist's older values would replace the
     // changes made here, so nothing is synced this time
     try { return (await tx('readonly', s => s.get(k))) ?? null } catch (e) { throw oops('Could not read the last synced copy, so nothing was synced', true) }
+  }
+  // six places a key, taken in turn. at: the last copy the gist is known to have had, those before it: the ones before
+  // that; the place after it: what was sent and not answered yet. n: the uploads in each; all: those of every copy taken
+  // in here; d: the deletions sent and not answered yet
+  const AT = k => 'isx.sync.at.' + k, spot = (k, i) => i ? `${k}+${i}` : k, PLACES = 6, after = i => (i + 1) % PLACES;
+  // no list of deletions: this app hasn't synced since this device was connected (or its data was lost here, below).
+  // A list and no places: last synced by a version that kept one copy
+  const kept = k => ls.getItem(DEL(k)) == null ? { at: PLACES - 1, n: [], d: [], all: {} } : get(AT(k)) || { at: 0, n: [{}], d: [], all: {} };
+  const has = (a, b) => Object.keys(b).every(d => a[d] >= b[d]);   // all of b's uploads are in a
+  const union = L => { const o = {}; for (const n of L) for (const d in n) o[d] = Math.max(o[d] || 0, n[d]); return o };
+  const turnTo = (a, i) => { a.at = i; a.n[after(i)] = null; return a }, arrived = a => { a.d = []; return turnTo(a, after(a.at)) };
+  let me = '';
+  // one upload more, this device's. By the clock, not counted: a count can forget one that was never answered, and give
+  // its number to another
+  const next = (k, ...L) => {
+    const n = union([kept(k).all, ...L]); me ||= get('isx.sync.me') || ''; if (!me) put('isx.sync.me', me = Math.random().toString(36).slice(2, 8));
+    n[me] = Math.max(Date.now(), (n[me] || 0) + 1); return n;
+  };
+  // the copy both started from, for one in the gist with the uploads n in it: of those kept here, and those met in this
+  // sync (near), the newest that is all in there, and what only an older one has (two made apart, both in there). In none
+  // of them: the oldest. more: the records this device had after it; d: the deletions it sent, and no answer to that.
+  // No n (from a version that doesn't say which uploads are in it): all that the gist is known to have had
+  async function root(k, n, near = []) {
+    const a = kept(k), sent = after(a.at), L = [...near], more = new Set(); n ||= a.n[a.at] || {};
+    for (let d = PLACES; d > 0; d--) { const i = (a.at + 1 + d) % PLACES, m = a.n[i]; if (m && !L.some(c => has(c.n, m) && has(m, c.n))) L.push({ i, n: m, get: () => baseGet(spot(k, i)) }) }
+    let j = L.findIndex(c => has(n, c.n)); if (j < 0) j = L.length - 1; if (j < 0) return null;
+    const c = L[j]; for (const x of L.slice(0, j)) ids(await x.get(), more);
+    let data = await c.get(); for (const x of L.slice(j + 1)) if (has(n, x.n) && !has(c.n, x.n)) data = merge(undefined, await x.get(), data, new Set());
+    if (c.i === sent && has(n, c.n)) put(AT(k), arrived(a));
+    return { data, n: c.n, more, d: a.d };
+  }
+  // one goes in the next place: what was read from the gist or, with the deletions it listed (sent), what is sent to it.
+  // What the app saved lands first (a key that lives in the database alone has no other copy): next to one here with more
+  // in it, the rest would read as deleted
+  async function keep(k, c, sent, still) {
+    const a = kept(k); let i = after(a.at); if (!sent && a.n[i]) i = after(i);   // (one sent without an answer stays: it may have got there)
+    a.n[i] = null; if (!put(AT(k), a)) return false;
+    const save = async () => { const landed = await window.ISXDB?.flush?.(); return landed === false && (get('isx.db.only') || []).includes(k) ? false : baseSet(spot(k, i), c.data) };
+    const ok = await Promise.race([save(), new Promise(r => setTimeout(r, 8000, false))]); still(); if (ok === false) return false;
+    if (ok) a.n.forEach((n, j) => { if (j !== i && j !== a.at) { a.n[j] = null; ls.removeItem(BASE(spot(k, j))) } });   // (true: in localStorage)
+    a.n[i] = c.n; a.all = union([a.all, c.n]); if (sent) { const had = new Set(sent); a.d = c.del.filter(x => !had.has(x)) } else turnTo(a, i);
+    return put(AT(k), a) && put(DEL(k), c.del || []);
   }
 
   /* ---------- sync ---------- */
@@ -290,7 +392,7 @@
   function reread() {
     if (joining) return;
     const c = get(CFG); if (same(c, cfg)) return;
-    cfg = c; ck = null; SEEN.clear(); tries = 0; refused = false; clearTimeout(timer);
+    cfg = c; ck = null; SEEN.clear(); WHOLE.clear(); tries = 0; refused = false; clearTimeout(timer);
     if (cfg) { setState('idle'); schedule(200) } else setState('off');
   }
   addEventListener('storage', e => { if (e.storageArea === ls && (e.key === CFG || e.key == null)) reread() });
@@ -307,17 +409,18 @@
   // saved here at that moment (raw). While the gist still has that text it needn't be decrypted and merged again: what was
   // saved here since is all there is to send, and with nothing saved there is nothing to do
   const SEEN = new Map();
-  // one key brought together with what the gist holds (remote): base is the copy both started from, known the deletions
-  // made since. What it gives is saved here first; null when there is nothing to upload
-  function mix(k, base, known, remote) {
+  // one key brought together with what the gist holds (remote): from is the copy both started from, known the deletions
+  // made before. What it gives is saved here first; null when there is nothing to upload
+  function mix(k, from, known, remote) {
+    const base = from?.data ?? null, more = from?.more || new Set();
     let raw = ls.getItem(k), local = null; try { local = raw == null ? null : JSON.parse(raw) } catch (e) {}
     const rDel = remote?.del || [], have = ids(local), had = ids(base);
-    // ids that were in the last synced copy and are gone here were deleted on this device
+    // ids that were in the copies kept here and are gone here were deleted on this device
     // nothing here at all (never written, or lost) deletes nothing: the gist's records come back below
-    const gone = local == null ? [] : [...had].filter(i => !have.has(i));
+    const gone = local == null ? [] : [...had, ...more, ...(from?.d || [])].filter(i => !have.has(i));
     // ids deleted before and here again since the last sync were brought back on purpose (a backup restored after
     // Clear all): they stay. A device with no synced copy yet can't tell, so its deletions still apply
-    const back = base == null ? new Set() : new Set([...have].filter(i => !had.has(i)));
+    const back = base == null ? new Set() : new Set([...have].filter(i => !had.has(i) && !more.has(i)));
     const del = new Set([...known, ...gone, ...rDel].filter(i => !back.has(i)));
     const rData = remote ? remote.data : null;
     // the gist as both left it (one object, see SEEN), and nothing here that was deleted elsewhere: what's here stands
@@ -329,55 +432,74 @@
     if (moved) { if (!(k in pre) && !NORELOAD) pre[k] = local; if (!put(k, merged)) return null; raw = ls.getItem(k) }
     return { data: merged, del: [...del], moved, raw };
   }
+  const copy = ({ n, data }) => ({ n, get: () => data });
   async function pass() {
-    const url = `${API}/${cfg.gist}`, mine = cfg, files = {}, done = {}, read = {}, there = {};
+    const url = `${API}/${cfg.gist}`, mine = cfg, files = {}, done = {}, read = {}, there = {}, kin = {}, loose = new Set();
     // stopped, or set up anew, while this was under way: nothing more goes up, and what it knows isn't kept
     const still = () => { if (cfg !== mine || !same(get(CFG), mine)) throw oops('The sync setup changed', true) };
     let g = await gh(url), here = false;
     for (const k of KEYS) {
-      const text = await fileText(g.files[fname(k)]), old = SEEN.get(k), as = old && old.text === text ? old : null;
-      // without its list of deletions, the last synced copy no longer counts (baseGet): read anew, as if just joined
+      const text = await held(g.files, k), old = SEEN.get(k), as = old && old.text === text ? old : null;
+      // without its list of deletions, the last synced copy no longer counts (kept): read anew, as if just joined
       const joined = ls.getItem(DEL(k)) != null;
       if (as && joined && as.raw === ls.getItem(k)) continue;
-      const remote = as ? as.remote : text ? await open(text) : null, base = as && joined ? remote.data : await baseGet(k);
+      const remote = as ? as.remote : text ? await open(k, text) : null, from = as && joined ? remote : await root(k, remote?.n);
       there[k] = text;
       // a deletion lasts as long as the gist lists it: once another device brings the record back (mix), this one
       // forgets it too instead of deleting the record again
       const listed = new Set(remote?.del || []), known = get(DEL(k), []).filter(i => !remote || listed.has(i));
-      const m = mix(k, base, known, remote); if (!m) continue;
-      here ||= m.moved; done[k] = m; read[k] = { text, remote };
+      const m = mix(k, from, known, remote); if (!m) continue;
+      here ||= m.moved; done[k] = m;
       if (!remote || !same(m.data, remote.data) || m.del.length !== (remote.del || []).length) files[k] = m;
+      if (remote) {
+        // what the gist holds is in what is saved here now: that is where both start from next time
+        const had = from?.data != null && (remote.n ? has(from.n, remote.n) : same(from.data, remote.data)); m.n = remote.n ??= from?.n || {};
+        if (!had && !await keep(k, remote, null, still)) loose.add(k);
+      }
+      // the copies met in this sync, the newest first
+      read[k] = { text, n: m.n || {}, del: remote?.del || [] }; kin[k] = [remote, from].filter(c => c?.data != null).map(copy);
     }
     // GitHub takes two uploads made at the same moment and keeps the later one. Its answer says which version the upload
     // replaced: another than the one read above, and a device's changes (an edit, a deletion) lie under this one's. They
     // are read from that version, brought together with what is here, and uploaded again
     for (let n = 0; n < 4 && Object.keys(files).length; n++) {
-      const up = {}; for (const k in files) { up[fname(k)] = { content: await seal(`{"data":${files[k].raw},"del":${JSON.stringify(files[k].del)}}`) }; delete files[k] }
+      const up = {}, sent = {}, on = {};   // on: the whole copy it held when this was sent
+      // the gist's text for a key with what was sent in its place
+      const now = (k, text) => { const [w, s] = (text || '').split('\n'); return both(sent[k].w ?? w, sent[k].s ?? s) };
+      for (const k in files) {
+        const c = files[k]; c.n = next(k, c.n); kin[k].unshift(copy(c)); if (await keep(k, c, read[k].del, still)) loose.delete(k); else loose.add(k);
+        on[k] = there[k]?.split('\n')[0]; const o = sent[k] = await send(k, c, there[k]); delete files[k];
+        if (o.w) up[fname(k)] = { content: o.w }; if (o.s) up[sname(k)] = { content: o.s };
+      }
       still();
       const was = g.history?.[0]?.version, r = await gh(url, { method: 'PATCH', body: JSON.stringify({ files: up }) });
-      for (const k in done) if (up[fname(k)]) there[k] = up[fname(k)].content;
-      const [now, under] = (r.history || []).map(h => h.version);
-      if (!was || !under || now === was || under === was) break;
+      for (const k in sent) { there[k] = now(k, there[k]); if (!loose.has(k)) put(AT(k), arrived(kept(k))) }
+      const [top, under] = (r.history || []).map(h => h.version);
+      if (!was || !under || top === was || under === was) break;
       const t = await gh(`${url}/${under}`);
-      for (const k in done) {
-        const text = up[fname(k)] && await fileText(t.files[fname(k)]); if (!text || text === read[k].text) continue;
-        // both started from the version read above
-        const remote = await open(text), m = mix(k, read[k].remote?.data ?? null, done[k].del, remote); if (!m) continue;
-        here ||= m.moved; read[k] = { text, remote };
-        if (!same(m.data, done[k].data) || m.del.length !== done[k].del.length) files[k] = m;
+      for (const k in sent) {
+        const text = await held(t.files, k); if (!text || text === read[k].text) continue;
+        // (from a version that doesn't say which uploads are in it: both started from what was read above. One of this
+        // device's own, arrived late, has nothing new in it)
+        const remote = await open(k, text), n = remote.n ??= read[k].n; if (has(done[k].n, n) && !has(read[k].n, n)) continue;
+        const m = mix(k, await root(k, n, kin[k]), done[k].del, remote); if (!m) continue;
+        kin[k].unshift(copy(remote)); if (!await keep(k, remote, null, still)) loose.add(k);
+        // changes sent for a whole copy the other device had just replaced belong to none: they go up again
+        const astray = !sent[k].w && text.split('\n')[0] !== on[k];
+        here ||= m.moved; read[k] = { ...read[k], text, n }; there[k] = now(k, text); m.n = union([done[k].n, n]);
+        if (astray || !same(m.data, done[k].data) || m.del.length !== done[k].del.length) files[k] = m;
         done[k] = m;
       }
       g = r;
     }
     still();
-    // the last synced copy is what the gist now holds, so it is kept only once the upload has worked: kept before it,
-    // a failed upload made the next sync take the gist's older values over the changes made here. One that can't be kept
-    // is forgotten (see baseGet): next to an older one, an edit from another device would look like a conflict and lose
+    // a copy that couldn't be kept: the ones from before don't count either (see kept), because next to an older one an
+    // edit from another device would look like a conflict and lose
     for (const k in done) {
-      const { data, del, raw } = done[k];
-      if (await baseSet(k, data) === false) ls.removeItem(DEL(k)); else put(DEL(k), del);
+      const { data, del, n, raw } = done[k];
+      if (loose.has(k)) ls.removeItem(DEL(k)); else put(DEL(k), del);
       // (four uploads in a row met another device's: what they brought together is still to go up, in half a second)
-      if (files[k]) { SEEN.delete(k); again = true } else SEEN.set(k, { text: there[k], remote: { data, del }, raw });
+      if (files[k]) { SEEN.delete(k); again = true } else SEEN.set(k, { text: there[k], remote: { data, del, n }, raw });
     }
     return here;
   }
@@ -390,7 +512,7 @@
       return setState('error', 'The database on this device isn\'t answering, so nothing was synced. Close the app and open it again');
     if (busy) { again = true; return }
     if (!navigator.onLine) return setState('offline');
-    busy = true; clearTimeout(timer); if (tries < 4) setState('busy');
+    busy = true; clearTimeout(timer); timer = 0; if (tries < 4) setState('busy');
     let next = 0;
     try {
       const here = await turn(() => cfg ? pass() : false);
@@ -409,7 +531,7 @@
       if (next && cfg) schedule(next);
     }
   }
-  function schedule(ms = DEBOUNCE) { clearTimeout(timer); timer = setTimeout(sync, ms) }
+  function schedule(ms = DEBOUNCE) { clearTimeout(timer); timer = setTimeout(() => { timer = 0; sync() }, ms) }
   // another device changed the data: reload to show it, but not under an open dialog or mid-typing
   function reloadWhenIdle() {
     if (!pending) return;
@@ -456,7 +578,7 @@
       } else {
         // a wrong passphrase is said now, by any of the apps' files, before an app that has none there uploads with it
         const g = await gh(`${API}/${cfg.gist}`), f = Object.keys(g.files || {}).find(n => /\.enc$/.test(n));
-        if (f) await open(await fileText(g.files[f]));
+        if (f) await unseal(envelope(await fileText(g.files[f])));
       }
       // a fresh connection starts from "nothing synced yet": everything here is merged in, nothing is deleted. Before the
       // setup is kept: the other open apps start syncing the moment it is
@@ -579,7 +701,7 @@
           <p>Keep every app the same on your phone and your computer. Your data is encrypted on this device before it leaves.</p>
           <div class="seg" role="tablist" aria-label="How to connect"><button type="button" role="tab" aria-selected="${mode === 'new'}" data-m="new" class="${mode === 'new' ? 'on' : ''}">First device</button><button type="button" role="tab" aria-selected="${mode === 'code'}" data-m="code" class="${mode === 'code' ? 'on' : ''}">I have a sync code</button></div>
           ${mode === 'new' ? `<p>Your data goes to a private, encrypted gist on your GitHub. You need a GitHub token that can only touch gists:
-            <a href="${NEWTOKEN}" target="_blank" rel="noopener">create one here</a> (classic token, scope <b>gist</b>, expiration <b>No expiration</b>: the 30 days it offers would stop sync after a month).</p>
+            <a href="${NEWTOKEN}" target="_blank" rel="noopener">create one here</a> (classic token, scope <b>gist</b>, expiration <b>No expiration</b>: the 30&nbsp;days it offers would stop sync after a month).</p>
             <label for="isx-sd-token">GitHub token</label><input id="isx-sd-token" name="token" autocomplete="off" spellcheck="false" placeholder="ghp_…">
             <label for="isx-sd-pass">Passphrase</label><input id="isx-sd-pass" name="pass" type="password" autocomplete="new-password"><small class="hint">It encrypts your data. Write it down.</small>
             <label for="isx-sd-gist">Existing gist id <span>(optional)</span></label><input id="isx-sd-gist" name="gist" autocomplete="off" spellcheck="false"><small class="hint">Leave it blank to create one.</small>`
@@ -639,7 +761,9 @@
     // the setup came back with the rest of the data (db.js: a browser that lost its localStorage)
     window.ISXDB?.ready.then(reread);
     setInterval(() => { if (cfg && !document.hidden) sync() }, EVERY);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) return; reread(); if (cfg && Date.now() - last > 15e3) sync() });
+    // what is waiting goes up as you leave: an app in the background is put to sleep within seconds, and an entry made
+    // just before stayed on the phone until that app was opened again
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { if (timer && cfg) sync(); return } reread(); if (cfg && Date.now() - last > 15e3) sync() });
     addEventListener('online', () => cfg && sync());
     setInterval(paint, 30e3);
   }

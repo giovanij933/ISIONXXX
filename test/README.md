@@ -14,8 +14,8 @@ For each app, in Chromium at 390 px and 1440 px (and on an iPhone-sized screen i
    connection for this step, because the browser's offline switch doesn't block a service worker's own requests.
 4. **Corrupted data.** Each saved `localStorage` key is set to broken JSON (`{"broken`) and then to a wrong-typed
    value (`42`). The app must still start.
-5. **Touch targets** (390 px, as a touch screen). No labelled control is under 30 px. `ui.css`'s touch rules aim
-   for 44 px, Apple's guideline.
+5. **Touch targets** (390 px, as a touch screen). No labelled control is under 30 px, counting the room around it
+   that answers a finger too. `ui.css`'s touch rules aim for 44 px, Apple's guideline.
 6. **Opening doesn't jump** (390 px, sample data, CPU 4x slower). Nothing may move after the first frame: a layout
    shift over 0.05 is reported (medium). `ui.css` keeps each page hidden until its app has drawn itself.
 7. **A tap doesn't redo the whole page** (390 px, sample data). Drawing the page again with nothing changed must
@@ -80,6 +80,22 @@ Reduce Motion is on, so the backdrop is a still frame and two shots of the same 
 iOS Safari, so a pass makes an iPhone-only bug less likely, not impossible. An app's run checks that app and TODAY;
 the shell's run checks all seven. `BROWSER=chromium CHROME=<path> node webkit.test.js` runs the same checks in
 Chromium, for working on the file where WebKit isn't installed.
+
+## How it reads
+
+`look.test.js` fills every app with a year of sample data, then reads each page at 360, 402, 744, 1024 and 1280 px and
+each of its sheets at the first and the last width, 104 in all, against the rules in ARCHITECTURE.md 2zz. It fails on:
+- **a number cut** from its minus, its fraction or its unit at a line's end; a dot left at a line's start or end; a hyphen
+  for a minus; a count over 999 without its comma; a length of time written another way;
+- **a gap** between two cards that isn't 14 px, **a card's title** in another size, **text** under 8.5 px;
+- **a page or a log that scrolls sideways**, text less than 10 px from its card's edge or over other text, a name cut
+  short in a phone's log, one figure left alone on a line under the others, a day that isn't right under its bar;
+- **a sheet that doesn't open at its top**, or doesn't open;
+- **a button a finger can miss**: under 44 px with the room around it that counts as the button.
+
+A page or a sheet is read once it has come to rest, however long that takes on a busy machine. Each line says the app,
+the width, the card or sheet and the words. `node look.test.js JOURNAL` reads one app, `WIDTHS=390,1366` other
+screens, `AT=2027-01-04T09:45:00` another moment. A new sheet goes in its `SHEETS` table.
 
 Every run also runs `db.test.js`, the tests for `db.js`, the layer that keeps every app's data in IndexedDB.
 They cover:
@@ -211,7 +227,7 @@ the card moves while it reads, and lifting puts the card back as it was (the 2hh
 shows). In JOURNAL, MEDITATE, TRAINING, NUTRITION and REWIRE a log row swiped part way stays open over an 88 px
 Delete and opens no entry; a tap on it closes it and opens nothing; Delete deletes the row and offers Undo, and Undo
 brings it back; past half the row Delete says it will delete, and letting go deletes it at once, with Undo; a tap on
-a row still opens its entry. LEARN's lessons have no delete and don't swipe. `ui.test.html` checks a made-up chart
+a row still opens its entry; and on an upright tablet, whose log is in the same rows, a row swipes too. LEARN's lessons have no delete and don't swipe. `ui.test.html` checks a made-up chart
 card whose bars come before its columns: the label and number say each column (the sign's colour, the column's own
 bar lit), a value too long shrinks to 13 px and ends in "…" inside the card, nothing moves, and lifting puts the
 card's markup back exactly; and that the swipe's hidden delete (`.ui-lgdel`) never shows, even under an app's button
@@ -238,6 +254,12 @@ page. Playwright does that when a tap hits something other than it aimed at, the
 the first tap's press ran on, its menu opened with no finger down, and the second tap only closed it, so the 2ff check
 timed out on about one run in four.
 
+And what the apps say (2zz), which `look.test.js` can't judge: JOURNAL's log has a trade's note as the word note, on a
+phone and on a computer, its hours say AM and PM once each, and its plan has a picture beside the day's notes and the
+week's review; REWIRE names a busiest hour only when one hour has more urges than any other, and more than one; MIND
+counts its goal weeks from the first session; LEARN's bar stays at the top as a lesson scrolls, and its step buttons show
+once, along the bottom of a phone and in the bar on a computer.
+
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub. Sample
 data from TODAY replaces your own habit and note on every device; a device joining keeps the gist's good habits (its
 empty start used to wipe them everywhere) and keeps what it logged before joining.
@@ -250,10 +272,18 @@ JOURNAL open twice, each page taking on what the other saved; four fills alike t
 the phone, where the next sync deleted every record on every device; the same records in another order, never uploaded
 again; and a dropped signal (tried again, no red) against a token that ran out (red, and replaced in the sheet). And a
 year of trades still going up on a signal that takes longer than a minute for it.
-And a year of 60-trade days kept quick (2ww): from February 2027 what goes up is packed, and both forms are read; with
+And a year of 60-trade days kept quick and small (2ww): from February 2027 what goes up is packed, then only what
+changed, and every form is read; trades typed one by one each go up under 1 KB, and a device joining has them all; with
 nothing changed a sync reads nothing again; four uploads in a row that each met another device's still end with
 everything on both; an entry listed twice is one entry, kept; and on 12,000 made-up pairs of edits the merge loses
 nothing recorded, brings nothing deleted back and leaves both devices the same.
+And what a weak signal does (2qq): an upload that got there and was never answered, the app closed after it or not,
+undoes no correction and brings back no deleted entry; an entry goes up as you leave the app. `exchange.js` takes this
+further: two or three made-up devices, run on `sync.js`'s own code with a made-up GitHub, make, edit and delete entries
+at random and sync at the same moment, while requests and answers get lost, pages close half way and a device's
+database fails for a while. In the end every entry and edit has to be on every device, every deleted one gone, and
+nothing left to send. It says what happened to the first entry that isn't. `exchange(source, { rounds, devices, lost,
+seed })` runs more rounds, or others.
 And the sample taken out on one device (2oo): after a round of syncs both hold one session and one trade, the ones
 added on each, and nothing of the sample comes back.
 Then TODAY on a second device, which takes what sync brings without reloading: Undo on a check-out sync brought, the
@@ -335,6 +365,7 @@ SITE=$PWD/site node personal.test.js                 # the personal homepage
 SITE=$PWD/site node checkin.test.js                  # TODAY's sleep (check-out and check-in)
 SITE=$PWD/site node learn.test.js                    # LEARN's figures from the apps' samples
 SITE=$PWD/site node stored.test.js                   # saved data stays text in every app and TODAY
+SITE=$PWD/site node look.test.js                     # how every page and sheet reads, at five widths
 node csp.js --fix ../../MEDITATE                     # after editing an app's own script: its policy's fingerprints
 ```
 
