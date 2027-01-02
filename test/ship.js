@@ -105,9 +105,11 @@ const settle=async(p,ms)=>{await p.waitForLoadState('load').catch(()=>{});await 
         await p.goto(app==='ISIONXXX'?URL+'#today':URL);await settle(p,1500);const cls=await p.evaluate(()=>window.__cls||0);
         await cdp.send('Emulation.setCPUThrottlingRate',{rate:1});
         if(cls>0.05)I('medium','layout',`@${w}: the page jumps while it opens (layout shift ${cls.toFixed(2)}; under 0.1 is good)`)}
-      // a touch screen: no labelled control under 30 px (ui.css's touch rules aim for 44; Apple's guideline is 44 pt)
-      if(w<700){const small=await p.evaluate(()=>[...document.querySelectorAll('button,a[href],select,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),[role=button]')].filter(e=>{const r=e.getBoundingClientRect(),cs=getComputedStyle(e);
-          return r.width>0&&r.height>0&&cs.visibility==='visible'&&!e.closest('svg')&&!(e.tagName==='A'&&cs.display==='inline')&&Math.min(r.width,r.height)<30})
+      // a touch screen: no labelled control under 30 px (ui.css's touch rules aim for 44; Apple's guideline is 44 pt). What
+      // counts is what a finger hits: a control can be drawn thinner and reach past its edges with an ::after
+      if(w<700){const small=await p.evaluate(()=>[...document.querySelectorAll('button,a[href],select,input:not([type=checkbox]):not([type=radio]):not([type=hidden]),[role=button]')].filter(e=>{const r=e.getBoundingClientRect(),cs=getComputedStyle(e),a=getComputedStyle(e,'::after');
+          const out=(x,y)=>a.content!=='none'&&a.position==='absolute'&&cs.position!=='static'?Math.max(0,-parseFloat(a[x])||0)+Math.max(0,-parseFloat(a[y])||0):0;
+          return r.width>0&&r.height>0&&cs.visibility==='visible'&&!e.closest('svg')&&!(e.tagName==='A'&&cs.display==='inline')&&Math.min(r.width+out('left','right'),r.height+out('top','bottom'))<30})
           .map(e=>{const r=e.getBoundingClientRect();return `${(e.getAttribute('aria-label')||e.textContent||e.tagName).trim().replace(/\s+/g,' ').slice(0,28)} ${Math.round(r.width)}×${Math.round(r.height)}`}));
         if(small.length)I('medium','touch',`@${w}: ${small.length} control${small.length>1?'s':''} under 30 px on a touch screen, e.g. ${[...new Set(small)].slice(0,4).join('; ')}`)}
       // a tap must not redo the whole page. Counted in elements and pixels, not milliseconds, so any machine agrees:

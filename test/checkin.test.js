@@ -591,7 +591,7 @@ async function main() {
     await rf.evaluate(() => { sample(); S.log.push({ id: 'lg1', at: Date.now() - 6e4, t: 'resist', b: S.bad[0].id, int: 4, trig: 'Stress', mins: 5, g: 'Study session', note: 'Took a walk to the library instead.' }); save(); render() });
     const logRow = () => rf.evaluate(() => { const c = [...document.querySelectorAll('.card')].find(c => c.querySelector('.h')?.textContent === 'Log'), t = c.querySelector('table');
       const vis = x => getComputedStyle(x).display !== 'none', L = x => Math.round(x.getBoundingClientRect().left), r = t.querySelector(':scope>tbody>tr:not(.ui-dh)');   // the first entry, under its day's header (2gg)
-      return { th: [...t.tHead.rows[0].cells].filter(vis).map(L), td: [...r.cells].filter(vis).map(L), lp: r.querySelector('.lp').innerText.replace(/\s+/g, ' ') } });
+      return { th: [...t.tHead.rows[0].cells].filter(vis).map(L), td: [...r.cells].filter(vis).map(L), lp: r.querySelector('.lp').innerText.replace(/\s+/g, ' ').replace(/ ?· ?/g, ' · ') } });
     await p.setViewportSize({ width: 1280, height: 900 }); await rf.evaluate(() => render()); await p.waitForTimeout(300);
     const w = await logRow();
     assert.deepEqual(w.td, w.th, 'each cell starts where its heading does');
@@ -692,7 +692,7 @@ async function main() {
     assert.deepEqual(await rows(), [], 'one habit to break: no Urge in its row');
     await p.evaluate(() => { S.bad.push({ ...S.bad[0], id: 'b2', name: 'Scrolling' }); save(); render() }); await p.waitForTimeout(700);
     assert.deepEqual(await rows(), [{ v: await p.evaluate(() => S.bad[0].id), pri: false }, { v: 'b2', pri: false }], 'two: a plain Urge in each row');
-    assert.deepEqual(await settled(p, main, x => x.length === 1), ['Urge'], 'two: still one main button');
+    assert.deepEqual((await settled(p, main, x => x.length === 1)).map(b => b.replace(/^\W+/, '')), ['Urge'], 'two: still one main button');
     await p.click('.nxh .trow [data-v=b2]'); await p.waitForTimeout(400);
     assert.equal(await p.evaluate(() => document.querySelector('#ub .on')?.dataset.b), 'b2', "a row's Urge opens the form on its habit");
   });
@@ -809,7 +809,7 @@ async function main() {
     const log = () => p.evaluate(() => { const t = document.querySelector('table.ui-lg'), vis = e => e?.getClientRects().length ? e : null;
       return { heads: [...t.querySelectorAll('thead .ui-lf')].map(e => e.textContent.slice(0, -1)), n: t.rows[0].cells.length, cells: [...new Set([...t.querySelectorAll('tbody tr:not(.ui-dh)')].map(r => r.querySelectorAll('td:not(.lp)').length))],
         rows: [...t.querySelectorAll('tbody tr:not(.ui-dh)')].map(r => { const M = S.trades.find(x => x.id === r.querySelector('[data-a=edit]').dataset.v).mistakes, k = vis(r.querySelector('.lmk')), l = vis(r.querySelector('.lp')), say = M.length === 1 ? '1 mistake' : M.length + ' mistakes';
-          return [k && k.textContent === say && k.title === M.join(', '), l && l.lastElementChild.textContent === say] }) } });
+          return [k && k.textContent === say && k.title === M.join(', '), l && [...l.querySelectorAll('.ui-part')].some(x => x.textContent === ' · ' + say)] }) } });
     const heads = ['Time (local)', 'Account', 'Contract', 'Side', 'Qty', 'Entry', 'Exit', 'Duration', 'Fee', 'Comm', 'P&L (net)'];
     for (const [w, want] of [[1440, [true, null]], [402, [null, true]]]) { await p.setViewportSize({ width: w, height: 874 }); await p.waitForTimeout(200); const l = await log();
       assert.deepEqual([l.heads, l.n, l.cells], [heads, 12, [12]], `${w} px: the log's columns`); assert.ok(l.rows.length > 3); for (const r of l.rows) assert.deepEqual(r, want, `${w} px: a trade's mistakes`) }
@@ -1173,8 +1173,8 @@ async function main() {
       assert.ok(L.heads.every(h => /^(Today|Yesterday|[A-Z][a-z]{2}, [A-Z][a-z]{2} \d{1,2}(, \d{4})?)/.test(h)), `${name}: days read Today, Yesterday, Mon, Dec 7: ${L.heads.slice(0, 3)}`);
       assert.equal(L.rows, 20, `${name}: 20 rows to start`);
       assert.ok(L.lp.every(x => /^\d{1,2}:\d{2} [AP]M/.test(x)), `${name}: under a day, a row gives its time alone: ${L.lp[0]}`);
-      const m = L.foot.match(/^< Page 1 of (\d+) >(\d+) records?/);
-      assert.ok(m && +m[1] === Math.ceil(m[2] / 20) && +m[1] > 1, `${name}: the pager, Page 1 of as many twenties as there are rows: ${L.foot}`);
+      const m = L.foot.match(/^< Page 1 of (\d+) >(\d{1,3}(?:,\d{3})*) records?/), all = m && +m[2].replace(/,/g, '');
+      assert.ok(m && +m[1] === Math.ceil(all / 20) && +m[1] > 1, `${name}: the pager, Page 1 of as many twenties as there are rows: ${L.foot}`);
       assert.deepEqual(L.broken, [], `${name}: no part of a summary line breaks in two`);
       assert.ok(await p.locator(PREV).isDisabled(), `${name}: on page 1, Previous is off`);
       // a keyboard press on Next: page 2, focus still on Next; a day that runs over from page 1 heads page 2 with the
@@ -1191,7 +1191,7 @@ async function main() {
       };
       assert.equal(await go(NEXT, 2), 'Next page', `${name}: after Next, focus stays on Next`);
       const L2 = await log();
-      assert.equal(L2.rows, Math.min(20, m[2] - 20), `${name}: page 2 holds the next 20 rows`);
+      assert.equal(L2.rows, Math.min(20, all - 20), `${name}: page 2 holds the next 20 rows`);
       assert.equal(L2.heads.length, L2.bodies, `${name}: page 2: every day starts with its header`);
       assert.ok(L2.lp.every(x => /^\d{1,2}:\d{2} [AP]M/.test(x)), `${name}: page 2: a row gives its time alone`);
       assert.notDeepEqual(L2.lp, L.lp, `${name}: page 2 shows other rows`);
@@ -1323,6 +1323,11 @@ async function main() {
       await lift(600); s = await until(p, state, s => s.undo && !s.ids.includes(b.id));
       assert.ok(!s.ids.includes(b.id) && s.undo, `${name}: a full swipe deletes the row at once, with Undo`);
       await p.locator('.ui-undo.ui-on .ui-undo-b').tap(); await p.waitForTimeout(500);
+      // an upright tablet's log is in the same rows (2zz), and they swipe too
+      await p.setViewportSize({ width: 820, height: 1180 }); await p.waitForTimeout(300); await row(2); await p.waitForTimeout(200); b = await row(2);
+      await slide(b.x + b.w * .8, b.y + b.h / 2, -70, 8); await lift(); s = await until(p, state, s => s.act === 88);
+      assert.ok(s.act === 88 && !s.ed, `${name}: on an upright tablet a partial swipe leaves the row open over Delete: ${JSON.stringify({ act: s.act, ed: s.ed })}`);
+      await p.touchscreen.tap(b.x + 40, b.y + b.h / 2); await until(p, state, s => s.act === null); await p.setViewportSize({ width: 402, height: 874 }); await p.waitForTimeout(300);
       // a quick tap on a row still opens its entry
       b = await row(1); await p.touchscreen.tap(b.x + 60, b.y + b.h / 2); await p.waitForTimeout(500);
       assert.ok((await until(p, state, s => s.ed)).ed, `${name}: a tap on a row still opens its entry`);
@@ -1529,7 +1534,7 @@ async function main() {
   // one app alone at this time, holding only this
   const alone = async (p, dir, time, data = {}) => {
     await p.clock.install({ time: new Date(time) });
-    await p.addInitScript(d => { if (!sessionStorage.planted) { sessionStorage.planted = 1; for (const k in d) localStorage.setItem(k, JSON.stringify(d[k])) } }, data);
+    await p.addInitScript(d => { if (self !== top) return; if (!sessionStorage.planted) { sessionStorage.planted = 1; for (const k in d) localStorage.setItem(k, JSON.stringify(d[k])) } }, data);
     await goApp(p, dir);
   };
   const text = (p, sel) => p.evaluate(s => (document.querySelector(s)?.innerText || '').replace(/\s+/g, ' ').trim(), sel);
@@ -1669,7 +1674,7 @@ async function main() {
 
   await check('The trading day (2pp): New Year\'s Day is closed by name, Sunday 6 PM is Monday\'s session, and a Monday stays on the page until the evening\'s first trade; then its notes go by its name', async p => {
     await alone(p, 'JOURNAL', '2027-01-01T10:00:00', J0({ trades: [deal('t1', '2027-01-04T10:00:00', 21000, 21010)] }));
-    const sub = async (time, wait) => { await p.clock.setSystemTime(new Date(time)); await p.evaluate(() => { render(); UI.replan() }); await p.waitForTimeout(300); await p.evaluate(() => render()); return [await text(p, '.ui-hero .ui-sub'), await text(p, '.ui-nx')] };
+    const sub = async (time, wait) => { await p.clock.setSystemTime(new Date(time)); await p.evaluate(() => { render(); UI.replan() }); await p.waitForTimeout(300); await p.evaluate(() => render()); return [await text(p, '.ui-hero .ui-sub'), (await text(p, '.ui-nx')).replace(/\s*·\s*/g, ' · ')] };
     assert.match((await sub('2027-01-01T10:00:00'))[0], /^New Year's Day · markets closed$/);
     assert.match((await sub('2027-01-03T18:30:00'))[0], /^Monday's session, since 6/);
     // left open overnight, it's today's by itself on Monday (it went on saying Monday's session, since 6 PM)
@@ -1771,6 +1776,36 @@ async function main() {
       }
     }
     assert.deepEqual(bad, []);
+  });
+
+  await check('What the apps say (2zz): a note as the word note, AM and PM once under the hours, no busiest hour from one urge, goal weeks since the first session, a picture beside a review that is due; LEARN\'s bar stays as a lesson scrolls, with one set of step buttons', async p => {
+    const look = async (w, h) => { await p.setViewportSize({ width: w, height: h }); await p.waitForTimeout(250) };
+    // JOURNAL, Tuesday evening: a trade with a note, and trades from the 9 AM hour to the 1 PM one
+    const T = ['09:41:00', '10:12:00', '11:05:00', '12:40:00', '13:10:00'].map((t, i) => deal('h' + i, '2027-01-05T' + t, 21000, 21010 - i)); T[4].note = 'Waited for the pullback';
+    await alone(p, 'JOURNAL', '2027-01-05T17:30:00', J0({ trades: T }));
+    const row = () => p.evaluate(() => { const r = [...document.querySelectorAll('table.ui-lg>tbody>tr:not(.ui-dh)')][0], on = e => !!e?.getClientRects().length; return [...r.querySelectorAll('.lp .ui-part,.lmk')].filter(on).map(e => e.textContent.replace(/^ · /, '')).at(-1) });
+    await look(402, 874); assert.equal(await row(), 'note', 'a phone has it at the end of the second line'); await look(1440, 900); assert.equal(await row(), 'note', 'a computer at the end of the row');
+    assert.deepEqual(await p.evaluate(() => [...document.querySelector('.hl').children].map(e => e.textContent)), ['8 AM', '9', '10', '11', '12 PM', '1', '2']);
+    // its plan rows: the day's P&L beside the notes, the week's beside Friday's review
+    const plan = async time => { await p.clock.setSystemTime(new Date(time)); await p.evaluate(() => { render(); UI.replan() }); await p.waitForTimeout(500); return p.evaluate(() => JSON.parse(localStorage.getItem('isx.plan.journal')).items.map(x => [x.title, /^<svg[^>]*>.*pa-/.test(x.art || '')])) };
+    for (const [time, title] of [['2027-01-05T17:31:00', "Today's notes"], ['2027-01-09T11:00:00', 'Weekly review']]) { const R = await plan(time); assert.deepEqual(R.find(x => x[0] === title), [title, true], `${title}'s picture: ${JSON.stringify(R)}`) }
+    // REWIRE: one urge makes no busiest hour, two in the same hour do, two hours with two each don't
+    await goApp(p, 'rewire');
+    const hour = at => p.evaluate(at => { if (!S.bad.length) sample(); S.log = at.map((t, i) => ({ id: 'u' + i, at: t, t: 'resist', b: S.bad[0].id, int: 5, trig: 'Stress', mins: 5, note: '' })); save(); render(); return [...document.querySelectorAll('.ev')].find(e => /^Busiest hour/.test(e.textContent)).textContent }, at.map(ms));
+    assert.equal(await hour(['2027-01-08T15:10:00']), 'Busiest hourNo pattern yet'); assert.equal(await hour(['2027-01-08T15:10:00', '2027-01-07T15:20:00', '2027-01-07T20:20:00']), 'Busiest hour3 PM');
+    assert.equal(await hour(['2027-01-08T15:10:00', '2027-01-07T15:20:00', '2027-01-07T20:20:00', '2027-01-06T20:20:00']), 'Busiest hourNo pattern yet');
+    // MIND: the weeks since the first session, not eight from the start
+    await goApp(p, 'MEDITATE');
+    const goal = at => p.evaluate(at => { if (!S.log.length) sample(); const e = S.log.at(-1); S.log = at.map((t, i) => ({ ...e, id: 'm' + i, at: t, mins: 5 })); save(); render(); return [...document.querySelectorAll('.ev')].map(e => e.textContent.trim()).find(t => /^Weekly goal hit/.test(t)) }, at.map(ms));
+    assert.equal(await goal(['2027-01-08T07:10:00']), 'Weekly goal hit (this week)0 / 1'); assert.equal(await goal(['2026-12-22T07:10:00', '2027-01-08T07:10:00']), 'Weekly goal hit (last 3 weeks)0 / 3');
+    assert.equal(await goal(['2026-05-05T07:10:00', '2027-01-08T07:10:00']), 'Weekly goal hit (last 8 weeks)0 / 8');
+    // LEARN: today's session, its first lesson scrolled to its end
+    await goApp(p, 'data-analytics'); await p.evaluate(() => { sessionForm(true); document.querySelector('#mbox [data-act=sgo]').click() }); await p.waitForSelector('.lvh');
+    for (const [w, h, where] of [[402, 874, 'bottom'], [1440, 900, 'top']]) {
+      await look(w, h); await p.evaluate(() => { const o = document.querySelector('#po'); o.scrollTop = o.scrollHeight }); await p.waitForTimeout(250);
+      const r = await p.evaluate(() => { const q = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length), t = e => Math.round(e.getBoundingClientRect().top), at = q('#po .ssn').map(e => t(e) < innerHeight / 2 ? 'top' : e.getBoundingClientRect().bottom <= innerHeight ? 'bottom' : 'off');
+        return { down: document.querySelector('#po').scrollTop > 200, bar: q('.lvh').map(t), close: q('.lvh [data-act=lclose]').length, at } });
+      assert.deepEqual(r, { down: true, bar: [0], close: 1, at: [where] }, `${w} px: LEARN's bar and its step buttons`) }
   });
 
   await browser.close(); server.close();

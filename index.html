@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-4INVmC9EJ/KiSXz2JYh45S1mkOQyl6ubU2N9BZjwLDI='; object-src 'none'; base-uri 'self'">
+<meta http-equiv="Content-Security-Policy" content="script-src 'self' 'sha256-vtbDO042/giDCdir93hkeyV4AKDZVdbSINpMjwkQBns=' 'sha256-Sf6Z/54p9iauxNLhYcs0nh1M23kRcZdMH9u6U+UI82Y=' 'sha256-4DjGjqo/PRYVGb4RXSUKJbhjylvu8thxNKywSeriueA='; object-src 'none'; base-uri 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#FFFFFF" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
@@ -163,7 +163,7 @@ dialog.ui-cf.dd{width:min(720px,calc(100vw - 48px))}dialog.ui-cf.dd.slh{width:mi
    Next up panel's frame sits on card 3's edge; the plan's unframed rows use a 46 px gap so their
    columns line up with the text inside those cards (12 px gap + 17 px padding either side) */
 #today .acts{display:flex;align-items:center;gap:10px}
-#today h1.brand,#today h2.h{margin:0;font-weight:600}#today h2.h{font-weight:400}
+#today h1.brand,#today h2.h{margin:0}
 .ld .ui-skeleton{width:min(420px,calc(100% - 32px))}
 /* ---------- sleep: TODAY's Sleep card ---------- */
 .slpc{background:var(--panel);border:1px solid var(--line);padding:20px 20px 18px;margin-bottom:14px;animation:tIn .35s cubic-bezier(.2,.8,.2,1) both}
@@ -187,7 +187,7 @@ dialog.ui-cf.dd{width:min(720px,calc(100vw - 48px))}dialog.ui-cf.dd.slh{width:mi
 .slpc-b span{font-size:11px;color:var(--text-muted)}.slpc-b.now span{color:var(--text-primary);font-weight:600}
 .slpc-ft{margin:10px 0 0;font-size:12px;color:var(--text-secondary)}
 .slpc-wkb{display:block;width:100%;margin:0;padding:0;border:0;background:none;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:12px;-webkit-tap-highlight-color:transparent}
-.slpc-wkb .slpc-ft{display:block}.slpc-few .slpc-ft{margin-top:6px}.slpc-more{float:right;margin-left:10px;color:var(--accent-text);font-weight:500}
+.slpc-wkb .slpc-ft{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}.slpc-few .slpc-ft{margin-top:6px}.slpc-more{flex:none;color:var(--accent-text);font-weight:500}
 .slpc-wkb:focus-visible{outline:2px solid var(--accent);outline-offset:4px}
 .slh-seg{margin:2px 0 14px}.slh-body{min-height:min(58vh,480px)}
 .slh-ch{margin:4px 0 12px}.slh-bars{position:relative;display:grid;gap:4px;align-items:end;height:116px;padding-right:26px}.slh-30 .slh-bars{gap:2px}
@@ -260,7 +260,9 @@ html body dialog.slp::backdrop{background:color-mix(in srgb,#000 72%,transparent
 .slp-t input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 .slp-i{display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:color-mix(in srgb,var(--accent) 24%,transparent);color:color-mix(in srgb,#fff 70%,var(--info))}
 .slp-t-wake .slp-i{background:color-mix(in srgb,var(--warning) 18%,transparent);color:var(--warning)}.slp-i svg{width:18px;height:18px}
-.slp-tv{display:flex;flex-direction:column}.slp-tv small{font-size:11px;color:color-mix(in srgb,#fff 60%,transparent)}.slp-tv b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums}
+.slp-tv{display:flex;flex-direction:column}.slp-tv small{font-size:11px;color:color-mix(in srgb,#fff 60%,transparent)}.slp-tv b{font-size:17px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* a small phone: the two times stay on one line each */
+@media (max-width:380px){.slp-tl{gap:6px}.slp-ln{min-width:0}.slp-t{gap:8px;padding:10px 12px 10px 8px}}
 .slp-a{width:100%;display:flex;flex-direction:column;align-items:center;gap:10px;margin-top:auto;padding-top:6px}
 /* the main button stays on screen: on a screen shorter than the sheet (a phone in Safari, an iPhone SE) it sits over the
    end of what scrolls, on the sheet's own black; where everything fits it is just the last thing on it */
@@ -497,7 +499,7 @@ const FMT={dmy:new Intl.DateTimeFormat('en-US',{month:'short',day:'numeric',year
   n0:new Intl.NumberFormat('en-US',{maximumFractionDigits:0}),n1:new Intl.NumberFormat('en-US',{maximumFractionDigits:1}),n2:new Intl.NumberFormat('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})};
 const fi=n=>FMT.n0.format(Math.round(n||0));
 const money=v=>(v<0?'−':v>0?'+':'')+'$'+FMT.n0.format(Math.abs(v));
-const span=ms=>{ms=Math.max(0,ms);const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);return d?d+'d'+(h?` ${h}h`:''):h?h+'h'+(m?` ${m}m`:''):m+'m'};
+const span=ms=>{ms=Math.max(0,ms);const d=Math.floor(ms/864e5),h=Math.floor(ms%864e5/36e5),m=Math.floor(ms%36e5/6e4);return d?d+'d'+(h?` ${h}h`:''):h?h+'h'+(m?` ${m}m`:''):m+' min'};
 // a timestamp's day, remembered per 15-minute slot (every time zone is a multiple of 15 min, so a slot never spans
 // midnight): TODAY asks thousands of times per redraw. Capped so it can't grow forever, and forgotten when the time zone
 // changes while the app is open (travel), or every day near midnight would stay in the old zone's day
@@ -829,11 +831,11 @@ function slpWeek(t){
   // too few nights this week for the strip: the way into the history stays
   if(got.length<2){const n=L.filter(e=>e.sleep>0).length;return n?`<button type="button" class="slpc-wkb slpc-few" data-ci="hist" aria-label="${plural(n,'night')} logged. Open sleep history"><span class="slpc-ft" aria-hidden="true">${plural(n,'night')} logged<b class="slpc-more">History ›</b></span></button>`:''}
   const a=avg(got.map(slH)),B=got.filter(e=>e.bed).map(e=>{const d=new Date(e.bed);return ((d.getHours()+12)%24)*60+d.getMinutes()});
-  let bed='';if(B.length>=3){const m=avg(B),dev=Math.round(avg(B.map(x=>Math.abs(x-m)))/5)*5;bed=' · '+nb(`bed ~${ciClock(new Date(2000,0,1,12,Math.round(m)).getTime())}${dev?` ±${dev} m`:''}`)}
+  let bed='';if(B.length>=3){const m=avg(B),dev=Math.round(avg(B.map(x=>Math.abs(x-m)))/5)*5;bed=nb(`bed ~${ciClock(new Date(2000,0,1,12,Math.round(m)).getTime())}${dev?` ±${dev} m`:''}`)}
   // the strip and its line open the sleep history (slpHist): Today, Week, Month, Year
   return `<button type="button" class="slpc-wkb" data-ci="hist" aria-label="Sleep, last 7 nights: ${ciHM(a)} on average, ${got.filter(e=>e.sleep>=7).length} of ${got.length} at 7 h or more. Open sleep history">
     <span class="slpc-wk" aria-hidden="true">${E.map((e,i)=>`<span class="slpc-b${e&&e.sleep>=7?' ok':''}${days[i]===t?' now':''}"><i style="height:${e?Math.max(6,Math.min(100,e.sleep/10*100)).toFixed(0):0}%"></i><span>${'SMTWTFS'[pd(days[i]).getDay()]}</span></span>`).join('')}</span>
-    <span class="slpc-ft" aria-hidden="true">${nb(ciHM(a)+' average')} · ${nb(`${got.filter(e=>e.sleep>=7).length} of ${got.length} nights at 7 h+`)}${bed}<b class="slpc-more">History ›</b></span></button>`;
+    <span class="slpc-ft" aria-hidden="true">${UI.segs([nb(ciHM(a)+' average'),nb(`${got.filter(e=>e.sleep>=7).length} of ${got.length} nights at 7 h+`),bed])}<b class="slpc-more">History ›</b></span></button>`;
 }
 /* ---------- sleep history (the Sleep card's week strip opens it) ----------
    One sheet with a Today / Week / Month / Year switch. Today is last night (or the last check-in) against your
@@ -846,7 +848,7 @@ let SH='week';
 const shMin=(ms,noon)=>{const d=new Date(ms);return noon?((d.getHours()+12)%24)*60+d.getMinutes():d.getHours()*60+d.getMinutes()};
 const shClock=(m,noon)=>ciClock(new Date(2000,0,1,noon?12:0,Math.round(m)).getTime());
 // the usual time and how far it wanders (the average distance from it, to 5 minutes)
-const shUsual=(M,noon)=>{if(M.length<2)return M.length?shClock(M[0],noon):'—';const m=avg(M),dev=Math.round(avg(M.map(x=>Math.abs(x-m)))/5)*5;return `~${shClock(m,noon)}${dev?` ±${dev} m`:''}`};
+const shUsual=(M,noon)=>{if(M.length<2)return M.length?shClock(M[0],noon):'—';const m=avg(M),dev=Math.round(avg(M.map(x=>Math.abs(x-m)))/5)*5;return `~${shClock(m,noon)}${dev?` ±${dev}\u00a0m`:''}`};
 const nb=x=>String(x).replace(/ /g,'\u00a0'),shWord=(W,v)=>v==null?'—':`${W[Math.round(v)]} (${r1(v)})`;
 function shStats(N,of){
   const H=N.map(slH),W=N.filter(e=>e.w!=null).sort((a,b)=>a.day<b.day?-1:1).map(e=>({day:e.day,w:wIn(e.w,e.u)})),ok=N.filter(e=>e.sleep>=7).length;
@@ -906,7 +908,7 @@ function slpCard(){
       <span class="slpc-btns"><button type="button" class="ui-btn ui-secondary" data-ci="still" aria-label="Still up: move tonight's bedtime to now">Still up</button><button type="button" class="ui-btn ui-ghost" data-ci="unout" aria-label="Clear tonight's check-out">Undo</button></span></div>`;
   else if(ci){const sub=[ci.bed&&ci.wake?`${ciClock(ci.bed)} → ${ciClock(ci.wake)}`:'',QW[ci.q]&&lw(QW[ci.q])+' sleep',EW[ci.energy]&&lw(EW[ci.energy])+' energy',ci.w&&nb(`${wIn(ci.w,ci.u)} ${wUnit()}`)].filter(Boolean).join(' · ');
     top=`<button type="button" class="slpc-row slpc-sum" data-ci="edit" aria-label="Last night: ${esc(ciSl(ci))} of sleep. ${esc(sub)}. Edit">
-      <span class="slpc-ring">${slpRing(slH(ci),58)}</span><div><b>${esc(ciSl(ci))}</b><small>${esc(sub)}</small></div><span class="slpc-chev" aria-hidden="true">›</span></button>`}
+      <span class="slpc-ring">${slpRing(slH(ci),58)}</span><div><b>${esc(ciSl(ci))}</b><small>${UI.dots(esc(sub))}</small></div><span class="slpc-chev" aria-hidden="true">›</span></button>`}
   else if(!eve)top=`<div class="slpc-row slpc-ask"><span class="slpc-ic sun">${SLP_SUN}</span><div><b>How did you sleep?</b><small>${lastOut?`In bed since ${nb(ciClock(lastOut.at))}`:L.length?'10 seconds, from your last answers':'It takes 10 seconds'}</small></div>
       <button type="button" class="ui-btn ui-primary" data-ci="wake">Check in</button></div>`;
   else top=`<div class="slpc-row slpc-ask"><span class="slpc-ic">${SLP_MOON}</span><div><b>No check-in this morning</b><small>Add it, or check out tonight</small></div>
@@ -1088,12 +1090,12 @@ function insSheet(i,from){
   if(ca&&cb&&Math.abs(pd(ca)-pd(cb))>=60*864e5)chk.push(`${q(D.la)} sit mostly around ${my(ca)} and ${q(D.lb)} around ${my(cb)}. A change over time, like a habit that was still new or a different market, can explain part of the gap.`);
   const wa=we(D.A),wb=we(D.B);if(D.A.length>=8&&D.B.length>=8&&Math.abs(wa-wb)>=.25)chk.push(`Weekends are ${pc(wa)} of ${q(D.la)} but ${pc(wb)} of ${q(D.lb)}, so the day of the week can explain part of the gap.`);
   const d=document.createElement('dialog');d.className='ui-cf dd';d.setAttribute('aria-labelledby','dd-t');
-  d.innerHTML=`<form method="dialog"><h3 class="ui-cf-t" id="dd-t">${x.t}</h3>${side(D.la,D.A,D.ma)}${side(D.lb,D.B,D.mb)}
+  d.innerHTML=`<form method="dialog"><h3 class="ui-cf-t" id="dd-t">${UI.nobr(x.t)}</h3>${side(D.la,D.A,D.ma)}${side(D.lb,D.B,D.mb)}
     ${D.note?`<p class="dd-n">${esc(D.note)}</p>`:''}${chk.length?`<div class="dd-c"><h4>Worth checking</h4>${chk.map(t=>`<p>${t}</p>`).join('')}</div>`:''}<p class="ui-cf-b dd-ft">A pattern in your own days, not proof. Something else, like a calm market or a lighter week, can drive both sides. Treat it as a lead to test, not a rule.</p>
     <div class="ui-cf-a ui-pin"><button class="ui-btn ui-primary" value="ok">Done</button></div></form>`;
   d.addEventListener('close',()=>{setTimeout(()=>d.remove(),400);try{from?.focus({preventScroll:true})}catch(e){}});
   d.addEventListener('click',e=>{if(e.target!==d)return;const r=d.getBoundingClientRect();if(e.clientY<r.top||e.clientY>r.bottom||e.clientX<r.left||e.clientX>r.right)d.close()});
-  document.body.appendChild(d);d.showModal();d.querySelector('.ui-btn').focus({preventScroll:true});d.scrollTop=0;
+  document.body.appendChild(d);UI.openAt(d,'.ui-btn');
 }
 /* ---------- TODAY's Settings: the apps' sheet (Appearance, Sync, Backup, Delete everything) for TODAY's own data, the
    morning check-ins and night check-outs (isx.checkin.v1). Delete asks first, then offers Undo; with sync on, the
@@ -1231,7 +1233,7 @@ function tsetOpen(from){
           UI.undo('Check-ins deleted',()=>{const s2=ciStore();ciMerge(s2,prev);ciPut(s2);drawToday()})})}
   });
   d.addEventListener('close',()=>{setTimeout(()=>d.remove(),400);try{from?.focus({preventScroll:true})}catch(e){}});
-  document.body.appendChild(d);d.showModal();d.querySelector('.ui-btn').focus({preventScroll:true});
+  document.body.appendChild(d);UI.openAt(d,'.ui-btn');
 }
 const insLine=(x,i)=>x.d?`<button type="button" class="in1" data-ins="${i}" aria-haspopup="dialog">${x.t}<span class="in-go" aria-hidden="true">›</span></button>`:`<p class="in1">${x.t}</p>`;
 /* ---------- your week: the weekend's look back over all six apps ----------
@@ -1243,7 +1245,7 @@ function weekHTML(){
   const now=new Date(),wd=(now.getDay()+6)%7;if(wd<5)return '';
   const day=i=>{const d=new Date(now);d.setHours(12,0,0,0);d.setDate(d.getDate()-wd+i);return ymd(d)},D7=Array.from({length:7},(_,i)=>day(i)),n=wd+1;
   const span=(a,b)=>{const out=[];for(let i=a;i<b;i++)out.push(day(i));return out},THIS=span(0,n),LAST=span(-7,-7+n),inK=K=>k=>K.includes(k);
-  const sum=(K,f)=>K.reduce((a,k)=>a+(f(k)||0),0),pct=(a,b)=>b?Math.round((a/b-1)*100):null,hm=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+' h'+(m%60?` ${m%60} min`:''):m+' min'};
+  const sum=(K,f)=>K.reduce((a,k)=>a+(f(k)||0),0),pct=(a,b)=>b?Math.round((a/b-1)*100):null,hm=m=>{m=Math.round(m);return m>=60?Math.floor(m/60)+'h'+(m%60?` ${m%60}m`:''):m+' min'};
   const rows=[];let rc=0,rt=0;const best=THIS.map(()=>[0,0]);
   // a row: its dots (one per day, from the day's ring), its number, and the change on the same days last week
   // the five rings are MIND, TRAINING, NUTRITION, LEARN and REWIRE (a slip is a ring not closed; a rest day doesn't count);
@@ -1395,7 +1397,7 @@ function planHTML(t,C,next){
     if(r===first&&!run&&next?.id===a.id)planNx={id:a.id,act:act||'',bl};
     const art=x?.art?planArt(x.art):'';
     return `<li class="pl-r pl-${a.id}${r.ok?' done':''}${r.wait||r.old?' old':''}">${arts?`<span class="pl-art" aria-hidden="true">${art}</span>`:''}<div class="pl-x"><span class="pl-a"><i aria-hidden="true"></i>${l}${r.ok?'<em>✓ Done</em>':''}${em?`<em>${em}</em>`:''}</span>
-      <b class="pl-t">${esc(ti).replace(/\d+(?:-\d+)+/g,'<span class="ui-nb">$&</span>')}</b>${run?`<span class="pl-s pl-clk" data-run="${esc(JSON.stringify({t0:+run.t0||0,mins:+run.mins||0,paused:!!run.paused,saved:run.saved!==false}))}"></span>`:su?`<span class="pl-s">${esc(su).replace(/[−-]\$[\d,.]+/g,'<span class="ui-nb">$&</span>')}</span>`:''}</div>
+      <b class="pl-t">${UI.dots(esc(ti))}</b>${run?`<span class="pl-s pl-clk" data-run="${esc(JSON.stringify({t0:+run.t0||0,mins:+run.mins||0,paused:!!run.paused,saved:run.saved!==false}))}"></span>`:su?`<span class="pl-s">${UI.dots(esc(su))}</span>`:''}</div>
       ${UI.button({label:bl,act:act||null,variant:va,attrs:{'data-go':a.id,'aria-label':ar}})}</li>`};
   // quiet next to real sessions; on a new device they're all there is, so they're outlined
   const none=a=>`<li class="pl-r pl-${a.id} none">${arts?'<span class="pl-art" aria-hidden="true"></span>':''}<div class="pl-x"><span class="pl-a"><i aria-hidden="true"></i>${a.label}</span>
@@ -1461,7 +1463,7 @@ function drawToday(){
   const d=new Date(),date=d.toLocaleDateString('en-US',{weekday:'short',day:'numeric',month:'short'});
   const html=`<div class="ui-edge" aria-hidden="true"></div><div class="in"><header class="th top"><h1 class="brand"><a class="ui-brand-a" href="personal/" title="ISIONXXX homepage"><span class="ui-brand-mark" role="img" aria-label="ISIONXXX"></span><span class="ui-sr">TODAY</span></a></h1><div class="acts"><span class="dt"><i>${date.split(',')[0]}, </i>${date.split(', ').slice(1).join(', ')}</span><button type="button" class="tset" data-tset aria-haspopup="dialog" aria-label="Settings" title="Settings"><span class="ui-more-h"></span><span class="ui-more-v"></span></button></div></header>
     ${stoHTML()}${heroHTML(wins,next,t,C)}${slpCard()}${plan}
-    ${weekHTML()}${insHTML()}</div>`;
+    ${UI.nobr(weekHTML()+insHTML())}</div>`;
   // only touch the page when something changed
   if(html!==lastToday){
     lastToday=html;el.innerHTML=html;

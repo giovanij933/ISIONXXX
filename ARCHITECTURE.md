@@ -67,9 +67,11 @@ swap"). Records made on a device before it joined still merge in. `sync.test.js`
 in the test: Sample data replacing your own habit everywhere, a device joining keeping the gist's good habits, and a
 device joining keeping what it logged before.
 
-Each key is one file in the gist, `<key>.enc`: `{v, iv, ct}`, the key's whole value and its tombstones, encrypted
-(AES-GCM). `v` is how it was written: 1 plain, 2 packed with gzip first (2ww). A page that meets a higher one says
-another device has a newer version.
+Each key is two files in the gist: `<key>.enc`, its whole value and its tombstones, and, from February 2027,
+`<key>.since`, what has changed since that one was written (2ww). Each is `{v, n, iv, ct}`, encrypted (AES-GCM). `v`
+is how it was written: 1 plain, 2 packed with gzip first, 3 packed and in two files. A page that meets a higher one
+says another device has a newer version. `n` says whose uploads are in it: each device's random name and the time of
+its last one. A `.since` also names the whole copy it belongs to (`of`, that one's `iv`).
 
 **Messages.** These are same-origin `postMessage` messages; anything else is ignored.
 - shell → app: `{isx:'do', act}`. `act` is one of the app's quick actions (`go`, `add`, `quick`, …).
@@ -344,15 +346,16 @@ swipes TRAINING's plan, a running workout and NUTRITION's food form.
 
 **2h. TODAY's plan shows each app's picture.**
 Each app draws a picture beside its items (TRAINING's muscles, MIND's breath or attention, NUTRITION's macro ring,
-LEARN's before → after table, JOURNAL's focus rule, REWIRE's urge map), styled by its own CSS. TODAY has none of that
-CSS, so a plan row (`UI.planner`, saved as `isx.plan.<app>`) can carry `art`: a small SVG in the plan-art classes,
-which TODAY colours from the palette (light and dark follow the page). Fills: `pa-p` accent, `pa-s` light accent,
-`pa-n` track, `pa-c` cell grey, `pa-x` faded, `pa-a` accent tint, `pa-i` info, `pa-g` secondary, `pa-e` error,
-`pa-w` success; an unclassed polygon is the body's grey. Strokes (with `fill="none"` and their own widths):
-`pa-sp` accent, `pa-si`, `pa-sg`, `pa-st` track, `pa-se`, `pa-sw`, `pa-sk` text, `pa-sm` secondary text, `pa-sb`
-border. Each app's map file converts its own picture with `toArt` (its class → plan-art class). TODAY keeps only plain
-shapes (svg, g, polygon, path, circle, rect, line, with geometry attributes and pa-* classes) before the picture goes in
-the page, so a plan can't put anything else there. `personal.test.js` checks both.
+LEARN's before → after table, JOURNAL's focus rule, or the day's or week's P&L beside a review that's due, REWIRE's
+urge map), styled by its own CSS. TODAY has none of that CSS, so a plan row (`UI.planner`, saved as `isx.plan.<app>`)
+can carry `art`: a small SVG in the plan-art classes, which TODAY colours from the palette (light and dark follow the
+page). Fills: `pa-p` accent, `pa-s` light accent, `pa-n` track, `pa-c` cell grey, `pa-x` faded, `pa-a` accent tint,
+`pa-i` info, `pa-g` secondary, `pa-e` error, `pa-w` success; an unclassed polygon is the body's grey. Strokes (with
+`fill="none"` and their own widths): `pa-sp` accent, `pa-si`, `pa-sg`, `pa-st` track, `pa-se`, `pa-sw`, `pa-sk` text,
+`pa-sm` secondary text, `pa-sb` border. Each app's map file converts its own picture with `toArt` (its class →
+plan-art class). TODAY keeps only plain shapes (svg, g, polygon, path, circle, rect, line, with geometry attributes
+and pa-* classes) before the picture goes in the page, so a plan can't put anything else there. `personal.test.js`
+checks both.
 
 **2i. An update takes over on the first reopen.**
 Each service worker installs a new version as soon as the browser sees it, and takes over the open page (`skipWaiting`,
@@ -483,10 +486,10 @@ you open:
 7. Three breakdowns.
 8. More, only where an app has it: JOURNAL's time and instrument cards, MIND's practice table, NUTRITION's week planner
    and body weight, LEARN's tracks.
-9. The log. On a phone each row is two lines (`table.ui-lg` in ui.css): what it was and its key figure (P&L, mood
-   shift, change vs last time, kcal, what happened, result) with the row's buttons, then when and a short summary of
-   the other columns. The table's header becomes a row of its columns' sort and filter buttons. Wider screens keep the
-   full table.
+9. The log. Up to 1000 px wide (a phone, a tablet held upright) each row is two lines (`table.ui-lg` in ui.css): what
+   it was and its key figure (P&L, mood shift, change vs last time, kcal, what happened, result) with the row's
+   buttons, then when and a short summary of the other columns. The table's header becomes a row of its columns' sort
+   and filter buttons. Wider screens keep the full table.
 
 The cards in each slot are the app's own: a trading calendar and a meal calendar can't be one card. What's shared is
 the order, and Up next, which is one component.
@@ -748,16 +751,16 @@ localStorage, sync and TODAY read whole (a picture is 100-400 KB, a year of trad
 own IndexedDB database on the device (`isx.journal.pics`, store `p`, `{id, at, full, thumb}` as Blobs), and a trade
 lists its pictures' ids (`t.pics`). The log's row shows the first one's thumbnail (with how many, if more); it opens
 the picture sheet (`dialog.pvd`): the trade above the picture, ‹ › and ← → through several, a tap to see it at twice
-the width, and Edit trade. Where the side's word wouldn't fit beside a picture (a phone under 390 px, or under 401 px
-when the row has a note's * too) it's the arrow alone, rather than cut to "Lo…". Sync carries the trades, not the pictures, so on another device the sheet says the picture is on the
-device it was added on. Back up JSON carries them (`pics`: id → `{full, thumb}` as data: URLs) and Restore puts them
-back; Restore takes only JPEG, PNG or WebP data: URLs under 8 MB for a picture a restored trade lists (an SVG can carry
-a script, 2u). Clear all deletes them; a picture no trade lists any more is deleted on the next open, once it's a day
-old (a deleted trade's, after its Undo). The sample's last ten trading days have a chart of each trade (one-minute
-bars, a 20-bar EMA, the entry and exit tagged, in the palette's colours for the appearance in use, 2c), drawn on
-seeds of their own after the trades, so the trades and
-LEARN's figures from them don't move. They come a moment after the trades: from TODAY, JOURNAL answers as soon as
-the trades are in, so a slow phone never looks like an app that didn't answer (2w).
+the width, and Edit trade. Where the side's word wouldn't fit beside a picture (a phone under 390 px) it's the arrow
+alone, rather than cut to "Lo…". Sync carries the trades, not the pictures, so on another device the sheet says the
+picture is on the device it was added on. Back up JSON carries them (`pics`: id → `{full, thumb}` as data: URLs) and
+Restore puts them back; Restore takes only JPEG, PNG or WebP data: URLs under 8 MB for a picture a restored trade
+lists (an SVG can carry a script, 2u). Clear all deletes them; a picture no trade lists any more is deleted on the
+next open, once it's a day old (a deleted trade's, after its Undo). The sample's last ten trading days have a chart of
+each trade (one-minute bars, a 20-bar EMA, the entry and exit tagged, in the palette's colours for the appearance in
+use, 2c), drawn on seeds of their own after the trades, so the trades and LEARN's figures from them don't move. They
+come a moment after the trades: from TODAY, JOURNAL answers as soon as the trades are in, so a slow phone never looks
+like an app that didn't answer (2w).
 
 **2ee. JOURNAL's trades can be tagged with their mistakes.** A note says what happened, but notes can't be added up.
 So a trade can carry up to eight mistakes (`t.mistakes`, e.g. Chased the entry, Moved the stop). The form offers the
@@ -766,18 +769,17 @@ ones I've made, most used first, then seven usual ones; a new one is typed, and 
 first, then the trades with no mistake against those with one. A mistake's figure is the net of its trades, not what
 it cost against a better trade: Took profit early shows the winners it cut short as a gain. Each row is a cross-filter
 like By instrument's (`mis:`). On a wide screen the card has a row to itself, its own rows in two columns on the
-halves of the cards above. In the log a trade says how many it has, beside its note's star on a wide screen and at the
-end of its second line on a phone; its picture sheet names them.
-Trades had a setup too (`t.setup`, e.g. Opening range breakout): a field in the form, a column in the log and a card,
-**By setup**. All three are gone. I trade one setup, so the card's one row repeated the totals, and the log said the
-same on every trade (on a phone, that put most of them on a third line). A setup already saved stays with its trade:
-editing the trade doesn't drop it, and Export CSV has a `setup` column when a trade in it has one.
-Export CSV writes `mistakes` (joined with "; ") and Import reads them (split on ; or |), and a `setup`, `strategy` or
-`playbook` column. Like every field, both are made what the app writes when read (2u): text, spaces run together, 40
-characters at most, a mistake once; anything else is dropped, and a mistake is always shown as text. The sample's
-trades get their mistakes after they're made, on a seed of their own, so the trades and LEARN's figures don't move:
-what the year's shape says, the spring's rule breaks and trades past the third of the day, and profits taken early
-from fear.
+halves of the cards above. In the log a trade says how many it has, beside the word note on a wide screen and at the
+end of its second line on a phone; its picture sheet names them. Trades had a setup too (`t.setup`, e.g. Opening range
+breakout): a field in the form, a column in the log and a card, **By setup**. All three are gone. I trade one setup,
+so the card's one row repeated the totals, and the log said the same on every trade (on a phone, that put most of them
+on a third line). A setup already saved stays with its trade: editing the trade doesn't drop it, and Export CSV has a
+`setup` column when a trade in it has one. Export CSV writes `mistakes` (joined with "; ") and Import reads them
+(split on ; or |), and a `setup`, `strategy` or `playbook` column. Like every field, both are made what the app writes
+when read (2u): text, spaces run together, 40 characters at most, a mistake once; anything else is dropped, and a
+mistake is always shown as text. The sample's trades get their mistakes after they're made, on a seed of their own, so
+the trades and LEARN's figures don't move: what the year's shape says, the spring's rule breaks and trades past the
+third of the day, and profits taken early from fear.
 
 **2ff. A premium pass over the whole suite.** A second review of every app on a phone, for what keeps it from feeling
 finished. The fixes are mostly in the shared files (ui.css, ui.js, sync.js), so every app gets them:
@@ -816,11 +818,11 @@ finished. The fixes are mostly in the shared files (ui.css, ui.js, sync.js), so 
 **2gg. A log reads as a timeline.** Every app's log is a page of 20 rows at a time ("Page 1 of 33", an arrow either
 side), and each page reads like a feed (`F.list`, on the object `UI.filter` returns):
 - **Days.** The newest rows come first, under a header for each day: "Today", "Yesterday", then "Mon, Dec 14" (with
-  the year when it isn't this one). On the header's right are the day's totals, from the app: JOURNAL's net P&L and
-  trades, MEDITATE's minutes and sessions, TRAINING's exercises, volume and distance, NUTRITION's kcal and protein,
-  REWIRE's good habits, urges beaten and slips, LEARN's share correct (none for a single attempt, whose row says it).
-  A total counts all of that day's rows in the view, those on other pages too. Each day is its own
-  `<tbody>`, headed by a `<th scope=rowgroup>` across the table, so a screen reader hears which day a row belongs to.
+  the year when it isn't this one). Beside it are the day's totals, from the app: JOURNAL's net P&L and trades,
+  MEDITATE's minutes and sessions, TRAINING's exercises, volume and distance, NUTRITION's kcal and protein, REWIRE's
+  good habits, urges beaten and slips, LEARN's share correct (none for a single attempt, whose row says it). A total
+  counts all of that day's rows in the view, those on other pages too. Each day is its own `<tbody>`, headed by a
+  `<th scope=rowgroup>` across the table, so a screen reader hears which day a row belongs to.
 - **Rows under a day give their time alone** (`UI.tm`: "2:45 PM"), which makes the phone's summary line shorter.
   Sorted by any column but time, there are no days: one body, each row with its full date. Unsorted, the rows go by
   the time they show, newest first, so a day's rows always sit together (a time that can't be read goes last, under
@@ -833,7 +835,8 @@ side), and each page reads like a feed (`F.list`, on the object `UI.filter` retu
   now off. This round first had "Show 20 more" adding rows below instead; pages came back because a page is easier
   to find your place in ("page 3") and to go back and forth on.
 - **A summary line wraps only between its parts** (`UI.segs`: the parts as inline blocks joined by " · "), so "48 g
-  fat", "mood 5.5 → 7" or "6684.75 → 6691.25" never break in two; a part longer than the line still wraps.
+  fat", "mood 5.5 → 7" or "6684.75 → 6691.25" never break in two; a part longer than the line still wraps, its next
+  line under its first. The dot before a part that starts a line isn't shown.
 
 **2hh. Touch: a chart read with a finger, a month swiped, a cleaner edge under the header.** Every chart column
 carried its date and value in a `<title>`, which a mouse shows on hover and a phone never does. Now (ui.js, on any
@@ -879,18 +882,18 @@ carried its date and value in a `<title>`, which a mouse shows on hover and a ph
   the screen. Also: the bar(s) lit while reading are now those whose middle stands in the column, not those drawn
   just before it, so charts that draw all their bars first (NUTRITION's protein and fiber, LEARN's weekly XP, with
   a label in between) light the bar being read instead of dimming it with the rest.
-- **A log row swiped to delete.** On a phone (≤ 640 px, where a log row is a two-line grid; a wider screen's log is a
-  table scrolled sideways, and a mouse never swipes), a row the app lets you delete carries that delete in a hidden
-  button (`.ui-lgdel`, `data-a="del"` or `data-act="del"`: the action its editor's Delete runs, `.ui-del` being that
-  editor button). A swipe to the left slides the row's cells aside, clipped by the row, over a red Delete that widens
-  on its right. Let go past half of Delete's 88 px and the row stays open, Delete there to tap; past half the row's
-  width it goes at once, and a tick and Delete's label moving to its leading edge say so first. Either way the row
-  slides out and ui.js clicks the hidden button: the app saves, draws the log again and offers Undo, as from the
-  editor (so a sync sees the same delete). A tap on the open row, a scroll, or a touch anywhere else closes it (a
-  tap on another row only closes it); the tap a swipe ends in is dropped, so a swipe never opens a row and a tap
-  still does; up or down from a row still scrolls (`touch-action: pan-y` on phones). JOURNAL, MEDITATE, TRAINING,
-  NUTRITION and REWIRE (its own entries; rows another app owns have no delete) have it; LEARN's lessons can't be
-  deleted, so they don't swipe.
+- **A log row swiped to delete.** On a phone or an upright tablet (≤ 1000 px, where a log row is a two-line grid; a
+  wider screen's log is a table, and a mouse never swipes), a row the app lets you delete carries that delete in a
+  hidden button (`.ui-lgdel`, `data-a="del"` or `data-act="del"`: the action its editor's Delete runs, `.ui-del` being
+  that editor button). A swipe to the left slides the row's cells aside, clipped by the row, over a red Delete that
+  widens on its right. Let go past half of Delete's 88 px and the row stays open, Delete there to tap; past half the
+  row's width it goes at once, and a tick and Delete's label moving to its leading edge say so first. Either way the
+  row slides out and ui.js clicks the hidden button: the app saves, draws the log again and offers Undo, as from the
+  editor (so a sync sees the same delete). A tap on the open row, a scroll, or a touch anywhere else closes it (a tap
+  on another row only closes it); the tap a swipe ends in is dropped, so a swipe never opens a row and a tap still
+  does; up or down from a row still scrolls (`touch-action: pan-y` on phones). JOURNAL, MEDITATE, TRAINING, NUTRITION
+  and REWIRE (its own entries; rows another app owns have no delete) have it; LEARN's lessons can't be deleted, so
+  they don't swipe.
 
 **2jj. Faster logging on a phone: the number pad, Log again, a row's menu.** Three ways a phone logs with fewer taps
 (ui.js and ui.css, one more hidden button in each app's log row, and each app's number fields and forms):
@@ -1119,6 +1122,14 @@ entry tried against a stand-in for GitHub, with two devices, two tabs and TODAY'
   Those are tried again after 2, 8 and 20 seconds, then every minute, and it turns green by itself. Red now means it
   needs me, and the sheet says what for: a token that ran out (GitHub's run 30 days unless told otherwise) is replaced
   in the sheet, where before I had to stop syncing and set everything up again.
+- *An answer that never came.* An upload can reach GitHub and its answer get lost on a weak signal. The next sync then
+  compared with the copy from before that upload, so a correction made in between could be undone and an entry deleted
+  in between come back. Now each file says whose uploads are in it (`n`), a device keeps the last six copies it sent
+  or read (in the browser's database), and a merge starts from the newest one that holds nothing the other side lacks.
+  `test/exchange.js` is how it was found and is held: made-up devices that lose requests and answers, close in the
+  middle and can't always save, thousands of rounds of them, each checked for an entry lost, undone or come back.
+- *An entry goes up as I leave.* A save waits 2.5 seconds for another one before it syncs. A phone put away inside
+  them kept that entry to itself until the app was opened again; now leaving the app sends it.
 - *A request nobody answers* is given up after a minute (sync waited for it for good), but an upload gets more for its
   size: a year of trades is about 4 MB, and on a weak signal it would have started over for ever.
 - *No offline copy on a new device.* Five pages registered their service worker on the page's `load` event, but an app's
@@ -1208,23 +1219,24 @@ wrong, but it dragged, and it would have crept up month by month:
 | The page held by sync after one saved trade | 1.6 to 1.9 s | not at all |
 | That sync, start to end | 3.2 to 3.5 s | 1.0 s |
 | Sent and read for that trade, until February | 4.2 and 8.4 MB | the same |
-| Sent and read for that trade, packed from February | | 0.6 and 1.2 MB |
+| Sent and read for that trade, from February | | under 1 KB and 1.2 MB |
 | JOURNAL drawn after a tap | 704 ms | 283 ms |
 
 - *A file the gist still holds as this page last saw it* isn't decrypted and merged again (`SEEN` in `sync.js`), and
   what a merge does compare it walks instead of turning a year into text four times. The merge gives the same answer:
   160,000 made-up pairs of edits came out alike, old and new. One thing it does better: a record listed twice under
   one id was deleted on every device; now it's listed once.
-- *From February 1, 2027 a file goes up packed* (gzip, then encrypted). Every device reads packed files from this
+- *From February 1, 2027 what goes up is packed* (gzip, then encrypted). Every device reads packed files from this
   version on, and a month gives each of them time to open it once. One that hasn't by then says "Wrong passphrase"
   until it updates itself, which it does as it opens; nothing is lost. A file written in a way this version doesn't
   know says so instead.
 - *JOURNAL works each trade out once* (`book()`): its P&L, trading day, weekday, hour. Every card, filter and the
   calendar read that list, which is made again only when a trade, an account or the rollover changes.
-- *For later in the year:* each upload stays in the gist's history, whole. The day's file imported once a day makes
-  about 80 MB a year, 240 with the day's notes and an edit. Typing 60 trades one by one, each synced by itself, would
-  reach 1 GB in June. The fix is one file a month under a new version number, which this version already answers with
-  "a newer version of this app".
+- *Only what changed goes up,* from the same day on. Each upload stays in the gist's history, whole: 60 trades a day
+  typed one by one, each synced by itself, would have made that 1 GB by June and 4.2 GB in a year. Now a key has a
+  second, small file with what changed since its whole copy was written (`.since`): for each part of the data (the
+  trades, the notes) where its text starts to differ and what stands there instead, under 1 KB for a trade. Once those
+  would add up to as much as the whole copy, it is written anew. A year of such days comes to about 60 MB.
 
 **2xx. An import asks for what its file leaves out.** Tradovate's performance file has no fees and no account. It was
 read as $0 and "DEFAULT", so every day looked better than it was (60 trades of one contract at $1.24 are $75), and the
@@ -1255,6 +1267,34 @@ end, the 2027 market holidays and New York time, and a first Monday of 60 trades
 - *LEARN's Tableau answers* gave "the apps' data" figures that are the samples'. They say so now, and that my own logs
   give other ones.
 
+**2zz. Every page and sheet reads right, at every width.** I had each one looked at with a year of data in it, on a
+small phone, an iPhone, tablets both ways up and a computer, for what a careful eye trips on. `look.test.js` holds all
+of this now, so a later change can't bring it back:
+- *A number stays whole.* It never leaves its minus, its fraction or its unit at the end of a line: in JOURNAL's
+  calendar on a phone, every day down $1,000 or more had its minus on a line of its own. And no line starts or ends
+  with the dot between two parts. `UI.nobr` keeps the numbers of a text whole, `UI.segs` takes parts, `UI.dots` a text
+  that has its dots in it already.
+- *A length of time reads one way:* "45 min" under an hour, "1h 31m" from there on, in every app. Sleep ("7 h 10 m")
+  and a trade's or a workout's clock keep their own.
+- *One size for one thing.* A card's title is 17 px (TODAY's 20 px bold), cards stand 14 px apart, a count has its
+  comma and no text is under 9 px. The labels under NUTRITION's and LEARN's bars were part of the drawing and shrank
+  with it, to 5 px on an iPad and 6.5 on a computer; they are text under it now (`.ui-xl`).
+- *Tablets and small windows.* Up to 1000 px a log is in two-line rows, which swipe too; it was a table scrolled
+  sideways there. From 1001 to 1279 px a pair of cards is two halves: the second one took a quarter and left a hole
+  beside it. A calendar's narrow days there have each fact on a line of its own (`.cx`), and JOURNAL's amounts go
+  short (−$1.3k).
+- *Names are there in full* in a phone's log, on a second line if they need one, and a trade's note is said as the
+  word note, not as a star.
+- *A sheet opens at its top,* its title in sight and without a box around it (`UI.openAt`). One that put the cursor in
+  a field further down opened scrolled to it, and NUTRITION's and LEARN's kept the last sheet's scroll.
+- *A finger has 44 px for every button,* also where it looks thinner: the room above and below it counts as the
+  button.
+- *LEARN's lessons are a page over the app.* The bar at its top (the lesson, the clock, Close) stays; it let go after
+  one screen. In a session the buttons that move you on are there once, in that bar on a computer and along the bottom
+  on a phone.
+- *It says only what it knows.* One urge doesn't make a busiest hour (REWIRE), and the weekly goal counts the weeks
+  since the first session, not eight from the start (MIND).
+
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
 would tie every app's offline start-up and update timing to the shell's deploy. That would also break the
@@ -1269,8 +1309,8 @@ by side from one local origin the way GitHub Pages serves them:
 - offline, after the service worker installs;
 - with each saved key corrupted.
 
-The other suites (the database, sync, TODAY's sleep, LEARN's figures, saved data as text, the iPhone lane) run beside it,
-four at a time (`test/all.sh`).
+The other suites (the database, sync, TODAY's sleep, LEARN's figures, saved data as text, how each page and sheet
+reads, the iPhone lane) run beside it, four at a time (`test/all.sh`).
 
 The run fails on any high-severity issue, including drift between the copies of the shared files, or TODAY and the
 apps not lining up at 1440 px (switching pages from the bar at the bottom must not move the page). `ui.js`'s unit

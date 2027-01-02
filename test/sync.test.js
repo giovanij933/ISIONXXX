@@ -38,9 +38,11 @@ async function main() {
     if (nth++ % PARTS !== PART - 1) return;
     // NET.failPatch: every upload fails (the connection dropped as iOS suspended the app, or GitHub said no).
     // NET.answer(request): what GitHub answers instead (a status, or 'abort' for no connection). NET.slow: how long an
-    // upload takes, ms. NET.ups: the uploads so far. NET.before(context): what happens while an upload of that device is
-    // on its way. Like GitHub's, the gist has a version for each upload (VERS), and an answer lists them, the newest first
-    const GIST = {}, NET = { failPatch: false, failed: 0, answer: null, slow: 0, ups: 0, before: null }, VERS = [{ version: 'v0', files: {} }], ctxs = [];
+    // upload takes, ms. NET.ups: the uploads so far, NET.sent: their characters. NET.before(context): what happens while an
+    // upload of that device is on its way. NET.lose(context): it gets there, and the device never hears (the signal gone,
+    // the app closed). Like GitHub's, the gist has a version for each upload (VERS), and an answer lists them, the newest
+    // first
+    const GIST = {}, NET = { failPatch: false, failed: 0, answer: null, slow: 0, ups: 0, sent: 0, before: null, lose: null, lost: 0 }, VERS = [{ version: 'v0', files: {} }], ctxs = [];
     // init: a script each of the device's pages runs first (a database that fails, a localStorage that's full)
     const device = async (plant, init) => {
       const c = await browser.newContext({ viewport: { width: 402, height: 874 }, isMobile: true, hasTouch: true, serviceWorkers: 'block' });
@@ -52,7 +54,8 @@ async function main() {
         if (no) return r.fulfill({ status: no, contentType: 'application/json', body: '{"message":"test"}' });
         if (q.method() === 'PATCH' && NET.failPatch) { NET.failed++; return r.abort() }
         if (q.method() === 'PATCH') { const f = JSON.parse(q.postData()).files; NET.ups++; await NET.before?.(c); await new Promise(ok => setTimeout(ok, NET.slow / 2));
-          for (const k in f) { if (f[k] == null) delete GIST[k]; else GIST[k] = f[k].content } VERS.push({ version: 'v' + VERS.length, files: { ...GIST } }) }
+          for (const k in f) { if (f[k] == null) delete GIST[k]; else { GIST[k] = f[k].content; NET.sent += GIST[k].length } } VERS.push({ version: 'v' + VERS.length, files: { ...GIST } });
+          if (NET.lose?.(c)) { NET.lost++; return r.abort() } }
         const files = Object.entries(at ? VERS.find(v => v.version === at[1]).files : GIST).map(([k, v]) => [k, { filename: k, content: v, truncated: false }]), history = VERS.slice().reverse().map(v => ({ version: v.version }));
         if (q.method() === 'PATCH') await new Promise(ok => setTimeout(ok, NET.slow / 2));
         r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ id: 'g1', history, files: Object.fromEntries(files) }) }).catch(() => {});
@@ -369,23 +372,39 @@ async function main() {
   // a year of it kept quick (ARCHITECTURE.md 2ww)
   const fails = p => p.evaluate(() => ISXSync.sync()).catch(() => {}).then(() => p.waitForFunction(() => ISXSync.state === 'error', null, { timeout: 20000 })).then(() => p.evaluate(() => ISXSync.msg));
   const deals = n => Array.from({ length: n }, (_, i) => ({ id: 'd' + i, account: 'APEX-1', contract: 'MNQH7', side: i % 3 ? 'Long' : 'Short', qty: 1 + i % 5, entry: 21000 + i % 997 / 4, exit: 21005 + i % 613 / 4, open: 1799e9 + i * 4e5, close: 1799e9 + i * 4e5 + 9e4, mult: 2, fee: 2.22, comm: 0, note: '' }));
-  await check('From February 2027 what goes up is packed, a fifth of the size or less, and every device reads both kinds; one that can\'t says so, sends nothing and keeps its own', async (device, GIST, NET) => {
-    const F = 'isx.journal.v1.enc', kind = () => JSON.parse(GIST[F]).v, n = async p => (await stored(p, 'isx.journal.v1')).trades.length;
+  await check('From February 2027 what goes up is packed, a fifth of the size or less, and then only what changed; every device reads all kinds, and one that can\'t says so, sends nothing and keeps its own', async (device, GIST, NET) => {
+    const F = 'isx.journal.v1.enc', C = 'isx.journal.v1.since', kind = () => JSON.parse(GIST[F]).v, n = async p => (await stored(p, 'isx.journal.v1')).trades.length;
     const at = async (p, day) => { await p.context().clock.install({ time: new Date(day + 'T12:00:00') }); await up(p, 'JOURNAL') };
     const add = async (p, id) => { await p.evaluate(t => { S.trades.push(t); save() }, { ...trade(id, 5, 21500), open: 18e11, close: 18e11 + 1e6 + id.length * 1e3 }); await go(p); await p.waitForTimeout(400); await settle(p) };
     const jan = await device({ 'isx.journal.v1': { trades: deals(2000), notes: {}, plans: {}, reviews: {}, roll: 18, maxLoss: null } }); await at(jan, '2027-01-20'); await go(jan);
     const plain = GIST[F].length; assert.equal(kind(), 1, 'in January as it was, which a device that hasn\'t updated can read');
     const feb = await device(); await at(feb, '2027-02-02'); await go(feb); await feb.waitForTimeout(400); await settle(feb); assert.equal(await n(feb), 2000, 'February reads January\'s');
-    await add(feb, 'x'); assert.equal(kind(), 2); assert.ok(GIST[F].length < plain / 5, `packed: ${GIST[F].length} of ${plain} characters`);
+    await add(feb, 'x'); assert.deepEqual([kind(), C in GIST], [3, false]); assert.ok(GIST[F].length < plain / 5, `packed: ${GIST[F].length} of ${plain} characters`);
     await go(jan); await jan.waitForTimeout(400); await settle(jan); assert.equal(await n(jan), 2001, 'and a device still on January\'s date reads the packed one');
+    const whole = GIST[F]; await add(feb, 'y'); assert.equal(GIST[F], whole, 'the next one leaves the whole copy as it is'); assert.ok(GIST[C].length < 700, `and goes up by itself: ${GIST[C].length} characters`);
+    await go(jan); await jan.waitForTimeout(400); await settle(jan); assert.equal(await n(jan), 2002, 'which is read as well');
     // a browser that can't pack sends it as before; the others go on
-    const lite = await device(null, () => { delete window.CompressionStream }); await at(lite, '2027-02-02'); await go(lite); await lite.waitForTimeout(400); await settle(lite); await add(lite, 'xx'); assert.deepEqual([kind(), await n(lite)], [1, 2002]);
-    await go(feb); await feb.waitForTimeout(400); await settle(feb); await add(feb, 'xxx'); assert.deepEqual([kind(), await n(feb)], [2, 2003]);
+    const lite = await device(null, () => { delete window.CompressionStream }); await at(lite, '2027-02-02'); await go(lite); await lite.waitForTimeout(400); await settle(lite); await add(lite, 'xx'); assert.deepEqual([kind(), await n(lite)], [1, 2003]);
+    await go(feb); await feb.waitForTimeout(400); await settle(feb); await add(feb, 'xxx'); assert.deepEqual([kind(), await n(feb)], [3, 2004]);
     // one that can't unpack, and a format newer than this version: said, nothing sent, nothing lost
     const before = NET.ups, file = GIST[F], none = await device({ 'isx.journal.v1': { trades: [trade('own', 5, 21000)], notes: {}, plans: {}, reviews: {}, roll: 18, maxLoss: null } }, () => { delete window.CompressionStream; delete window.DecompressionStream });
     await at(none, '2027-02-02'); assert.match(await fails(none), /too old to read/); assert.equal(await n(none), 1);
-    GIST[F] = JSON.stringify({ ...JSON.parse(file), v: 3 }); assert.match(await fails(feb), /newer version/); assert.deepEqual([await n(feb), NET.ups - before], [2003, 0]);
+    GIST[F] = JSON.stringify({ ...JSON.parse(file), v: 4 }); assert.match(await fails(feb), /newer version/); assert.deepEqual([await n(feb), NET.ups - before], [2004, 0]);
     GIST[F] = file; await go(feb);
+  });
+
+  await check('Trades typed one by one send little, from February on: each goes up by itself, and another device and one that joins have them all', async (device, GIST, NET) => {
+    const F = 'isx.journal.v1.enc', n = async p => (await stored(p, 'isx.journal.v1')).trades.map(t => t.id + (t.note || '')).sort().join();
+    const at = async p => { await p.context().clock.install({ time: new Date('2027-02-02T12:00:00') }); await up(p, 'JOURNAL'); await go(p); await p.waitForTimeout(400); await settle(p) };
+    const phone = await device({ 'isx.journal.v1': { trades: deals(2000), notes: {}, plans: {}, reviews: {}, roll: 18, maxLoss: null } }); await at(phone); const mac = await device(); await at(mac);
+    const all = GIST[F].length, sent = NET.sent, ups = NET.ups;
+    for (let i = 0; i < 20; i++) { await phone.evaluate(t => { S.trades.push(t); save(); return ISXSync.sync() }, { ...trade('t' + i, 5, 21500 + i), open: 1800e9 + i * 3e5, close: 1800e9 + i * 3e5 + 9e4 }) }
+    // one of them corrected, one deleted, one of a month ago given a note
+    await phone.evaluate(() => { S.trades.find(t => t.id === 't7').note = 'early'; S.trades = S.trades.filter(t => t.id !== 't3'); save(); return ISXSync.sync() });
+    await phone.evaluate(() => { S.trades.find(t => t.id === 'd1900').note = 'late'; save(); return ISXSync.sync() });
+    assert.equal(NET.ups - ups, 22); assert.ok(NET.sent - sent < all * 2, `22 uploads: ${NET.sent - sent} characters, where the whole file each time is ${all * 22}`);
+    await go(mac); await mac.waitForTimeout(400); await settle(mac); const ipad = await device(); await at(ipad);
+    const want = await n(phone); assert.equal(want.split(',').length, 2019); assert.ok(/t7early/.test(want) && /d1900late/.test(want)); assert.deepEqual([await n(mac) === want, await n(ipad) === want], [true, true]);
   });
 
   await check('With nothing changed a sync reads nothing again, and an entry goes up without it: only another device\'s change is decrypted', async (device, GIST, NET) => {
@@ -411,6 +430,27 @@ async function main() {
     assert.deepEqual((await mindOf(ipad)).ids, ['m1', 'm2', 'm3', 'm4', 'p', 'x'], 'a third device has all of it');
   });
 
+  // what a weak signal does to it, and leaving the app (ARCHITECTURE.md 2qq)
+  for (const reopened of [false, true]) await check(`An upload that got there and was never answered${reopened ? ', the app closed meanwhile' : ''}: an entry corrected or deleted after it stays so, here and on the other device`, async (device, GIST, NET) => {
+    const start = { 'isx.mind.v1': { log: [sit('x', 60), sit('y', 50)], notes: {}, goal: 70 } }, phone = await device(start), mac = await device(start);
+    await up(phone, 'MEDITATE'); await go(phone); await up(mac, 'MEDITATE'); await go(mac); await go(phone);
+    NET.lose = c => { if (c !== phone.context()) return false; NET.answer = () => 'abort'; return true };   // and then no signal
+    await phone.evaluate(([a, b]) => { S.log.push(a, b); S.log.find(e => e.id === 'x').note = 'First'; save(); ISXSync.sync().catch(() => {}) }, [sit('new', 2), sit('slip', 1)]);
+    for (let i = 0; i < 100 && !NET.lost; i++) await phone.waitForTimeout(50); assert.equal(NET.lost, 1); NET.lose = null; if (reopened) await up(phone, 'MEDITATE');
+    await phone.evaluate(() => { S.log = S.log.filter(e => e.id !== 'slip'); S.log.find(e => e.id === 'x').note = 'Corrected'; S.log.find(e => e.id === 'new').mins = 25; save() });
+    NET.answer = null; for (const p of [phone, mac, phone, mac]) { await go(p); await p.waitForTimeout(400); await settle(p) }
+    const have = async p => (await stored(p, 'isx.mind.v1')).log.map(e => [e.id, e.mins, e.note].join(' ')).sort(), want = ['new 25 ', 'x 10 Corrected', 'y 10 '];
+    assert.deepEqual([await have(phone), await have(mac)], [want, want]);
+  });
+
+  await check('An entry goes up as you leave the app: put away within 2.5 seconds it used to stay on that device until the app was opened again', async (device, GIST, NET) => {
+    const phone = await device({ 'isx.mind.v1': { log: [sit('x', 60)], notes: {}, goal: 70 } }); await up(phone, 'MEDITATE'); await go(phone); await phone.waitForTimeout(3000); const before = NET.ups;
+    const leave = e => phone.evaluate(e => { if (e) { S.log.push(e); save() } Object.defineProperty(document, 'hidden', { configurable: true, get: () => true }); document.dispatchEvent(new Event('visibilitychange')) }, e);
+    await leave(sit('new', 1)); await phone.waitForTimeout(1500); assert.equal(NET.ups - before, 1, 'on its way at once');
+    await leave(null); await phone.waitForTimeout(3000); assert.equal(NET.ups - before, 1, 'and nothing more with nothing new');
+    const mac = await device(); await up(mac, 'MEDITATE'); await go(mac); await mac.waitForTimeout(400); await settle(mac); assert.deepEqual((await mindOf(mac)).ids, ['new', 'x']);
+  });
+
   await check('One entry listed twice is one entry: it isn\'t taken for a twin and deleted', async device => {
     const x = sit('x', 60), phone = await device({ 'isx.mind.v1': { log: [x, { ...x }, sit('y', 50)], notes: {}, goal: 70 } }); await up(phone, 'MEDITATE'); await go(phone);
     const mac = await device(); await up(mac, 'MEDITATE'); await go(mac); await mac.waitForTimeout(400); await settle(mac); await go(phone); await phone.waitForTimeout(400); await settle(phone);
@@ -421,7 +461,7 @@ async function main() {
   await check('The merge, on 12,000 made-up pairs of edits: nothing recorded is lost, nothing deleted comes back, both devices end the same', async () => {
     const src = await fs.readFile(path.join(SITE, 'ISIONXXX/sync.js'), 'utf8'), a = src.indexOf('/* ---------- merge ---------- */'), b = src.indexOf('/* ---------- crypto ---------- */'); assert.ok(a > 0 && b > a);
     const { merge, dedupe, same, ids } = new Function(src.slice(a, b) + '\nreturn { merge, dedupe, same, ids };')();
-    let seed = 7919, uid = 0; const r = () => (seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648, ri = n => Math.floor(r() * n), copy = x => JSON.parse(JSON.stringify(x));
+    let seed = 7919, uid = 0; const r = () => { let t = seed = seed + 0x6D2B79F5 | 0; t = Math.imul(t ^ t >>> 15, t | 1); t ^= t + Math.imul(t ^ t >>> 7, t | 61); return ((t ^ t >>> 14) >>> 0) / 4294967296 }, ri = n => Math.floor(r() * n), copy = x => JSON.parse(JSON.stringify(x));
     const rec = () => ({ id: 'r' + uid++, at: uid * 6e4, mins: ri(4) * 5, ...(r() < .3 ? { note: 'n' + ri(3) } : {}), ...(r() < .2 ? { reps: [{ id: 'q' + uid++, t: uid }] } : {}) });
     const doc = () => ({ log: Array.from({ length: ri(9) }, rec), goal: ri(4) * 10, notes: Object.fromEntries(Array.from({ length: ri(4) }, () => ['d' + ri(6), 'n' + ri(3)])) });
     const edit = x => { x = copy(x); for (let n = ri(5); n--;) { const L = x.log, i = ri(L.length || 1);
@@ -436,6 +476,13 @@ async function main() {
       assert.ok(same(merge(A, A, copy(A), new Set()), A), at);
     }
   });
+
+  // the whole exchange by itself, on made-up devices and a made-up GitHub that loses a part of it all (exchange.js)
+  const exchange = require('./exchange.js'), code = await fs.readFile(path.join(SITE, 'ISIONXXX/sync.js'), 'utf8');
+  for (const [devices, lost, rounds] of [[2, .12, 70], [3, .08, 40], [3, 0, 25]])
+    await check(`${devices} devices at once, ${lost ? `${lost * 100} % of the requests and of the answers lost` : 'nothing lost'}: ${rounds} made-up weeks end with every entry and edit there, every deleted one gone, and nothing more to send`, async () => {
+      const did = await exchange(code, { rounds, devices, lost, seed: 2027 + devices }); assert.ok(did.uploads > rounds * 5 && (!lost || did.lost > rounds * 3), JSON.stringify(did));
+    });
 
   await browser.close(); server.close();
   if (errs.length) { failed++; console.log('FAIL browser JavaScript errors\n  ' + errs.slice(0, 5).join('\n  ')) } else { passed++; console.log('PASS no browser JavaScript errors') }

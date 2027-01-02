@@ -14,6 +14,8 @@ suite() {
     ship) node "$T/ship.js" "${apps[@]}" ;;
     # the iPhone lane: the same two in WebKit, Safari's engine, on an iPhone-sized screen
     webkit) node "$T/webkit.test.js" "${apps[@]}" ;;
+    # how every page and sheet reads on a year of data, from a small phone to a computer
+    look) node "$T/look.test.js" "${apps[@]}" ;;
     # TODAY's sleep and everything else checked on a clock the test sets, in four parts
     checkin-*) PART=${n#*-}/4 node "$T/checkin.test.js" ;;
     # sync between devices, through a gist faked in the test, in two halves
@@ -29,7 +31,7 @@ suite() {
     cat "$LOGS/$n"; echo "$n $rc" >> "$LOGS/ended"; } 9> "$LOGS/lock"
 }
 export -f suite; export APP T LOGS
-all="ship sync-1 sync-2 checkin-3 webkit checkin-2 stored checkin-1 db checkin-4 personal learn"
+all="ship sync-1 sync-2 checkin-3 webkit look checkin-2 stored checkin-1 db checkin-4 personal learn"
 printf '%s\n' $all | xargs -P "${AT_ONCE:-4}" -I{} bash -c 'suite {}'
 ended=$(grep -c ' 0$' "$LOGS/ended") failed=$(for n in $all; do grep -q "^$n 0$" "$LOGS/ended" || echo "$n"; done)
 echo; echo "== $ended of $(wc -w <<< "$all") suites passed in $SECONDS s${failed:+. Failed: $(echo $failed)}"

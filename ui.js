@@ -314,10 +314,34 @@
      Rings fill toward each goal (done = full + tick). key makes UI.animate fill them from where they were and notice a
      ring that just completed. Rings are read as "Calories: 1,420 of 2,000".                                    */
   // timeline rows, shared by hero's log and timeline()
-  // "a · b · c" wraps between its parts: a line may end with a dot but never starts with one
-  const dots = t => String(t).split(' · ').map(p => p.length <= 14 ? p.replace(/ /g, '\u00A0') : p).join('\u00A0· ');   // and a short part ("15 min") stays in one piece
+  /* ---------- nobr: values stay whole in running text ----------
+     UI.nobr(html) — a browser may end a line after the minus of "−$382.50" (a loss then read as a gain), inside "4-7-8",
+     between a number and its word ("10" and "AM", "1 ½" and "cup"), and before a "·". Each of those is kept on one line
+     (.ui-nb), and so is a short part of "a · b · c" ("45 g protein"); the words are the same, and tags, fields and
+     pictures are left alone. The reviews, JOURNAL's plan, NUTRITION's sheets, Up next and TODAY's lines pass through it. */
+  const NB = /[−+-]?\$\d(?:[\d,.]*\d)?[kM]?(?: → [−+-]?\$\d(?:[\d,.]*\d)?)?|\d+(?:-\d+)+|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?) \d{1,2}(?:, \d{4})?(?!\d)|RPE \d(?:\.\d+)?|~?(?:\d(?:[\d,.:]*\d)?(?: ?[¼-¾⅐-⅞])?|[¼-¾⅐-⅞])(?: ?[→/×–] ?\d(?:[\d,.]*\d)?)?(?: [A-Za-z]{1,12}(?![\w-]))?/g;
+  const nb1 = t => `<span class="ui-nb">${t}</span>`, nobr = h => String(h).replace(/<(textarea|select|svg|style|script)\b[\s\S]*?<\/\1>|<[^>]*>|[^<]+/g, t => t[0] === '<' ? t : t.split(' · ').map((p, i, a) => a.length > 1 && p.length < 17 && / /.test(p.trim()) ? nb1(p)
+    : p.replace(NB, m => /^~?[\d,.:]+$|^\$[\d,.]+[kM]?$/.test(m) ? m : nb1(m))).join(nb1(' ·') + ' '));
+  /* UI.rvTitle(name, day, more) — what goes in the <h3> of a sheet about a day or a week (the reviews, JOURNAL's notes and
+     plan): its name, and under it the day ('YYYY-MM-DD' reads "Sat, Jan 2, 2027"; anything else is used as it is), then
+     more (the app's own HTML). Read aloud and copied, it is one line: "Daily review · Sat, Jan 2, 2027". */
+  /* A sheet opens at its title. Safari scrolls to whatever holds the focus a moment after a sheet is up, and
+     preventScroll doesn't stop it: with the focus on a Done button at its end, a guide longer than the screen opened
+     halfway down, its title out of sight. So the button (sel) gets the focus only in a sheet that fits the screen; in a
+     longer one the title does, and the next Tab goes to the first control */
+  const openAt = (d, sel = '[data-gx]') => {
+    d.showModal(); const b = d.querySelector(sel), h = d.querySelector('h1,h2,h3');
+    if (b && d.scrollHeight <= d.clientHeight + 1) b.focus({ preventScroll: true });
+    else if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) }
+    d.scrollTop = 0;
+  };
+  const rvDay = d => /^\d{4}-\d\d-\d\d$/.test(d) ? new Date(d + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) : String(d ?? '');
+  const rvTitle = (name, day, more = '') => `${esc(name)}${sr(' · ')}<span class="ui-rvd">${esc(rvDay(day))}${more}</span>`;
+  // UI.dots(html): "a · b · c" as a summary line (UI.segs), so it wraps between its parts and no line starts or ends with a
+  // dot; text without one goes through UI.nobr
+  const dots = h => { const p = String(h).split(' · '); return p.length > 1 ? segs(p.map(nobr)) : nobr(h) };
   const tlRows = items => items.filter(x => x && isFinite(x.at)).sort((a, b) => a.at - b.at)
-    .map(x => `<li${x.tone ? ` class="ui-${esc(x.tone)}"` : ''}><time>${TFMT.format(x.at)}</time><i aria-hidden="true"></i><span>${x.tag ? `<b>${esc(x.tag)}</b> ` : ''}${dots(esc(x.text))}</span></li>`).join('');
+    .map(x => `<li${x.tone ? ` class="ui-${esc(x.tone)}"` : ''}><time>${TFMT.format(x.at)}</time><i aria-hidden="true"></i><span>${dots((x.tag ? `<b>${esc(x.tag)}</b> ` : '') + esc(x.text))}</span></li>`).join('');
   function hero({ key = 'hero', title, sub, big, rings = [], stats = [], action, log = [] } = {}) {
     const ring = r => {
       const v = num(r.value), m = num(r.max), f = r.done ? 1 : v != null && m > 0 ? Math.max(0, Math.min(1, v / m)) : 0, done = r.done ?? (v != null && m > 0 && v >= m);
@@ -331,7 +355,7 @@
         ${big ? `<p class="ui-hero-big"><b data-count="${esc(key)}:big"${big.tone === 'pos' || big.tone === 'neg' ? ` class="ui-${big.tone}"` : ''}>${esc(big.value)}</b>${big.label ? `<span>${esc(big.label)}</span>` : ''}</p>` : ''}</div>
       ${rings.length ? `<ul class="ui-rings">${rings.map(ring).join('')}</ul>` : ''}
       ${stats.length ? `<div class="ui-stats-c"><div class="ui-stats">${stats.map(st => { const tag = st.attrs ? 'button' : 'div';
-        return `<${tag} class="ui-stat${st.on ? ' ui-on' : ''}"${st.attrs ? ` type="button" ${attr(st.attrs)}${st.on != null ? ` aria-pressed="${!!st.on}"` : ''}` : ''}><span class="ui-stat-l">${esc(st.label)}</span><b${st.tone === 'pos' || st.tone === 'neg' ? ` class="ui-${st.tone}"` : ''}>${esc(st.value)}</b>${st.sub ? `<small>${esc(st.sub)}</small>` : ''}</${tag}>` }).join('')}</div></div>` : ''}
+        return `<${tag} class="ui-stat${st.on ? ' ui-on' : ''}"${st.attrs ? ` type="button" ${attr(st.attrs)}${st.on != null ? ` aria-pressed="${!!st.on}"` : ''}` : ''}><span class="ui-stat-l">${esc(st.label)}</span><b${st.tone === 'pos' || st.tone === 'neg' ? ` class="ui-${st.tone}"` : ''}>${esc(st.value)}</b>${st.sub ? `<small>${dots(esc(st.sub))}</small>` : ''}</${tag}>` }).join('')}</div></div>` : ''}
       ${action ? `<div class="ui-actions">${button({ variant: 'primary', ...action })}</div>` : ''}
       ${(() => {
         // today's entries, in a side panel on wide screens (header + count, or a placeholder until there are some)
@@ -793,18 +817,21 @@
        prev, next  the attributes the two arrows carry, for the app's own click handler (data-a="pp", data-a="pn")
      L.page  the page shown, kept within the pages there are (a filter that leaves fewer rows lands on its last
              page): the app keeps it as its page.          L.pages  how many pages there are
-     L.body  the <tbody>s: one a day, headed "Today", "Yesterday", "Mon, Dec 14" (with the year when it isn't this
-             one). Sorted by any column but time, the log has no days: one <tbody>, each row with its full date.
+     L.body  the <tbody>s: one a day, headed "Today", "Yesterday", "Mon, Dec 14" (with the year once it's
+             another one and ten months back). Sorted by any column but time, the log has no days: one <tbody>, each row with its full date.
              '' when there are no rows.
      L.foot  the pager (only when there is more than one page; at either end its arrow that way is off), how many
              rows the view holds, and Clear filters while a filter or sort is on.
      UI.segs(parts) is the summary line phones show under a row (.lp): its parts (HTML; empty ones dropped) joined by
-     " · ", wrapping only between parts, so "48 g fat" or "mood 5.5 → 7" never breaks in two.  */
+     " · ", wrapping only between parts, so "48 g fat" or "mood 5.5 → 7" never breaks in two. Where it wraps, the dot
+     between the two goes: each part carries its dot in front, and the one that starts a line is clipped (ui.css).  */
   const tmF = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }), tm = ms => tmF.format(ms);
   const dayOf = ms => { const d = new Date(ms); return new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() };
+  // the year only where a day could be taken for another year's: in January every header of the last weeks said
+  // ", 2026", and the day's totals ran out of the card
   function dayName(ms) {
-    const back = Math.round((dayOf(Date.now()) - ms) / 864e5), d = new Date(ms);
-    return back === 0 ? 'Today' : back === 1 ? 'Yesterday' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: d.getFullYear() === new Date().getFullYear() ? undefined : 'numeric' });
+    const back = Math.round((dayOf(Date.now()) - ms) / 864e5), d = new Date(ms), plain = d.getFullYear() === new Date().getFullYear() || (back > 0 && back < 300);
+    return back === 0 ? 'Today' : back === 1 ? 'Yesterday' : d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', year: plain ? undefined : 'numeric' });
   }
   function lfList(f, rows, o, clear) {
     const c = f.s && f.cols[f.s.i], days = !c || c.type === 'time', n = rows.length, per = o.per || 20;
@@ -825,10 +852,10 @@
         body += `<tbody><tr class="ui-dh"><th colspan="${o.cols}" scope="rowgroup"><div class="ui-dh-in"><span>${d == null ? 'No date' : esc(dayName(d))}</span>${o.day ? `<span class="ui-dh-t">${o.day(all.get(d))}</span>` : ''}</div></th></tr>${part.join('')}</tbody>`;
       }
     }
-    const pager = pages < 2 ? '<div></div>' : `<div><button type="button" ${o.prev || ''} aria-label="Previous page"${page ? '' : ' disabled'}>&lt;</button> Page <b>${page + 1}</b> of ${pages} <button type="button" ${o.next || ''} aria-label="Next page"${page < pages - 1 ? '' : ' disabled'}>&gt;</button></div>`;
-    return { page, pages, body, foot: `<div class="calf ui-pg">${pager}<span class="dim">${n} record${n === 1 ? '' : 's'}${clear}</span></div>` };
+    const pager = pages < 2 ? '<div></div>' : `<div><button type="button" ${o.prev || ''} aria-label="Previous page"${page ? '' : ' disabled'}>&lt;</button> <span>Page <b>${page + 1}</b> of ${pages}</span> <button type="button" ${o.next || ''} aria-label="Next page"${page < pages - 1 ? '' : ' disabled'}>&gt;</button></div>`;
+    return { page, pages, body, foot: `<div class="calf ui-pg">${pager}<span class="dim">${n.toLocaleString('en-US')} record${n === 1 ? '' : 's'}${clear}</span></div>` };
   }
-  const segs = parts => { const p = parts.filter(x => x || x === 0); return p.map((x, i) => `<span class="ui-part">${x}${i < p.length - 1 ? ' ·' : ''}</span>`).join(' ') };
+  const segs = parts => { const p = parts.filter(x => x || x === 0); return p.length ? `<span class="ui-segs">${p.map((x, i) => `<span class="ui-part"><i>${i ? ' · ' : ''}</i>${x}</span>`).join('')}</span>` : '' };
   // a page arrow redraws the log's card, and the arrow goes with it: focus stays on the same arrow (on the other one
   // when this one is now off, at the first or last page) instead of dropping to the top of the page
   const pgOf = t => { const w = t && t.closest('.tw'), x = w && w.nextElementSibling; return x && x.matches('.ui-pg') ? x : w && w.parentElement.querySelector('.ui-pg') };
@@ -1312,13 +1339,13 @@
      the app's own delete runs: it saves, draws the log again and offers Undo, as from the editor. A tap on the open row,
      a scroll, or a touch anywhere else closes it (a tap on another row only closes it); the tap a swipe ends in is
      dropped, so a swipe never opens the row, and a tap still does. The page still scrolls up and down from a row
-     (touch-action: pan-y). Wider screens, where the log is a table scrolled sideways, and a mouse keep the editor's
+     (touch-action: pan-y). Screens over 1000 px wide, where the log is a table, and a mouse keep the editor's
      Delete only; so do rows another app owns (they have no .ui-lgdel).
      A row the app can log again (2jj: a hidden .ui-lgagain, data-a="again": a new entry for now, filled in from this
      one, in the app's own form) swipes to the right as well, over "Log again" on its left, in the app's colour: let go
      past half of it and the row stays open, it there to tap; past half the row it runs at once. Either way the row
      slides back and the form opens, to change and save (or cancel: a swipe never adds an entry by itself). */
-  const LG_W = 88, LG_PHONE = matchMedia('(max-width: 640px)'), LG_EASE = 'cubic-bezier(.2,.8,.2,1)';
+  const LG_W = 88, LG_PHONE = matchMedia('(max-width: 1000px)'), LG_EASE = 'cubic-bezier(.2,.8,.2,1)';
   let lg = null, lgOpen = null, lgEat = null;
   // an attribute put back as it was (set, then taken off when it wasn't there: Chromium keeps an empty style="" if not)
   const lgPut = (e, a, v) => { e.setAttribute(a, v ?? ''); if (v == null) e.removeAttribute(a) };
@@ -1374,7 +1401,9 @@
     if (open && !open.tr.contains(t)) { lgClose(open); if (t.closest?.('table.ui-lg')) lgEat = Date.now() }
     if (e.pointerType === 'mouse' || !e.isPrimary || !LG_PHONE.matches) return;
     const tr = t.closest?.('table.ui-lg>tbody>tr'); if (!tr || !tr.querySelector('.ui-lgdel,.ui-lgagain') || t.closest('input,select,textarea,[contenteditable]')) return;
-    const box = tr.closest('.tw') || tr.closest('table').parentElement; if (box.scrollWidth > box.clientWidth + 1) return;   // a table scrolled sideways: its own
+    // a table scrolled sideways: its own. The rows are 10 px wider than their box on each side (ui.css), so more to scroll
+    // to isn't enough: the box has to be one that scrolls
+    const box = tr.closest('.tw') || tr.closest('table').parentElement; if (box.scrollWidth > box.clientWidth + 1 && getComputedStyle(box).overflowX !== 'visible') return;
     lg = { tr, o: open && open.tr === tr ? open : null, id: e.pointerId, x0: e.clientX, y0: e.clientY, base: 0, on: false, v: 0, lx: e.clientX, lt: e.timeStamp };
   }, true);
   document.addEventListener('pointermove', e => {
@@ -1609,15 +1638,13 @@
      (NUTRITION's Why this?, REWIRE's habits); id, the card's id (TODAY's act can point at it). Nothing planned → ''. */
   const nxRow = (items, h) => { const win = x => typeof x.h0 === 'number' && typeof x.h1 === 'number', inW = x => x.h0 <= x.h1 ? h >= x.h0 && h < x.h1 : h >= x.h0 || h < x.h1;
     return items.find(x => x && win(x) && inW(x)) || items.find(x => x && !win(x)) };
-  // "4-4-4-4" is one word: it broke after a hyphen
-  const nobr = h => h.replace(/\d+(?:-\d+)+|[−-]\$[\d,.]+/g, '<span class="ui-nb">$&</span>');   // "4-7-8", "−$500": a browser may break after the dash
   function upNext({ app, extra = '', id = '' } = {}) {
     // the builder's rows: every app registers it before its first paint. The saved plan stands in only while it is
     // today's and of the data there is: yesterday's once stayed on the page all morning, "✓ Done today", with no Start
     let items = null;
     if (planReg && (!app || planReg.app === app)) try { items = (planReg.build() || []).filter(Boolean) } catch (e) { items = null }
     if (!items && app) { const p = planOf(app); items = p && p.fresh && Array.isArray(p.items) ? p.items : null }
-    const x = items && nxRow(items, new Date().getHours());
+    const x = items && nxRow(items, new Date().getHours()); extra = nobr(extra);
     const at = id ? ` id="${esc(id)}"` : '';
     // a labelled region, so a screen reader can jump to it like the hero (one per page, so a fixed id)
     const head = tag => `<div class="ui-nx-h"><p class="ui-nx-t" id="ui-nx-t">Up next</p>${tag}</div>`;
@@ -1631,7 +1658,7 @@
     const svg = planArt(x.art), pic = svg ? `<span class="ui-nx-art" aria-hidden="true">${svg}</span>` : '';
     const tag = run ? `<span class="ui-nx-s ui-nx-run">● ${run.paused ? 'Paused' : 'Running'}</span>` : done ? '<span class="ui-nx-s ui-nx-ok">✓ Done today</span>' : '';
     return `<section class="card ui-nx${done ? ' ui-nx-done' : ''}"${at} aria-labelledby="ui-nx-t">${head(tag)}
-      <div class="ui-nx-r">${pic}<div class="ui-nx-x"><b>${nobr(esc(x.title))}</b>${x.sub ? `<span>${nobr(esc(x.sub))}</span>` : ''}</div>${act
+      <div class="ui-nx-r">${pic}<div class="ui-nx-x"><b>${dots(esc(x.title))}</b>${x.sub ? `<span>${dots(esc(x.sub))}</span>` : ''}</div>${act
         ? button({ label, variant: run ? 'primary' : 'secondary', attrs: { 'data-ui-nx': act, 'aria-label': `${label.replace(/^\W+/, '')}: ${x.title}` } }) : ''}</div>${extra}</section>`;
   }
   document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-ui-nx]'); if (b) window.postMessage({ isx: 'do', act: b.dataset.uiNx }, location.origin) });
@@ -2074,15 +2101,15 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
   function wrDraw(ws) {
     const { weeks, build, onDay } = wrCfg, i = weeks.indexOf(ws), R = build(ws) || {}, today = wrDay(new Date());
     const a = new Date(ws + 'T12:00:00'), b = new Date(wrAdd(ws, 6) + 'T12:00:00'), md = x => x.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-    const lab = `<span class="ui-nb">${md(a)} – ${a.getMonth() === b.getMonth() ? b.getDate() : md(b)}, ${b.getFullYear()}</span>`;   // on one line, under the words on a phone
-    const sec = (h, body) => body ? `<section class="ui-wr-s"><h4>${esc(h)}</h4>${body}</section>` : '';
+    const lab = `${md(a)} – ${a.getMonth() === b.getMonth() ? b.getDate() : md(b)}, ${b.getFullYear()}`;
+    const sec = (h, body) => body ? `<section class="ui-wr-s"><h4>${esc(h)}</h4>${nobr(body)}</section>` : '';
     const list = (a, tag = 'ul') => a && a.length ? `<${tag}>${a.map(x => `<li>${x}</li>`).join('')}</${tag}>` : '';
     const days = (R.days || []).filter(x => x.k <= today).map(x => {
       const dn = new Date(x.k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), bar = Math.max(0, Math.min(1, +x.bar || 0));
-      const inner = `<span class="ui-wr-dn">${dn}</span><span class="ui-wr-dt">${x.n || '<i>Nothing logged</i>'}</span><span class="ui-wr-db">${bar ? `<i class="${esc(x.cls || '')}" style="width:${(bar * 100).toFixed(1)}%"></i>` : ''}</span><b class="${esc(x.cls || '')}">${x.v || ''}</b>`;
+      const inner = `<span class="ui-wr-dn">${dn}</span><span class="ui-wr-dt">${x.n ? segs(String(x.n).split(' · ')) : '<em>Nothing logged</em>'}</span><span class="ui-wr-db">${bar ? `<i class="${esc(x.cls || '')}" style="width:${(bar * 100).toFixed(1)}%"></i>` : ''}</span><b class="${esc(x.cls || '')}">${x.v || ''}</b>`;
       return onDay ? `<button type="button" class="ui-wr-d" data-wr-day="${esc(x.k)}" aria-label="${esc(dn)}: ${esc(String(x.n || 'nothing logged').replace(/<[^>]+>/g, ''))}${x.v ? ', ' + esc(String(x.v).replace(/<[^>]+>/g, '')) : ''}. Show this day">${inner}</button>` : `<div class="ui-wr-d">${inner}</div>`;
     }).join('');
-    wrDlg.innerHTML = `<div class="ui-wr-h"><h3 class="ui-wr-t" tabindex="-1">Weekly review · ${lab}</h3>
+    wrDlg.innerHTML = `<div class="ui-wr-h rvh"><h3 class="ui-wr-t" id="ui-wr-t" tabindex="-1">${rvTitle('Weekly review', lab)}</h3>
       <button type="button" class="ui-btn ui-secondary" data-wr-go="${weeks[i - 1] || ''}" ${i > 0 ? '' : 'disabled'} aria-label="Previous week"><span>‹</span></button><button type="button" class="ui-btn ui-secondary" data-wr-go="${weeks[i + 1] || ''}" ${i < weeks.length - 1 ? '' : 'disabled'} aria-label="Next week"><span>›</span></button></div>
       <div class="ui-wr-b">${sec('The week', R.week ? `<p>${R.week}</p>` : '<p>Nothing logged this week.</p>')}${sec('In context', R.context ? `<p>${R.context}</p>` : '')}
       ${sec('Day by day', days ? `<div class="ui-wr-dl">${days}</div>${onDay ? '<p class="ui-wr-hint">Tap a day to see it in the app.</p>' : ''}` : '')}
@@ -2099,7 +2126,12 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
     if (!wrDlg) {
       wrDlg = document.createElement('dialog'); wrDlg.className = 'ui-wr'; wrDlg.setAttribute('aria-labelledby', 'ui-wr-t');
       wrDlg.addEventListener('click', e => {
-        const g = e.target.closest('[data-wr-go]'); if (g && g.dataset.wrGo) return wrDraw(g.dataset.wrGo);
+        const g = e.target.closest('[data-wr-go]');
+        if (g && g.dataset.wrGo) {   // the same arrow keeps the focus through the redraw (the title, when that way has no more)
+          const lab = g.getAttribute('aria-label'); wrDraw(g.dataset.wrGo);
+          const b = [...wrDlg.querySelectorAll('[data-wr-go]')].find(x => x.getAttribute('aria-label') === lab);
+          (b && !b.disabled ? b : wrDlg.querySelector('.ui-wr-t')).focus({ preventScroll: true }); return;
+        }
         const a = e.target.closest('[data-wr]');
         if (a && a.dataset.wr === 'done') { const w = wrDlg.dataset.ws; wrDlg.close(); try { wrCfg.onDone?.(w) } catch (x) { } return }
         if (a && a.dataset.wr === 'copy') { const t = wrText(); (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('Review copied'), () => toast('Copy failed: select the text instead')); return }
@@ -2109,7 +2141,9 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
       document.body.appendChild(wrDlg);
     }
     wrDraw(ws); if (!wrDlg.open) wrDlg.showModal();
-    wrDlg.querySelector('.ui-wr-t').id = 'ui-wr-t'; wrDlg.querySelector('[data-wr="done"]').focus({ preventScroll: true });
+    // the title takes the focus, not Done at the far end: Safari scrolls to whatever holds the focus a moment after the
+    // sheet is up, whatever preventScroll says, and the review opened with its title and arrows out of sight
+    wrDlg.querySelector('.ui-wr-t').focus({ preventScroll: true });
   }
   weekReview.mon = wrMon; weekReview.add = wrAdd; weekReview.day = wrDay;
   // how much of a week there is to judge. left(ws): its days still to come, 0 once it's Sunday; a week that isn't over is
@@ -2119,12 +2153,12 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
   weekReview.left = ws => { const t = wrDay(new Date()); let n = 0; for (let i = 0; i < 7; i++) if (wrAdd(ws, i) > t) n++; return n };
   weekReview.counted = (ws, first) => [0, 1, 2, 3, 4, 5, 6].map(i => wrAdd(ws, i)).filter(k => k <= wrDay(new Date()) && (!first || k >= first));
   weekReview.missed = (ws, first, has) => weekReview.counted(ws, first).filter(k => k < wrDay(new Date()) && !has(k));
-  // the words every review uses, so the seven read alike: "3 sessions", "1,240", "2h 05m", an average, "Tuesday",
+  // the words every review uses, so the seven read alike: "3 sessions", "1,240", "2h 5m", an average, "Tuesday",
   // "Monday, Tuesday and Friday", "+0.8"
   const wrN = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
   weekReview.t = {
     pl: (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, n0: v => wrN.format(Math.round(v || 0)),
-    hm: m => { m = Math.round(m || 0); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${String(m % 60).padStart(2, '0')}m` : ''}` : `${m} min` },
+    hm: m => { m = Math.round(m || 0); return m >= 60 ? `${Math.floor(m / 60)}h${m % 60 ? ` ${m % 60}m` : ''}` : `${m} min` },
     avg: a => a.length ? a.reduce((x, y) => x + y, 0) / a.length : null,
     wd: k => new Date(k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'long' }),
     and: a => a.length < 2 ? a.join('') : a.slice(0, -1).join(', ') + ' and ' + a.at(-1),
@@ -2213,5 +2247,5 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      filters above the one card that says what to do. */
   function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
 
-  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, tm, timeline, animate, paint, held, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, market, sampleIn, sampleAt, sampled, sampleRow, keys, version: '1.22.0' };
+  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, dots, nobr, rvTitle, openAt, tm, timeline, animate, paint, held, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, market, sampleIn, sampleAt, sampled, sampleRow, keys, version: '1.22.0' };
 })();
