@@ -357,8 +357,10 @@ button.ui-danger{color:var(--error-text);border:1px solid var(--error-line);back
   html body :is(.cd,.cell) .cx{display:block;height:0;overflow:hidden}
 }
 /* the labels under a bar chart's bars (NUTRITION, LEARN): text beside the drawing, one size on every screen. In it they
-   shrank with the card, to 5 px on an iPad. Where the weeks are too close together every other one has its date */
+   shrank with the card, to 5 px on an iPad. Where the weeks are too close together every other one has its date, which
+   is wider than its own column there and has to run over it on both sides (flex; centred text only runs over on one) */
 .ui-xl{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);container-type:inline-size;margin-top:4px;padding:0 2.5%;font-size:10px;line-height:1.3;text-align:center;white-space:nowrap;color:var(--text-secondary)}
+.ui-xl>*{display:flex;justify-content:center}
 @container (max-width:260px){.ui-xl.wks>:nth-last-child(even){visibility:hidden}.ui-xl:not(.wks)>*{font-size:9px}}
 /* filter dropdowns on phones share each row evenly (two to a row at 390 px, one at 320 px) instead of wrapping at
    their text's width */

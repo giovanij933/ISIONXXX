@@ -89,7 +89,7 @@ each of its sheets at the first and the last width, 104 in all, against the rule
   for a minus; a count over 999 without its comma; a length of time written another way;
 - **a gap** between two cards that isn't 14 px, **a card's title** in another size, **text** under 8.5 px;
 - **a page or a log that scrolls sideways**, text less than 10 px from its card's edge or over other text, a name cut
-  short in a phone's log, one figure left alone on a line under the others;
+  short in a phone's log, one figure left alone on a line under the others, a day that isn't right under its bar;
 - **a sheet that doesn't open at its top**, or doesn't open;
 - **a button a finger can miss**: under 44 px with the room around it that counts as the button.
 

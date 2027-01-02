@@ -89,6 +89,11 @@ const READ = phone => {
     if (!sheet) texts.forEach((a, i) => { const ink = (x, f) => [x.top + (x.bottom - x.top - f * .92) / 2, x.bottom - (x.bottom - x.top - f * .92) / 2];
       for (const b of texts.slice(i + 1, i + 40)) if (a.q.some(x => b.q.some(y => { const [t1, b1] = ink(x, a.size), [t2, b2] = ink(y, b.size); return Math.min(x.right, y.right) - Math.max(x.left, y.left) > 1.5 && Math.min(b1, b2) - Math.max(t1, t2) > 1 }))) say('over', `"${short(a.t.data, 24)}" and "${short(b.t.data, 24)}" overlap`) });
 
+    // each day under a bar chart is right under its own bar
+    for (const x of c.querySelectorAll('.ui-xl')) { const bars = [...(x.previousElementSibling?.querySelectorAll('rect') || [])].map(b => b.getBoundingClientRect()), foot = Math.max(...bars.map(b => b.bottom));
+      [...x.children].forEach((s, i) => { if (gone(s) || !bars[i]) return; const r = document.createRange(); r.selectNodeContents(s); const l = r.getBoundingClientRect(), off = l.left + l.width / 2 - bars[i].left - bars[i].width / 2, under = l.top - foot;
+        if (Math.abs(off) > 1.5 || under < 0 || under > 14) say('label', `"${short(s.textContent)}" is ${Math.round(Math.abs(off))} px beside its bar and ${Math.round(under)} px under it`) }) }
+
     // a row of figures that wraps leaves none alone on its last line
     if (!sheet) for (const e of c.querySelectorAll('.ui-stats,.stats,.figs,.tiles')) { const y = [...e.children].filter(k => !gone(k)).map(k => Math.round(k.getBoundingClientRect().top)); if (y.length > 3 && new Set(y).size > 1 && y.filter(v => Math.abs(v - y.at(-1)) < 4).length === 1) say('alone', `"${short(e.lastElementChild.textContent, 30)}" is on a line of its own`) }
 

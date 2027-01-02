@@ -1270,15 +1270,15 @@ end, the 2027 market holidays and New York time, and a first Monday of 60 trades
 **2zz. Every page and sheet reads right, at every width.** I had each one looked at with a year of data in it, on a
 small phone, an iPhone, tablets both ways up and a computer, for what a careful eye trips on. `look.test.js` holds all
 of this now, so a later change can't bring it back:
-- *A number stays whole.* It never leaves its minus, its fraction or its unit at the end of a line: in JOURNAL's
-  calendar on a phone, every day down $1,000 or more had its minus on a line of its own. And no line starts or ends
-  with the dot between two parts. `UI.nobr` keeps the numbers of a text whole, `UI.segs` takes parts, `UI.dots` a text
-  that has its dots in it already.
+- *A number stays whole.* It never leaves its minus, its fraction or its unit at the end of a line. In JOURNAL's
+  calendar a day down $100 to $999 had its minus on a line of its own on a phone under 400 px wide, one down $1,000 or
+  more on an iPad on its side. And no line starts or ends with the dot between two parts. `UI.nobr` keeps the numbers
+  of a text whole, `UI.segs` takes parts, `UI.dots` a text that has its dots in it already.
 - *A length of time reads one way:* "45 min" under an hour, "1h 31m" from there on, in every app. Sleep ("7 h 10 m")
   and a trade's or a workout's clock keep their own.
 - *One size for one thing.* A card's title is 17 px (TODAY's 20 px bold), cards stand 14 px apart, a count has its
   comma and no text is under 9 px. The labels under NUTRITION's and LEARN's bars were part of the drawing and shrank
-  with it, to 5 px on an iPad and 6.5 on a computer; they are text under it now (`.ui-xl`).
+  with it, to 5 px on an iPad and 6.5 on a computer; they are text now, each right under its bar (`.ui-xl`).
 - *Tablets and small windows.* Up to 1000 px a log is in two-line rows, which swipe too; it was a table scrolled
   sideways there. From 1001 to 1279 px a pair of cards is two halves: the second one took a quarter and left a hole
   beside it. A calendar's narrow days there have each fact on a line of its own (`.cx`), and JOURNAL's amounts go
