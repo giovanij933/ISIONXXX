@@ -91,7 +91,8 @@ each of its sheets at the first and the last width, 104 in all, against the rule
 - **a page or a log that scrolls sideways**, text less than 10 px from its card's edge or over other text, a name cut
   short in a phone's log, one figure left alone on a line under the others, a day that isn't right under its bar;
 - **a sheet that doesn't open at its top**, or doesn't open;
-- **a button a finger can miss**: under 44 px with the room around it that counts as the button.
+- **a button a finger can miss**: under 44 px with the room around it that counts as the button;
+- **words in the gray of placeholders** (`--text-muted`, 2c), which is too pale to read.
 
 A page or a sheet is read once it has come to rest, however long that takes on a busy machine. Each line says the app,
 the width, the card or sheet and the words. `node look.test.js JOURNAL` reads one app, `WIDTHS=390,1366` other
@@ -257,8 +258,16 @@ timed out on about one run in four.
 And what the apps say (2zz), which `look.test.js` can't judge: JOURNAL's log has a trade's note as the word note, on a
 phone and on a computer, its hours say AM and PM once each, and its plan has a picture beside the day's notes and the
 week's review; REWIRE names a busiest hour only when one hour has more urges than any other, and more than one; MIND
-counts its goal weeks from the first session; LEARN's bar stays at the top as a lesson scrolls, and its step buttons show
+counts its goal weeks from the first session, once they're over; LEARN's bar stays at the top as a lesson scrolls, and its step buttons show
 once, along the bottom of a phone and in the bar on a computer.
+
+And what the apps say with few entries, and to someone with no pattern (2aaa). Traders who flip a coin 60 times a day,
+made up from a fixed seed, get a pre-market plan that names nothing on a third of mornings or more, and seldom hear of a
+high given back; TODAY finds next to nothing in 60 days that have no pattern. A real weak hour, a real give-back and
+losers held longer than winners are named. A first week says when it began and lists no day before that, NUTRITION's
+review keeps a running day out of its averages, one urge or one session makes no habit, a slip leaves REWIRE's ring open
+on TODAY, and all six calendars mark today. `UI.apart`, `UI.lead` and the weeks a review compares with have their own
+unit tests (`ui.test.html`).
 
 Every run also runs `sync.test.js`: REWIRE synced between devices through a gist the test answers for GitHub. Sample
 data from TODAY replaces your own habit and note on every device; a device joining keeps the gist's good habits (its

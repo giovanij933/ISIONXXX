@@ -45,6 +45,22 @@ t('weekReview: a running week counts the days so far, from the first entry on, a
   return W.left(ws)===6-i&&W.left(p)===0&&W.counted(ws).length===i+1&&W.counted(ws,t0).length===1&&W.missed(ws,t0,()=>false).length===0&&W.missed(ws,'',()=>false).length===i&&W.missed(p,W.add(ws,-5),d=>d===W.add(ws,-4)).length===4});
 t("market: futures are shut at weekends, on New Year's Day, Good Friday and Christmas, a Sunday's kept on the Monday; the other US holidays are short sessions, and so are the day after Thanksgiving, Christmas Eve and July 3 when they are days of their own",()=>{const m=d=>{const x=UI.market(d);return (x.shut?'shut':x.short?'short':x.early?'early':'open')+(x.name?' '+x.name:'')};
   return [['2027-01-01',"shut New Year's Day"],['2027-01-02','shut'],['2027-01-04','open'],['2027-01-18','short Martin Luther King Jr. Day'],['2027-03-26','shut Good Friday'],['2027-07-05','short Independence Day'],['2027-11-25','short Thanksgiving'],['2027-12-24','shut Christmas'],['2022-12-26','shut Christmas'],['2023-01-02',"shut New Year's Day"],['2021-12-31','open'],['2027-11-26','early Day after Thanksgiving'],['2026-12-24','early Christmas Eve'],['2028-07-03','early July 3'],['2026-07-03','short Independence Day'],['2027-07-02','open'],['2027-12-23','open']].every(([d,w])=>m(d)===w)});
+t('weekReview.prior: the calendar weeks before, empty ones too, up to eight, without the one I started in after its Monday',()=>{const P=UI.weekReview.prior;
+  return P('2027-01-04','2027-01-01').length===0&&P('2027-01-11','2027-01-01').join()==='2027-01-04'&&P('2027-01-11','2027-01-04').join()==='2027-01-04'
+    &&P('2027-03-29','2026-01-01').length===8&&P('2027-03-29','2026-01-01')[7]==='2027-03-22'&&P('2027-01-04','').length===0&&!UI.weekReview.usual(['a','b'])&&UI.weekReview.usual(['a','b','c'])});
+t('weekReview.begun: a first week says when I started, the next is the first full one, and empty weeks before are said, not averaged',()=>{const W=UI.weekReview,B=W.begun;
+  return B('2026-11-09','2026-11-13')==='My first week: I started on Friday.'&&B('2026-11-16','2026-11-13')==='My first full week, so there\'s nothing to compare it with yet.'
+    &&B('2026-11-09','2026-11-09')==='My first week, so there\'s nothing to compare it with yet.'&&B('2026-11-23','2026-11-09',['a'])==='Nothing logged the week before.'&&B('2026-11-30','2026-11-09',['a','b'])==='Nothing logged in the 2 weeks before.'});
+t('weekReview: the day list starts where I did (no "Nothing logged" for the days before)',()=>{const W=UI.weekReview;W({weeks:['2026-11-13'],build:ws=>({days:[0,1,2,3,4,5,6].map(i=>({k:W.add(ws,i)}))})});
+  const r=[...document.querySelectorAll('.ui-wr-d')].map(e=>e.textContent);document.querySelector('.ui-wr')?.close();return r.length===3&&/^Fri, Nov 13/.test(r[0])});
+// more than chance
+t('apart: two halves of the same numbers differ by nothing, a real difference has its sign, one number says nothing',()=>{const A=[5,6,7,5,6,7],B=[6,5,7,6,7,5];
+  return UI.apart(A,B)===0&&UI.apart([7,8,9,8],[4,5,4,5])===1&&UI.apart([4,5,4,5],[7,8,9,8])===-1&&UI.apart([9],[1,2,3])===0&&UI.apart([],[1,2])===0&&UI.apart([5,5,5],[5,5,5])===0});
+t('apart: on numbers with no pattern it speaks about as often as its limit says (1: a third of the time, 2.5: one in eighty)',()=>{let sd=7;const r=()=>(sd=sd*16807%2147483647)/2147483647,n=()=>Array.from({length:30},()=>r()+r()+r()),c=z=>{let k=0;for(let i=0;i<2000;i++)if(UI.apart(n(),n(),z))k++;return k/2000};
+  const a=c(1),b=c(2.5);return a>.27&&a<.37&&b<.025});
+t('lead: names the best only from three entries each, ahead at the decimal shown and by more than chance',()=>{const L=(l,o)=>UI.lead(l,x=>x.v.reduce((a,b)=>a+b,0)/x.v.length,x=>x.v.length,3,o?x=>x.v:undefined)?.k;
+  const A={k:'a',v:[2,2.5,2,2.5]},B={k:'b',v:[1,.5,1,.5]},C={k:'c',v:[2,2.5,2]},D={k:'d',v:[9]},N={k:'n',v:[3,0,4,-1]};
+  return L([A,B],1)==='a'&&L([A],1)===undefined&&L([A,C],1)===undefined&&L([A,B,D],1)===undefined&&L([N,B])==='n'&&L([N,B],1)===undefined});
 t('weekReview: opens the week asked for, steps back, a day row calls onDay and closes; sections only when they have something',()=>{let got=null;
   UI.weekReview({weeks:['2026-11-02','2026-11-10'],ws:'2026-11-09',build:ws=>({week:`W ${ws}`,days:[{k:ws,n:'x',v:'1',bar:.5,cls:'pos'}],good:['g'],questions:['q']}),onDay:k=>got=k});
   const d=document.querySelector('dialog.ui-wr[open]'),t=()=>d.querySelector('.ui-wr-t').textContent;

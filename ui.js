@@ -2084,8 +2084,9 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
   }
 
   /* ---------- weekly review: one week of an app, read as a sheet (ARCHITECTURE.md 2p) ----------
-     UI.weekReview({weeks, ws, build, onDay, label}) opens it, the same in every app (JOURNAL's has its own, in the same
-     order). weeks: the Mondays ('YYYY-MM-DD') that have anything; ws: the one to open (else this week's, or the last).
+     UI.weekReview({weeks, ws, build, onDay, first}) opens it, the same in every app (JOURNAL's has its own, in the same
+     order). weeks: the days ('YYYY-MM-DD') that have anything; ws: the Monday of the week to open (else this week's, or
+     the last); first: the day I started, when that isn't the first day with anything (REWIRE: the habit's start).
      build(ws) gives { week, context: html, days: [{k, n, v, bar, cls}], good, look: [html], more: [[heading, html]],
      questions: [text] }: the week in a sentence or two, against recent weeks, a row a day (what happened, the day's
      number, a bar 0–1, pos or neg), what went well, what to look at, the app's own patterns and questions for next
@@ -2105,7 +2106,7 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
     const lab = `${md(a)} – ${a.getMonth() === b.getMonth() ? b.getDate() : md(b)}, ${b.getFullYear()}`;
     const sec = (h, body) => body ? `<section class="ui-wr-s"><h4>${esc(h)}</h4>${nobr(body)}</section>` : '';
     const list = (a, tag = 'ul') => a && a.length ? `<${tag}>${a.map(x => `<li>${x}</li>`).join('')}</${tag}>` : '';
-    const days = (R.days || []).filter(x => x.k <= today).map(x => {
+    const days = (R.days || []).filter(x => x.k <= today && x.k >= wrCfg.first).map(x => {
       const dn = new Date(x.k + 'T12:00:00').toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' }), bar = Math.max(0, Math.min(1, +x.bar || 0));
       const inner = `<span class="ui-wr-dn">${dn}</span><span class="ui-wr-dt">${x.n ? segs(String(x.n).split(' · ')) : '<em>Nothing logged</em>'}</span><span class="ui-wr-db">${bar ? `<i class="${esc(x.cls || '')}" style="width:${(bar * 100).toFixed(1)}%"></i>` : ''}</span><b class="${esc(x.cls || '')}">${x.v || ''}</b>`;
       return onDay ? `<button type="button" class="ui-wr-d" data-wr-day="${esc(x.k)}" aria-label="${esc(dn)}: ${esc(String(x.n || 'nothing logged').replace(/<[^>]+>/g, ''))}${x.v ? ', ' + esc(String(x.v).replace(/<[^>]+>/g, '')) : ''}. Show this day">${inner}</button>` : `<div class="ui-wr-d">${inner}</div>`;
@@ -2118,12 +2119,13 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
       <div class="ui-wr-a"><button type="button" class="ui-btn ui-secondary" data-wr="copy"><span>Copy</span></button><button type="button" class="ui-btn ui-primary" data-wr="done"><span>Done</span></button></div>`;
     wrDlg.scrollTop = 0; wrDlg.dataset.ws = ws;
   }
-  function weekReview({ weeks = [], ws, build, onDay, onDone } = {}) {
-    weeks = [...new Set(weeks.filter(w => /^\d{4}-\d\d-\d\d$/.test(w)).map(wrMon))].sort();
+  function weekReview({ weeks = [], ws, build, onDay, onDone, first } = {}) {
+    const D = weeks.filter(w => /^\d{4}-\d\d-\d\d$/.test(w)).sort();
+    weeks = [...new Set(D.map(wrMon))].sort();
     if (!weeks.length || typeof build !== 'function') { toast('Nothing to review yet'); return }
     const cur = wrMon(wrDay(new Date()));
     ws = weeks.includes(ws) ? ws : weeks.includes(cur) ? cur : weeks.filter(w => w <= cur).at(-1) || weeks.at(-1);
-    wrCfg = { weeks, build, onDay, onDone };
+    wrCfg = { weeks, build, onDay, onDone, first: first || D[0] };   // the days before it aren't "Nothing logged"
     if (!wrDlg) {
       wrDlg = document.createElement('dialog'); wrDlg.className = 'ui-wr'; wrDlg.setAttribute('aria-labelledby', 'ui-wr-t');
       wrDlg.addEventListener('click', e => {
@@ -2154,6 +2156,18 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
   weekReview.left = ws => { const t = wrDay(new Date()); let n = 0; for (let i = 0; i < 7; i++) if (wrAdd(ws, i) > t) n++; return n };
   weekReview.counted = (ws, first) => [0, 1, 2, 3, 4, 5, 6].map(i => wrAdd(ws, i)).filter(k => k <= wrDay(new Date()) && (!first || k >= first));
   weekReview.missed = (ws, first, has) => weekReview.counted(ws, first).filter(k => k < wrDay(new Date()) && !has(k));
+  // what there is to compare a week with. prior(ws, first): up to 8 weeks before it, an empty one included (two weeks off
+  // were left out of "over my last 8 weeks"). The week I started in isn't one when I started after its Monday: three days
+  // counted as a week made every week after it read as more than usual, for two months. usual(pw): enough of them to say
+  // "my usual week" (from one, the week before was "usual"). begun(ws, first, pw): what to say with none, or nothing in them
+  weekReview.prior = (ws, first) => { const o = []; for (let w = wrAdd(ws, -7); first && w >= first && o.length < 8; w = wrAdd(w, -7)) o.unshift(w); return o };
+  weekReview.usual = pw => pw.length >= 3;
+  weekReview.begun = (ws, first, pw = []) => {
+    const n = weekReview.left(ws), t = wrDay(new Date());
+    if (pw.length) return `Nothing logged ${pw.length > 1 ? `in the ${pw.length} weeks before` : 'the week before'}.`;
+    if (first > ws) return `My first week: I started ${first === t ? 'today' : 'on ' + weekReview.t.wd(first)}.`;
+    return `My first ${first < ws ? 'full ' : ''}week, ${n ? `with ${weekReview.t.pl(n, 'day')} left` : 'so there\'s nothing to compare it with yet'}.`;
+  };
   // the words every review uses, so the seven read alike: "3 sessions", "1,240", "2h 5m", an average, "Tuesday",
   // "Monday, Tuesday and Friday", "+0.8"
   const wrN = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
@@ -2196,6 +2210,31 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
       if (pend) return settle();
       if (Date.now() - checked > 60000) { checked = Date.now(); navigator.serviceWorker.getRegistration().then(r => r && r.update()).catch(() => { }) }
     });
+  }
+
+  /* ---------- UI.apart(A, B, z): whether two lists of numbers differ by more than chance ----------
+     Any two halves of anything differ by something. 1 when A's average is higher than B's by more than z standard errors
+     (what chance makes of that many numbers that vary that much), -1 when it's that much lower, 0 when they can't be told
+     apart. z: 1 for the first of a list against the second, 2 for the worst of several, 2.5 where many pairs are looked at.
+     TODAY's insights, JOURNAL's weak spots and quick re-entries, and every "best" and "strongest" (UI.lead) go by it. */
+  function apart(A, B, z = 1) {
+    if (A.length < 2 || B.length < 2) return 0;
+    const avg = a => a.reduce((x, y) => x + y, 0) / a.length, all = A.concat(B), k = avg(all), d = avg(A) - avg(B);
+    const se = Math.sqrt(all.reduce((x, y) => x + (y - k) ** 2, 0) / (all.length - 1) * (1 / A.length + 1 / B.length));
+    return Math.abs(d) > z * se ? Math.sign(d) : 0;
+  }
+
+  /* ---------- UI.lead(list, value, count, min, each): which one may be called the best ----------
+     The entry that leads a list (a breath type, a time of day, a part of the body), or null while nothing can be said:
+     two of them need min entries behind them (3), the leader has to be ahead at the decimal that's shown, so a tie
+     names nobody, and by more than chance (each(x) → the numbers behind it, for UI.apart), and nothing listed next to it
+     may read higher from fewer entries, unless it's rare (under a tenth of the leader's). In the first weeks one session
+     made a time of day "the best", and a card that said the urges were strongest in the legs listed the arms above them.
+     value(x) → the number, or null; count(x) → what's behind it. */
+  function lead(list, value, count, min = 3, each) {
+    const r = x => Math.round(value(x) * 10), A = (list || []).filter(x => value(x) != null && count(x) > 0);
+    const [a, b] = A.filter(x => count(x) >= min).sort((x, y) => value(y) - value(x));
+    return b !== undefined && r(a) > r(b) && (!each || apart(each(a), each(b)) > 0) && !A.some(x => count(x) < min && value(x) > value(a) && count(x) * 10 >= count(a)) ? a : null;
   }
 
   /* ---------- UI.gauge(segs, label, o): the ring on the apps' stat cards ----------
@@ -2248,5 +2287,5 @@ void main(){ vec3 n=normalize(vN); float fr=pow(1.0-max(dot(n,normalize(vV)),0.0
      filters above the one card that says what to do. */
   function firstRun(on) { document.documentElement.classList.toggle('ui-first', !!on); }
 
-  window.UI = { haptic, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, dots, nobr, rvTitle, openAt, tm, timeline, animate, paint, held, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, readout, market, sampleIn, sampleAt, sampled, sampleRow, keys, version: '1.22.0' };
+  window.UI = { haptic, apart, firstRun, gauge, planner, replan, planOf, planSig, hero, filter, segs, dots, nobr, rvTitle, openAt, tm, timeline, animate, paint, held, keepFocus, esc, status, meter, week, button, card, segmented, rating, choiceList, stepper, emptyState, skeleton, toast, confirm: confirmSheet, ask, undo, mount, runBar, theme, appearance, checkins, gl, orb, bloom, upNext, planArt, weekReview, lead, readout, market, sampleIn, sampleAt, sampled, sampleRow, keys, version: '1.22.0' };
 })();

@@ -31,6 +31,8 @@ if (bad.length) { console.error(`unknown app: ${bad.join(', ')} (one of ${Object
 const READ = phone => {
   const out = [], gone = e => { const r = e.getBoundingClientRect(), s = getComputedStyle(e); return !r.width || !r.height || s.visibility === 'hidden' || s.display === 'none' || +s.opacity <= .05 };
   const sheet = [...document.querySelectorAll('dialog[open],.modal:not(.hidden)>.box')].pop(), root = sheet || document.querySelector('#today') || document.body;
+  // the palest gray, as the browser writes it: for placeholders, what's switched off, and marks (▾ › and the ring's i, .q), not for words
+  const pale = (() => { const e = document.body.appendChild(document.createElement('i')); e.style.color = 'var(--text-muted)'; const c = getComputedStyle(e).color; e.remove(); return c })();
   const short = (t, n = 44) => t.trim().replace(/\s+/g, ' ').slice(0, n), title = c => c.querySelector('h1,h2,h3,.h'), name = c => short(title(c)?.textContent || c.className, 30);
   let cards = [...root.querySelectorAll('.card,.ui-hero,#today>section,#today>div>section')].filter(c => !gone(c)); cards = sheet ? [sheet] : cards.filter(c => !cards.some(o => o !== c && o.contains(c)));
 
@@ -70,6 +72,8 @@ const READ = phone => {
       if (!code(e) && /\b\d{4,} (?:trades|meals|sessions|workouts|lessons|entries|sets|reps|kcal|XP|records|days)\b/.test(t.data)) say('comma', `"${words}"`);
       // every word is drawn large enough to read, in a chart too (its own units can shrink)
       const svg = e.closest('svg'), k = (svg ? e.getScreenCTM()?.a || 1 : 1) * parseFloat(getComputedStyle(e).fontSize); if (k < 8.5 && !small.has(svg || e)) { small.add(svg || e); say('tiny', `"${words}"${svg ? ' and the rest of its chart\'s labels' : ''} at ${k.toFixed(1)} px`) }
+      // anything to read is dark enough to read in the sun (ARCHITECTURE.md 2c)
+      const ink = getComputedStyle(e)[svg ? 'fill' : 'color']; if (ink === pale && /[a-z\d]/i.test(t.data) && !e.closest('[aria-hidden=true],:disabled,[aria-disabled=true],.q')) say('pale', `"${words}" is in the gray of placeholders`);
       // names in a phone's log are there in full
       if (phone && e.closest('table.ui-lg tbody') && /hidden|clip/.test(getComputedStyle(e).overflowX) && e.scrollWidth > e.clientWidth + 1) say('name', `"${words}" is cut short in the log`) }
 

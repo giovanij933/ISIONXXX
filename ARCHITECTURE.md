@@ -250,8 +250,10 @@ holds a colour of its own, so the palette changes in one file and every app foll
   hears a change made in another app, or in a frame inside TODAY, through the `storage` event. Auto is saved as
   `auto` rather than removed, because `db.js` holds a removed key back from the other pages for a second. The launch
   image (2e) is drawn in the page's own background, so it follows the choice too.
-- **Made from it**, in the same block: the `-text` form of each colour (below), `-soft` tints and `-line` edges,
-  `--raised` (a field or a cell inside a card), and the layers that float (`--float`, `--glass`, `--scrim`, shadows).
+- **Made from it**, in the same block: the `-text` form of each colour (below), `--text-on-fill` and
+  `--accent-on-soft` (the secondary gray and the accent's text a step stronger, for a gray fill and an accent tint),
+  `-soft` tints and `-line` edges, `--raised` (a field or a cell inside a card), and the layers that float (`--float`,
+  `--glass`, `--scrim`, shadows).
 - **How they are used** follows Apple's Human Interface Guidelines on colour:
   - *One meaning each.* `--accent` is what you can tap and what is selected: never plain text, never a heading.
     `--success`, `--error`, `--warning` and `--info` are status only. Headings and figures are text colours. A
@@ -260,8 +262,10 @@ holds a colour of its own, so the palette changes in one file and every app foll
   - *Never colour alone.* A gain or a loss carries its sign, a status its word or shape, today's date an underline.
   - *Readable.* Small coloured text uses the `-text` form: the palette's colour, darkened in light mode until it
     reaches 4.5:1 on a card. On a card the pure green is 2.0:1, the orange 1.9:1 and the light blue 1.7:1, so
-    they are for fills, dots, bars and chart lines. `--text-muted` (3.3:1) is for placeholders and disabled text
-    only; anything that must be read is `--text-secondary`.
+    they are for fills, dots, bars and chart lines. `--text-muted` (3.3:1) is for placeholders, disabled text and
+    marks (▾ ›) only; anything that must be read is `--text-secondary`, and on a gray fill (a sheet, the Today card's
+    tiles, a status chip) that is a step darker: `ui.css` says so once, for all of them. `look.test.js` fails words in
+    the muted gray, because three design rounds had brought them back (2aaa).
   - *Backgrounds stack*: `--background` is the page, `--surface` a card, `--raised` what sits inside a card.
 - **In a chart drawn from script**, a colour reaches the SVG as a style (`style="fill:var(--accent)"`): an
   attribute (`fill="…"`) can't hold a token.
@@ -502,7 +506,7 @@ habits left (its ring needs them all). JOURNAL's dots are its green and red trad
 weekly review. A week is compared over the days it has so far, so a Saturday isn't held against last week's seven.
 
 **2p. A weekly review in every app.** `UI.weekReview` is one sheet, in the order JOURNAL's weekly review set: the week,
-in context (against the last 8 weeks), day by day (a row a day with its bar; a tap shows that day in the app), what went
+in context (against up to 8 weeks before it, 2aaa), day by day (a row a day with its bar; a tap shows that day in the app), what went
 well, what to look at, the app's own patterns, and questions for next week, with ‹ › between weeks, Copy and Done.
 Each app gives it only its numbers: MIND minutes against the weekly goal, mood shift, practices and time of day;
 TRAINING workouts against the goal, volume, new bests (an estimated 1RM above the best before the week) and the
@@ -1293,7 +1297,40 @@ of this now, so a later change can't bring it back:
   one screen. In a session the buttons that move you on are there once, in that bar on a computer and along the bottom
   on a phone.
 - *It says only what it knows.* One urge doesn't make a busiest hour (REWIRE), and the weekly goal counts the weeks
-  since the first session, not eight from the start (MIND).
+  that are over since the first session, not eight from the start (MIND).
+
+**2aaa. With few entries, and against chance.** Nearly every check so far ran on a year of data, and my apps had two
+days in them. I had every card, sheet and review read with a handful of entries (my first Saturday, the Monday morning
+after it, an empty device). I also had it measured what the apps would say to someone whose trades and days have no
+pattern at all, 60 coin flips a day: JOURNAL's plan named about four weak spots every morning, its review asked on two
+evenings in three why I had given back a good part of the high, and TODAY's Insights always had three or four lines. A
+warning that comes every day says nothing on the day it's true. Now:
+- *More than chance, or not at all.* `UI.apart(A, B, z)` says whether two lists of numbers differ by more than z
+  standard errors. JOURNAL's weak spots, give-backs, quick re-entries and holding times, TODAY's insights and every
+  "best", "strongest" and "hardest" (`UI.lead`: three entries each, and ahead by more than that) go by it. On the same
+  coin flips the plan names nothing on about half the mornings after 5 days and on three in four after 60 (it was
+  never nothing), a good high given back comes up about one evening in eight, and an insight one day in seven. What's
+  real still shows: an hour that loses two trades in three is in the plan on 71% of mornings after 5 days and on all
+  of them after 20.
+- *"Usual" needs three.* One week before is "the week before", two are an average; from three weeks (or days) on there
+  is a usual one to be above or below. They are the calendar's weeks, an empty one too, without the one I started in
+  when I started after its Monday: three days counted as a week made every week after it "more than usual", for two
+  months.
+- *The first week says so* ("My first week: I started on Friday."), and its list of days starts where I did.
+- *What isn't over is told as it stands.* NUTRITION's week leaves today out of its averages until 8 PM and says it
+  does; before that, one breakfast made every running week short of protein.
+- *Nothing to compare* reads "—", "Base" or "No pattern yet", never 0.0, and one of something is told as one: "Its
+  strength was 5.0/10 against my usual 8.0", not "Urges were weaker than usual".
+- *After a slip* REWIRE's ring on TODAY has nothing left to close, so it is never full, doesn't count as to go and
+  isn't offered as what's next.
+- *A plan row's words fit* a small phone: its title up to 28 characters, the line under it up to 64.
+- *Words in the gray of placeholders* had come back: 346 kinds of text in light mode were under 4.5:1. They follow 2c
+  again.
+- *Every calendar marks today,* LEARN's and NUTRITION's too: its number in the accent, underlined once the day has a
+  colour of its own.
+- *A phone on its side* (844 × 390) fits every form, with Save in reach; the sleep ring's time touched its ring. One
+  thing is left as it is: an iPhone's keyboard covers a sheet's buttons until it is put away with ✓, as in any web
+  app. Lifting them above it needs a real iPhone to try it on.
 
 **3. Shared files stay copied, not linked.**
 Apps could load `/ISIONXXX/ui.js` directly. But each app's service worker precaches its own files, so a shared URL
