@@ -625,8 +625,8 @@
   #isx-sd p{margin:0 0 12px;color:var(--text-secondary);font-size:14px}#isx-sd b{color:var(--text-primary);font-weight:600}#isx-sd a{color:var(--accent-text)}
   #isx-sd .st{display:flex;align-items:center;gap:12px;margin:6px 0 14px;padding:14px 16px;border-radius:16px;background:var(--sd-fill)}
   #isx-sd .st svg{width:28px;height:28px;flex:none}#isx-sd .st b{display:block;font-size:16px}#isx-sd .st small{display:block;font-size:13px;color:var(--text-secondary)}
-  #isx-sd label{display:block;font-size:13px;font-weight:500;color:var(--text-secondary);margin:14px 0 6px}#isx-sd label span{font-weight:400;color:var(--text-muted)}
-  #isx-sd small.hint{display:block;margin:6px 2px 0;font-size:12px;color:var(--text-muted)}
+  #isx-sd label{display:block;font-size:13px;font-weight:500;color:var(--text-secondary);margin:14px 0 6px}#isx-sd label span{font-weight:400;color:var(--text-secondary)}
+  #isx-sd small.hint{display:block;margin:6px 2px 0;font-size:12px;color:var(--text-secondary)}
   #isx-sd :is(input,textarea){display:block;width:100%;box-sizing:border-box;min-height:48px;background:var(--sd-fill);color:var(--text-primary);border:1px solid transparent;
     padding:12px 14px;font:16px/1.4 var(--ui-f);border-radius:14px;margin:0}
   #isx-sd textarea{font:13px/1.45 var(--ui-mono,ui-monospace,monospace);resize:none}
@@ -642,7 +642,7 @@
   #isx-sd button.off{display:block;margin:12px auto 0;min-height:44px;padding:0 16px;border:0;background:none;color:var(--error-text);font:500 15px var(--ui-f);cursor:pointer;border-radius:999px}
   #isx-sd .tok{margin:0 0 18px}#isx-sd .tok[hidden]{display:none}#isx-sd .tok .row{margin-top:14px}
   #isx-sd .err{color:var(--error-text);margin:12px 0 0}#isx-sd .err:empty{display:none}
-  #isx-sd p.db{margin:18px 0 0;font-size:12px;color:var(--text-muted);text-align:center}
+  #isx-sd p.db{margin:18px 0 0;font-size:12px;color:var(--text-secondary);text-align:center}
   #isx-sd button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
   /* phones: it rises as a sheet from the bottom, like every other sheet, with the grabber */
   @media(max-width:640px){html body #isx-sd[open]{margin:auto 0 0;width:100%;max-width:100%;max-height:calc(100dvh - 24px);border-radius:28px 28px 0 0;border-width:1px 0 0;

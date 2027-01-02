@@ -1797,8 +1797,8 @@ async function main() {
     // MIND: the weeks since the first session, not eight from the start
     await goApp(p, 'MEDITATE');
     const goal = at => p.evaluate(at => { if (!S.log.length) sample(); const e = S.log.at(-1); S.log = at.map((t, i) => ({ ...e, id: 'm' + i, at: t, mins: 5 })); save(); render(); return [...document.querySelectorAll('.ev')].map(e => e.textContent.trim()).find(t => /^Weekly goal hit/.test(t)) }, at.map(ms));
-    assert.equal(await goal(['2027-01-08T07:10:00']), 'Weekly goal hit (this week)0 / 1'); assert.equal(await goal(['2026-12-22T07:10:00', '2027-01-08T07:10:00']), 'Weekly goal hit (last 3 weeks)0 / 3');
-    assert.equal(await goal(['2026-05-05T07:10:00', '2027-01-08T07:10:00']), 'Weekly goal hit (last 8 weeks)0 / 8');
+    assert.equal(await goal(['2027-01-08T07:10:00']), 'Weekly goal hit—', 'no week is over yet'); assert.equal(await goal(['2026-12-22T07:10:00', '2027-01-08T07:10:00']), 'Weekly goal hit0 / 1');
+    assert.equal(await goal(['2026-05-05T07:10:00', '2027-01-08T07:10:00']), 'Weekly goal hit (last 7 weeks)0 / 7');
     // LEARN: today's session, its first lesson scrolled to its end
     await goApp(p, 'data-analytics'); await p.evaluate(() => { sessionForm(true); document.querySelector('#mbox [data-act=sgo]').click() }); await p.waitForSelector('.lvh');
     for (const [w, h, where] of [[402, 874, 'bottom'], [1440, 900, 'top']]) {
@@ -1806,6 +1806,74 @@ async function main() {
       const r = await p.evaluate(() => { const q = s => [...document.querySelectorAll(s)].filter(e => e.getClientRects().length), t = e => Math.round(e.getBoundingClientRect().top), at = q('#po .ssn').map(e => t(e) < innerHeight / 2 ? 'top' : e.getBoundingClientRect().bottom <= innerHeight ? 'bottom' : 'off');
         return { down: document.querySelector('#po').scrollTop > 200, bar: q('.lvh').map(t), close: q('.lvh [data-act=lclose]').length, at } });
       assert.deepEqual(r, { down: true, bar: [0], close: 1, at: [where] }, `${w} px: LEARN's bar and its step buttons`) }
+  });
+
+  await check('What chance alone makes isn\'t said (2aaa): a fair coin flipped 60 times a day has no weak spot on most mornings and seldom a good high given back; TODAY finds no pattern in days that have none; a real weak hour, a real give-back and losers held longer are still named', async p => {
+    await alone(p, 'JOURNAL', '2027-02-01T08:00:00', J0());
+    const r = await p.evaluate(() => {
+      let sd = 11; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, out = {};
+      // trading days of about 60 trades each, every one a coin flip; in the hour `bad` two in three are lost
+      const trader = (days, bad) => { const T = []; for (let d = new Date(2027, 0, 29, 12), got = 0; got < days; d.setDate(d.getDate() - 1)) { if (!(d.getDay() % 6)) continue; got++;
+        for (let i = 0, m = 9 * 60 + 32, n = 52 + Math.floor(R() * 16); i < n && m < 15 * 60 + 50; i++, m += 3 + Math.floor(R() * 7)) { const open = +new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, m), win = R() < (Math.floor(m / 60) === bad ? .33 : .5), pts = (1.5 + R() * 7) * (win ? 1 : -1) + .3;
+          T.push({ id: 't' + T.length, account: 'A1', contract: 'MNQH7', side: 'Long', qty: 1 + Math.floor(R() * 3), entry: 24800, exit: 24800 + pts, open, close: open + 2e4 + R() * 16e4, mult: 2, fee: 0, comm: 0, note: '' }) } } return T };
+      const plan = T => { S.trades = T; const P = premkt('2027-02-01'); return P.proc ? [] : P.R.map(r => r.rule + ' ' + r.why) }, N = 40;
+      const coin = Array.from({ length: N }, () => plan(trader(10))), real = Array.from({ length: 15 }, () => plan(trader(20, 11)));
+      out.none = coin.filter(R => !R.length).length / N; out.each = coin.flat().length / N; out.real = real.filter(R => R.some(r => /11/.test(r))).length / 15; out.sayReal = real[0];
+      const days = Array.from({ length: 300 }, () => { const T = trader(1).map(t => ({ ...t, pnl: (t.exit - t.entry) * 2 * t.qty })); return dayLook(T, null) });
+      out.gave = days.filter(d => d.gaveBig).length / 300; out.held = days.filter(d => d.hold.side).length / 300;
+      const run = a => a.map((pnl, i) => ({ id: 'x' + i, pnl, open: i * 6e5, close: i * 6e5 + (pnl > 0 ? 2 : 9) * 6e4 + i * 1e3 })), d = dayLook(run([...Array(20).fill(50), ...Array(16).fill(-50)]), null); out.up = d.gaveBig; out.longer = d.hold.side; return out;
+    });
+    assert.ok(r.none >= .35 && r.each <= 1, `a plan names a weak spot only where there is one: none on ${Math.round(r.none * 100)}% of mornings, ${r.each} a morning`);
+    assert.ok(r.real >= .9, `the 11 AM hour, two in three lost for 20 days, is named on ${Math.round(r.real * 100)}%: ${r.sayReal}`);
+    assert.ok(r.gave <= .25, `a good high given back by a coin on ${Math.round(r.gave * 100)}% of days`); assert.ok(r.held <= .2, `winners or losers held longer on ${Math.round(r.held * 100)}%`);
+    assert.equal(r.up, true, 'up $1,000, $800 of it gone'); assert.equal(r.longer, -1, 'losers held 9 minutes, winners 2');
+    // TODAY: 60 days of sessions, workouts, trades, urges and nights that have nothing to do with each other
+    await today(p);
+    const t = await p.evaluate(() => {
+      let sd = 5; const R = () => (sd = sd * 16807 % 2147483647) / 2147483647, g = () => R() + R() + R() + R() - 2, set = (k, v) => localStorage.setItem(k, JSON.stringify(v)), lines = [], N = 25;
+      for (let n = 0; n < N; n++) { const mind = [], tr = [], tj = [], rw = [], log = [], outs = [];
+        for (let i = 60; i; i--) { const d = new Date(2027, 1, 1 - i), at = (h, m = 0) => +new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, m), day = ymd(d), pre = 4 + Math.floor(R() * 7) / 2, sleep = Math.round((7.5 + g()) * 10) / 10, pnl = Math.round(g() * 300);
+          if (R() < .6) mind.push({ id: 'm' + i, at: at(8), kind: 'M', mins: 10, pre, post: pre + Math.round((.6 + g()) * 2) / 2 }); if (R() < .55) tr.push({ id: 't' + i, at: at(7), type: 'W', ex: 'Bench Press', sets: 3, reps: 8, load: Math.round(150 * (1 + g() * .1)) });
+          if (d.getDay() % 6) tj.push({ id: 'j' + i, account: 'A1', contract: 'MNQH7', side: 'Long', qty: 1, entry: 100, exit: 100 + pnl, mult: 1, fee: 0, comm: 0, open: at(10), close: at(10, 5) });
+          for (let k = Math.round(3.5 + g() * 2); k > 0; k--) rw.push({ id: 'u' + i + k, at: at(9 + k), t: 'resist', b: 'b1', int: Math.max(1, Math.min(10, Math.round(7 + g() * 2))) });
+          log.push({ id: 'ci-' + day, day, at: at(6, 50), sleep, q: 1 + Math.floor(R() * 5), energy: 1 + Math.floor(R() * 5), bed: at(6) - sleep * 36e5, wake: at(6) }); outs.push({ id: 'co-' + day, night: day, at: at(23), day: 1 + Math.floor(R() * 5) }) }
+        set('isx.mind.v1', { log: mind }); set('isx.training.v1', { log: tr }); set('isx.journal.v1', { trades: tj, roll: 18 }); set('isx.rewire.v1', { bad: [{ id: 'b1', name: 'Scrolling', start: +new Date(2026, 11, 1) }], good: [], log: rw }); set('isx.checkin.v1', { log, outs });
+        lines.push((insights().list || []).map(x => x.t.replace(/<[^>]+>/g, ''))) }
+      return { each: lines.flat().length / N, some: lines.flat().slice(0, 3) };
+    });
+    assert.ok(t.each <= .5, `${t.each} patterns a day found in days that have none: ${t.some.join(' | ')}`);
+  });
+
+  await check('A first week is told as it stands (2aaa): the review says when I started and lists no day before it, a day still running isn\'t averaged in, one of a thing makes no habit, and after a slip TODAY\'s ring has nothing left to close', async p => {
+    const at = (d, t) => ms(`2027-01-0${d}T${t}:00`), iso = (d, t) => new Date(at(d, t)).toISOString(), sit = (d, t) => ({ id: 'm' + d, at: at(d, t), kind: 'M', tech: 'Breath counting', mins: 10, pre: 5, post: 6, depth: 6, note: '' });
+    const meal = (d, t, kcal, p) => ({ id: 'q' + d + t, time: iso(d, t), kind: 'quick', name: 'Oats', kcal, p, c: 80, f: 15 });
+    await alone(p, 'MEDITATE', '2027-01-03T14:00:00', { 'isx.mind.v1': { log: [sit(1, '08:00'), sit(2, '08:00')], notes: {}, goal: 70 }, 'nj.meals.v1': [meal(1, '12:00', 2400, 120), meal(2, '12:00', 2300, 110), meal(3, '08:00', 500, 30)], 'nj.settings.v1': { kcal: 2400, protein: 110 },
+      'xl.sessions.v1': [{ id: 's2', time: iso(2, '18:00'), min: 40, lessons: [], tracks: [] }], 'isx.rewire.v1': { bad: [{ id: 'b1', name: 'Scrolling', start: at(1, '07:00'), goal: 90 }], good: [{ name: 'Reading', target: 1 }, { name: 'Walk', target: 1 }], notes: {}, log: [{ id: 'd1', at: at(3, '08:10'), t: 'done', g: 'Reading' }, { id: 'sl', at: at(3, '11:00'), t: 'slip', b: 'b1', int: 6, trig: 'Boredom', note: '' }] } });
+    const week = async (js = 'ACT.week()') => { await p.evaluate(js => (0, eval)(js), js); await p.waitForTimeout(400); const r = await p.evaluate(() => ({ t: document.querySelector('.ui-wr').innerText.replace(/\s+/g, ' '), days: [...document.querySelectorAll('.ui-wr-dn')].map(e => e.textContent.trim()) })); await shutAll(p); return r };
+    let w = await week(); assert.match(w.t, /My first week: I started on Friday\./); assert.deepEqual(w.days, ['Fri, Jan 1', 'Sat, Jan 2', 'Sun, Jan 3']);
+    await p.clock.setSystemTime(new Date('2027-01-11T09:00:00')); await p.evaluate(at => { S.log.push({ ...S.log[0], id: 'm9', at }); save(); render() }, ms('2027-01-11T08:00:00'));
+    w = await week(); assert.match(w.t, /Nothing logged the week before\./, 'an empty week isn\'t left out'); assert.equal(w.days.length, 1); assert.match(w.t, /in the one session I rated/); assert.doesNotMatch(w.t, /Sessions lifted my mood|1 of 1/);
+    // NUTRITION at 2 PM: yesterday and Friday, and today told apart
+    await p.clock.setSystemTime(new Date('2027-01-03T14:00:00')); await goApp(p, 'nutrition'); w = await week('weekRev()'); assert.match(w.t, /I logged 3 days\. Not counting today yet, I had 2,350 kcal and 115 g protein a day/); assert.doesNotMatch(w.t, /Short of protein/);
+    await p.clock.setSystemTime(new Date('2027-01-03T21:00:00')); w = await week('weekRev()'); assert.doesNotMatch(w.t, /Not counting today/, 'from 8 PM the day counts');
+    // REWIRE, one urge: its strength is said, not judged
+    await p.clock.setSystemTime(new Date('2027-01-04T12:00:00')); await goApp(p, 'rewire');
+    await p.evaluate(([old, now]) => { S.log = [...old.map((at, i) => ({ id: 'o' + i, at, t: 'resist', b: 'b1', int: 8, trig: 'Stress', mins: 5, note: '' })), { id: 'n1', at: now, t: 'resist', b: 'b1', int: 5, trig: 'Stress', mins: 5, note: '' }]; save(); render() }, [[1, 2, 2, 3, 3, 3].map((d, i) => at(d, `1${i}:30`)), at(4, '09:30')]);
+    await p.evaluate(() => ACT.review()); await p.waitForTimeout(400); const day = await text(p, 'dialog[open]'); assert.match(day, /Its strength was 5\.0\/10 against my usual 8\.0\./); assert.doesNotMatch(day, /weaker|losing its grip/); await shutAll(p);
+    // TODAY the afternoon of the slip: not done, not to go, not next, and never a full ring
+    await p.clock.setSystemTime(new Date('2027-01-03T14:00:00')); await p.evaluate(([done, slip]) => { S.log = [done, slip]; save() }, [{ id: 'd1', at: at(3, '08:10'), t: 'done', g: 'Reading' }, { id: 'sl', at: at(3, '11:00'), t: 'slip', b: 'b1', int: 6, trig: 'Boredom', note: '' }]);
+    await today(p); await p.waitForTimeout(400);
+    const c = await p.evaluate(() => { const c = tRewire(ymd(new Date())), r = document.querySelector('#today .ring[data-go=rewire]'); return { done: c.done, over: c.over, full: c.ring >= 1, label: r.getAttribute('aria-label'), next: document.querySelector('#today .nx')?.textContent || '' } });
+    assert.deepEqual([c.done, c.over, c.full], [false, true, false]); assert.match(c.label, /slipped today/); assert.doesNotMatch(c.next, /Rewire/i, 'a ring that can\'t close isn\'t what\'s next');
+  });
+
+  await check('Every calendar marks today (2aaa): its number in the accent, underlined once the day has a colour of its own', async p => {
+    await p.setViewportSize({ width: 402, height: 874 }); await open(p, '2027-01-12T16:30:00'); await sampleAll(p);
+    await p.waitForFunction(() => /Sample data loaded/.test(document.querySelector('.ui-toast')?.textContent || ''), null, { timeout: 30000 });
+    for (const dir of ['JOURNAL', 'MEDITATE', 'TRAINING', 'nutrition', 'rewire', 'data-analytics']) { await goApp(p, dir);
+      const r = await p.evaluate(() => { const C = [...document.querySelectorAll('.cd.now,.cell.now')].filter(e => e.getClientRects().length), n = c => c.querySelector('span') || c, st = e => { const s = getComputedStyle(n(e)); return [s.color, s.textDecorationLine] }; if (C.length !== 1) return { n: C.length };
+        const was = st(C[0]), plain = C[0].cloneNode(true); plain.classList.remove('now'); C[0].after(plain); const o = { n: 1, day: n(C[0]).textContent.trim(), differs: was[0] !== st(plain)[0] || was[1] !== st(plain)[1] }; plain.remove(); return o });
+      assert.deepEqual([r.n, parseInt(r.day), r.differs], [1, 12, true], `${dir}: ${JSON.stringify(r)}`) }
   });
 
   await browser.close(); server.close();
